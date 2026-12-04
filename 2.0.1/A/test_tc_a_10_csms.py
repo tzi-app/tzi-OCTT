@@ -62,7 +62,6 @@ import time
 import logging
 
 import pytest
-import websockets
 
 from ocpp.v201.enums import (
     RegistrationStatusEnumType, ConnectorStatusEnumType, SetVariableStatusEnumType
@@ -70,7 +69,7 @@ from ocpp.v201.enums import (
 
 from tzi_charge_point import TziChargePoint
 from trigger import trigger_v201
-from utils import get_basic_auth_headers, create_ssl_context
+from utils import get_basic_auth_headers, create_ssl_context, connect_station
 
 logging.basicConfig(level=logging.INFO)
 
@@ -89,7 +88,7 @@ async def test_tc_a_10():
     # Step 1: Connect with current password
     ssl_ctx = create_ssl_context(ca_cert=TLS_CA_CERT)
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,
@@ -147,7 +146,7 @@ async def test_tc_a_10():
 
     # Step 3-4: Reconnect with the OLD password (since change was rejected)
     old_headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         extra_headers=old_headers,

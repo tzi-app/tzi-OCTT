@@ -1,5 +1,7 @@
+import asyncio
 import json
 import os
+import random
 import socketserver
 import ssl
 from http.server import HTTPServer
@@ -9,8 +11,10 @@ from pathlib import Path
 from dataclasses import asdict
 import humps
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import uuid
+import websockets
+from websockets.exceptions import InvalidHandshake
 logging.basicConfig(level=logging.INFO)
 
 _UTILS_DIR = Path(__file__).resolve().parent
@@ -256,8 +260,72 @@ class LocalHTTPServer(HTTPServer):
         self.server_name, self.server_port = self.server_address[:2]
 
 
-def now_iso():
-    return datetime.now().isoformat() + "Z"
+_station_connections = []
+
+
+async def connect_station(uri, attempts=None, **kwargs):
+    """Opens a test station's WebSocket connection to the CSMS: websockets.connect(uri, **kwargs).
+
+    When the CSMS refuses the opening handshake, the station tries again, as a Charging Station reconnects (OCPP 2.0.1
+    Part 4, 5.4): after an increasing back-off with a random part, CSMS_CONNECT_BACKOFF seconds the first time and
+    twice as long after every attempt, at most `attempts` times in all (default CSMS_CONNECT_ATTEMPTS). A test that
+    checks that the CSMS refuses the connection passes attempts=1. A TLS error is not retried.
+
+    close_station_connections() closes the connection at the end of the test."""
+    attempts = int(os.environ.get('CSMS_CONNECT_ATTEMPTS', '4')) if attempts is None else attempts
+    backoff = float(os.environ.get('CSMS_CONNECT_BACKOFF', '0.5'))
+    for attempt in range(1, attempts + 1):
+        try:
+            connection = await websockets.connect(uri, **kwargs)
+        except InvalidHandshake as error:
+            if attempt == attempts:
+                raise
+            wait = backoff + random.uniform(0, backoff / 2)
+            logging.info(f"The CSMS refused the connection to {uri} ({error}); trying again in {wait:.1f} s")
+            await asyncio.sleep(wait)
+            backoff *= 2
+        else:
+            _station_connections.append(connection)
+            return connection
+
+
+async def close_station_connections():
+    """Closes the connections that connect_station() opened. An autouse fixture of each suite calls it at the end of
+    every test, so that a failed test does not leave its station connected for the next one."""
+    while _station_connections:
+        connection = _station_connections.pop()
+        try:
+            await connection.close()
+        except Exception as error:
+            logging.warning(f"Closing a station connection failed: {error!r}")
+
+
+async def finish_manual_action(task, timeout=None):
+    """Waits until the trigger API call that a test started as a task, its Manual Action, has returned.
+
+    The CSMS answers the call once the station has answered the request it sent, so the exchange is then complete
+    and the test may stop the station. Cancelling the task instead does not stop the HTTP call, and a test that then
+    stops its station can leave the request unanswered: the CSMS waits for the answer, and pytest waits for the call
+    when it closes the event loop. The request has arrived, so a call that fails or does not return within `timeout`
+    (default CSMS_ACTION_TIMEOUT) is only logged, as in the 2.1 suite."""
+    timeout = int(os.environ.get('CSMS_ACTION_TIMEOUT', '30')) if timeout is None else timeout
+    try:
+        return await asyncio.wait_for(task, timeout)
+    except asyncio.TimeoutError:
+        logging.warning(f"The trigger API call did not return within {timeout} s after the request arrived")
+    except Exception as error:
+        logging.warning(f"The trigger API call failed after the request arrived: {error!r}")
+
+
+def iso_timestamp(moment):
+    """moment as an OCPP dateTime: in UTC with the designator Z, and with milliseconds. OCPP 2.0.1 allows at
+    most three decimal places and recommends UTC with Z (Part 2, dateTime). A naive moment is local time."""
+    return moment.astimezone(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+
+
+def now_iso(offset=timedelta()):
+    """The current time plus offset, as an OCPP dateTime (iso_timestamp)."""
+    return iso_timestamp(datetime.now(timezone.utc) + offset)
 
 def generate_transaction_id():
     return str(uuid.uuid4())

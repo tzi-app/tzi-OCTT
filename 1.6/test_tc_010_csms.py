@@ -60,7 +60,7 @@ import pytest
 from ocpp.v16.enums import AuthorizationStatus, ChargePointStatus
 
 from charge_point import TziChargePoint16
-from utils import get_basic_auth_headers
+from utils import get_basic_auth_headers, finish_manual_action
 from trigger import trigger_v16
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
@@ -83,8 +83,9 @@ async def test_tc_010(connection):
     await cp.send_status_notification(CONNECTOR_ID, status=ChargePointStatus.preparing)
 
     # Step 3-4: Wait for CSMS to send RemoteStartTransaction.req → CP responds Accepted
-    asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'remote-start-transaction', {'idTag': VALID_ID_TAG, 'connectorId': CONNECTOR_ID}))
+    manual_action = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'remote-start-transaction', {'idTag': VALID_ID_TAG, 'connectorId': CONNECTOR_ID}))
     await asyncio.wait_for(cp._received_remote_start.wait(), timeout=ACTION_TIMEOUT)
+    await finish_manual_action(manual_action)
     id_tag = cp._remote_start_id_tag
     assert id_tag is not None
 

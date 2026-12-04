@@ -53,15 +53,15 @@ Every test connects over TLS, security profile 1 included. Your CSMS needs a sec
 ## Step 3 — Register the charging stations
 
 Register these six stations in your CSMS. The login of a Basic Auth station is its station ID with the password
-`test1234` (`BASIC_AUTH_CP_PASSWORD`).
+`test1234test1234` (`BASIC_AUTH_CP_PASSWORD`). A password of your own needs at least 16 characters (A00.FR.205).
 
 | Station ID | Set by variable | OCPP | Security profile | Authenticates with | Used by |
 |---|---|---|---|---|---|
-| `CP201_SP1` | `CP201_SP1` | 2.0.1 | 1: Basic Auth (over TLS) | `CP201_SP1` / `test1234` | All 2.0.1 blocks (A–P) |
-| `CP202_SP2` | `CP201_SP2` | 2.0.1 | 2: TLS + Basic Auth | `CP202_SP2` / `test1234` | Block A |
+| `CP201_SP1` | `CP201_SP1` | 2.0.1 | 1: Basic Auth (over TLS) | `CP201_SP1` / `test1234test1234` | All 2.0.1 blocks (A–P) |
+| `CP202_SP2` | `CP201_SP2` | 2.0.1 | 2: TLS + Basic Auth | `CP202_SP2` / `test1234test1234` | Block A |
 | `CP202_SP3` | `CP201_SP3` | 2.0.1 | 3: TLS client certificate | `certs/client.pem` | Block A |
-| `CP16_SP1` | `CP16_SP1` | 1.6 | 1: Basic Auth (over TLS) | `CP16_SP1` / `test1234` | Most 1.6 tests |
-| `CP16_SP2` | `CP16_SP2` | 1.6 | 2: TLS + Basic Auth | `CP16_SP2` / `test1234` | 1.6 TC_083, which upgrades it to profile 3 |
+| `CP16_SP1` | `CP16_SP1` | 1.6 | 1: Basic Auth (over TLS) | `CP16_SP1` / `test1234test1234` | Most 1.6 tests |
+| `CP16_SP2` | `CP16_SP2` | 1.6 | 2: TLS + Basic Auth | `CP16_SP2` / `test1234test1234` | 1.6 TC_083, which upgrades it to profile 3 |
 | `CP16_SP3` | `CP16_SP3` | 1.6 | 3: TLS client certificate | `certs/client.pem` | 1.6 TLS / certificate tests |
 
 - **Register the values, not the variable names.** `CP201_SP2` and `CP201_SP3` are variables whose default values are
@@ -75,16 +75,21 @@ Register these six stations in your CSMS. The login of a Basic Auth station is i
 
 | Token | Type | Status in your CSMS | Group | Set by variables | Used by |
 |---|---|---|---|---|---|
-| `TAG-001` | ISO14443 | Accepted | GROUP001 | `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | B, C, E–L, N; 1.6 |
+| `AABBCC01` | ISO14443 | Accepted | GROUP001 | `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | B, C, E–L, N; 1.6 |
 | `100000C01` | Central | Accepted | GROUP001 | `VALID_IDTOKEN_IDTOKEN`, `VALID_IDTOKEN_TYPE` | O |
 | `100000C39B` | Central | Accepted | GROUP001 | `VALID_ID_TOKEN_2`, `VALID_ID_TOKEN_TYPE_2` | C |
-| `100000C02` | ISO14443 | Invalid (or unknown) | – | `INVALID_ID_TOKEN`, `INVALID_ID_TOKEN_TYPE` | C, E; 1.6 |
+| `AABBCC02` | ISO14443 | Invalid (or unknown) | – | `INVALID_ID_TOKEN`, `INVALID_ID_TOKEN_TYPE` | C, E; 1.6 |
 | `100000C06` | Central | Blocked | – | `BLOCKED_ID_TOKEN`, `BLOCKED_ID_TOKEN_TYPE` | C; 1.6 |
 | `100000C07` | Central | Expired | – | `EXPIRED_ID_TOKEN`, `EXPIRED_ID_TOKEN_TYPE` | C; 1.6 |
 | `MASTERC47` | Central | Accepted (master pass) | GROUP001 | `MASTERPASS_ID_TOKEN`, `MASTERPASS_ID_TOKEN_TYPE`, `MASTERPASS_GROUP_ID` | C |
 | `GROUP001` | Central | Accepted (the group token) | – | `GROUP_ID` | C, H |
-| `EMAID001` | eMAID | Accepted (contract; step 6) | – | `EMAID_ID_TOKEN`, `EMAID_ID_TOKEN_TYPE` | C (TC_C_50–52) |
+| `NLTZIC00000001` | eMAID | Accepted (contract; step 6) | – | `EMAID_ID_TOKEN`, `EMAID_ID_TOKEN_TYPE` | C (TC_C_50–52) |
 
+- **ISO14443 tokens are card UIDs**: 4 or 7 bytes in hexadecimal, so 8 or 14 characters (Part 2, IdTokenEnumType).
+  If you use tokens of your own, keep to that.
+- **The eMAID is an ISO 15118 eMAID** (Part 2, IdTokenEnumType): country code, provider ID, `C`, an 8-character
+  instance and an optional check digit, so 14 or 15 characters. It is also the CN of the contract certificate: to use
+  another one, regenerate the chain with `CONTRACT_EMAID=<eMAID> ./generate_contract_certs.sh`.
 - **Block D's local-list tokens** (`D001001`, `D001002`) are sent by the tests themselves, inside the SendLocalList
   payload (step 7). You do not need to add them.
 - **Some 1.6 tests create** Blocked and Expired tokens at run time through `create-token` (step 7).
@@ -103,14 +108,14 @@ Give `CP201_SP1` an energy-based tariff (a price per kWh), so that your CSMS can
 TC_C_50, TC_C_51, TC_C_52 and TC_M_24 use the Test System's (V2G) certificate chain in `certs/`. All its keys are ECDSA:
 
 ```text
-v2g_root_ca.pem  ->  contract_sub_ca.pem  ->  contract_leaf.pem  (CN = EMAID001)
+v2g_root_ca.pem  ->  contract_sub_ca.pem  ->  contract_leaf.pem  (CN = NLTZIC00000001)
 ```
 
 1. **Trust `certs/v2g_root_ca.pem`** in your CSMS as the V2G / MO root for contract certificates. For tzi-csms, set
    `CONTRACT_CERTIFICATE_TRUSTED_CA_PEM_PATH`.
    - Without it, a CSMS that verifies the chain (C07.FR.05) answers `CertChainError` (C07.FR.17).
    - TC_M_24 does not need it: the CSMS passes the OCSP response on to the station.
-2. **Know `EMAID001` as a valid eMAID** (step 4). The contract certificate's CN equals it.
+2. **Know `NLTZIC00000001` as a valid eMAID** (step 4). The contract certificate's CN equals it.
 3. **Let your CSMS reach the services the tests start on `localhost`.** They speak plain HTTP:
 
    | Service | Port | Tests | What your CSMS does with it |
@@ -241,7 +246,7 @@ listed in the [reference](#reference-all-settings).
 ## Step 10 — Reset the stations before a rerun
 
 Some tests change a station's configuration in your CSMS: its Basic Auth password (TC_A_09, TC_A_10, 1.6 TC_073) or its
-security profile (TC_A_19; 1.6 TC_083, which leaves `CP16_SP2` at profile 3). Before you rerun, restore the stations of step 3: the password `test1234`, the
+security profile (TC_A_19; 1.6 TC_083, which leaves `CP16_SP2` at profile 3). Before you rerun, restore the stations of step 3: the password `test1234test1234`, the
 original security profiles, and no pending boot. Otherwise a later test inherits the change, typically as a refused
 login.
 
@@ -275,6 +280,8 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 | `CSMS_ADDRESS` | `wss://localhost:9000` | All tests |
 | `CSMS_TRIGGER_ADDRESS` | `http://localhost:5001` | All tests that use the trigger API (step 7) |
 | `CSMS_ACTION_TIMEOUT` | `30` | Seconds to wait for a CSMS-initiated action: A–I, K–O; 1.6 |
+| `CSMS_CONNECT_ATTEMPTS` | `4` | How often a station tries to connect when the CSMS refuses the WebSocket handshake (OCPP-J 5.4): all tests, except those that check a refusal, which try once |
+| `CSMS_CONNECT_BACKOFF` | `0.5` | Seconds before the second attempt, plus a random part; twice as long before every next one |
 
 ### Stations and authentication
 
@@ -286,22 +293,22 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 | `CP16_SP1` | `CP16_SP1` | 1.6 (security profile 1) |
 | `CP16_SP2` | `CP16_SP2` | 1.6 (security profile 2): TC_083 |
 | `CP16_SP3` | `CP16_SP3` | 1.6 (security profile 3) |
-| `BASIC_AUTH_CP_PASSWORD` | `test1234` | All Basic Auth stations |
+| `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` | All Basic Auth stations |
 
 ### ID tokens
 
 | Variable | Default | Used by |
 |---|---|---|
-| `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | `TAG-001`, `ISO14443` | B, C, E–L, N; 1.6 |
+| `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | `AABBCC01`, `ISO14443` | B, C, E–L, N; 1.6 |
 | `VALID_ID_TOKEN_2`, `VALID_ID_TOKEN_TYPE_2` | `100000C39B`, `Central` | C |
 | `VALID_IDTOKEN_IDTOKEN`, `VALID_IDTOKEN_TYPE` | `100000C01`, `Central` | O |
-| `INVALID_ID_TOKEN`, `INVALID_ID_TOKEN_TYPE` | `100000C02`, `ISO14443` | C, E; 1.6 |
+| `INVALID_ID_TOKEN`, `INVALID_ID_TOKEN_TYPE` | `AABBCC02`, `ISO14443` | C, E; 1.6 |
 | `BLOCKED_ID_TOKEN`, `BLOCKED_ID_TOKEN_TYPE` | `100000C06`, `Central` | C; 1.6 |
 | `EXPIRED_ID_TOKEN`, `EXPIRED_ID_TOKEN_TYPE` | `100000C07`, `Central` | C; 1.6 |
 | `GROUP_ID` | `GROUP001` | C, H |
 | `MASTERPASS_ID_TOKEN`, `MASTERPASS_ID_TOKEN_TYPE` | `MASTERC47`, `Central` | C |
 | `MASTERPASS_GROUP_ID` | `GROUP001` | C |
-| `EMAID_ID_TOKEN`, `EMAID_ID_TOKEN_TYPE` | `EMAID001`, `eMAID` | C |
+| `EMAID_ID_TOKEN`, `EMAID_ID_TOKEN_TYPE` | `NLTZIC00000001`, `eMAID` | C |
 | `LOCAL_LIST_VERSION` | `1` | D, N |
 
 ### Station hardware

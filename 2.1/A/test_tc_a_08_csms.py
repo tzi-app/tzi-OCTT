@@ -142,7 +142,7 @@ async def test_tc_a_08():
         3, client_cert=TLS_INVALID_CLIENT_CERT, client_key=TLS_INVALID_CLIENT_KEY)
 
     with pytest.raises((ssl.SSLError, websockets.InvalidStatusCode, ConnectionError, InvalidMessage)):
-        ws = await connect_to_csms(cp_id, ssl_context=invalid_ctx)
+        ws = await connect_to_csms(cp_id, ssl_context=invalid_ctx, attempts=1)
         await ws.close()
 
     logging.info("CSMS terminated the connection with the invalid client certificate")

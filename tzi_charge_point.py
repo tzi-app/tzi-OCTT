@@ -5,7 +5,7 @@ from typing import List
 import logging
 import sys
 
-from ocpp.routing import on
+from ocpp.routing import after, on
 from ocpp.v201 import call, call_result
 from ocpp.v201 import ChargePoint
 from ocpp.v201.datatypes import (
@@ -91,6 +91,7 @@ class TziChargePoint(ChargePoint):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self._pending_signals = []
         self._received_set_variables = asyncio.Event()
         self._received_trigger_message = asyncio.Event()
         self._received_certificate_signed = asyncio.Event()
@@ -263,6 +264,17 @@ class TziChargePoint(ChargePoint):
         if _LOG_MESSAGES:
             _msg_logger.info(self._format_ocpp_message("\nCP  >>>", message))
         await self._connection.send(message)
+        if self._is_call_error(message):
+            # The ocpp library runs no @after handler for a CALLERROR answer: the signals of the handler that
+            # raised it are set here, now that the answer has been sent.
+            self.release_signals()
+
+    @staticmethod
+    def _is_call_error(message):
+        try:
+            return json.loads(message)[0] == 4  # OCPP-J MessageTypeId of a CALLERROR
+        except (ValueError, TypeError, IndexError, KeyError):
+            return False
 
     async def route_message(self, raw_msg):
         if _LOG_MESSAGES:
@@ -406,11 +418,22 @@ class TziChargePoint(ChargePoint):
         response = await self.call(payload)
         return response
 
+    def signal_after_answer(self, event):
+        """Sets `event` once the answer to the request being handled has been sent: the @after handler of the
+        request calls release_signals(). A test that waits for the event then goes on after the station has
+        answered, and cannot stop the station before the answer is on its way."""
+        self._pending_signals.append(event)
+
+    def release_signals(self):
+        """Sets the events that the handler of the request signalled (signal_after_answer)."""
+        while self._pending_signals:
+            self._pending_signals.pop(0).set()
+
     @on(Action.set_variables)
     async def on_set_variables(self, set_variable_data, **kwargs):
         logging.info(f"Received SetVariablesRequest: {set_variable_data}")
         self._set_variables_data = set_variable_data
-        self._received_set_variables.set()
+        self.signal_after_answer(self._received_set_variables)
 
         results = []
         for item in set_variable_data:
@@ -424,15 +447,23 @@ class TziChargePoint(ChargePoint):
 
         return call_result.SetVariables(set_variable_result=results)
 
+    @after(Action.set_variables)
+    def after_set_variables(self, **kwargs):
+        self.release_signals()
+
     @on(Action.trigger_message)
     async def on_trigger_message(self, requested_message, evse=None, **kwargs):
         logging.info(f"Received TriggerMessageRequest: {requested_message}, evse={evse}")
         self._trigger_message_data = requested_message
         self._trigger_message_evse = evse
-        self._received_trigger_message.set()
+        self.signal_after_answer(self._received_trigger_message)
         return call_result.TriggerMessage(
             status=self._trigger_message_response_status
         )
+
+    @after(Action.trigger_message)
+    def after_trigger_message(self, **kwargs):
+        self.release_signals()
 
     @on(Action.certificate_signed)
     async def on_certificate_signed(self, certificate_chain, certificate_type=None, **kwargs):
@@ -441,16 +472,20 @@ class TziChargePoint(ChargePoint):
             'certificate_chain': certificate_chain,
             'certificate_type': certificate_type,
         }
-        self._received_certificate_signed.set()
+        self.signal_after_answer(self._received_certificate_signed)
         return call_result.CertificateSigned(
             status=self._certificate_signed_response_status
         )
+
+    @after(Action.certificate_signed)
+    def after_certificate_signed(self, **kwargs):
+        self.release_signals()
 
     @on(Action.get_variables)
     async def on_get_variables(self, get_variable_data, **kwargs):
         logging.info(f"Received GetVariablesRequest: {get_variable_data}")
         self._get_variables_data = get_variable_data
-        self._received_get_variables.set()
+        self.signal_after_answer(self._received_get_variables)
 
         results = []
         for item in get_variable_data:
@@ -466,40 +501,60 @@ class TziChargePoint(ChargePoint):
 
         return call_result.GetVariables(get_variable_result=results)
 
+    @after(Action.get_variables)
+    def after_get_variables(self, **kwargs):
+        self.release_signals()
+
     @on(Action.get_base_report)
     async def on_get_base_report(self, request_id, report_base, **kwargs):
         logging.info(f"Received GetBaseReportRequest: request_id={request_id}, report_base={report_base}")
         self._get_base_report_data = {'request_id': request_id, 'report_base': report_base}
-        self._received_get_base_report.set()
+        self.signal_after_answer(self._received_get_base_report)
         return call_result.GetBaseReport(
             status=GenericDeviceModelStatusEnumType.accepted
         )
+
+    @after(Action.get_base_report)
+    def after_get_base_report(self, **kwargs):
+        self.release_signals()
 
     @on(Action.get_report)
     async def on_get_report(self, request_id, **kwargs):
         logging.info(f"Received GetReportRequest: request_id={request_id}, kwargs={kwargs}")
         self._get_report_data = {'request_id': request_id, **kwargs}
-        self._received_get_report.set()
+        self.signal_after_answer(self._received_get_report)
         return call_result.GetReport(
             status=self._get_report_response_status
         )
+
+    @after(Action.get_report)
+    def after_get_report(self, **kwargs):
+        self.release_signals()
 
     @on(Action.reset)
     async def on_reset(self, type, evse_id=None, **kwargs):
         logging.info(f"Received ResetRequest: type={type}, evse_id={evse_id}")
         self._reset_data = {'type': type, 'evse_id': evse_id}
-        self._received_reset.set()
+        self.signal_after_answer(self._received_reset)
         return call_result.Reset(
             status=self._reset_response_status
         )
 
+    @after(Action.reset)
+    def after_reset(self, **kwargs):
+        self.release_signals()
+
     @on(Action.clear_cache)
     async def on_clear_cache(self, **kwargs):
         logging.info(f"Received ClearCacheRequest, responding with {self._clear_cache_response_status}")
-        self._received_clear_cache.set()
+        self.signal_after_answer(self._received_clear_cache)
         return call_result.ClearCache(
             status=self._clear_cache_response_status
         )
+
+    @after(Action.clear_cache)
+    def after_clear_cache(self, **kwargs):
+        self.release_signals()
 
     @on(Action.send_local_list)
     async def on_send_local_list(self, version_number, update_type, local_authorization_list=None, **kwargs):
@@ -510,37 +565,53 @@ class TziChargePoint(ChargePoint):
             'update_type': update_type,
             'local_authorization_list': local_authorization_list or [],
         }
-        self._received_send_local_list.set()
+        self.signal_after_answer(self._received_send_local_list)
         return call_result.SendLocalList(
             status=self._send_local_list_response_status
         )
 
+    @after(Action.send_local_list)
+    def after_send_local_list(self, **kwargs):
+        self.release_signals()
+
     @on(Action.get_local_list_version)
     async def on_get_local_list_version(self, **kwargs):
         logging.info(f"Received GetLocalListVersionRequest, responding with version {self._local_list_version}")
-        self._received_get_local_list_version.set()
+        self.signal_after_answer(self._received_get_local_list_version)
         return call_result.GetLocalListVersion(
             version_number=self._local_list_version
         )
+
+    @after(Action.get_local_list_version)
+    def after_get_local_list_version(self, **kwargs):
+        self.release_signals()
 
     @on(Action.request_stop_transaction)
     async def on_request_stop_transaction(self, transaction_id, **kwargs):
         logging.info(f"Received RequestStopTransactionRequest: transaction_id={transaction_id}")
         self._request_stop_transaction_data = {'transaction_id': transaction_id}
-        self._received_request_stop_transaction.set()
+        self.signal_after_answer(self._received_request_stop_transaction)
         return call_result.RequestStopTransaction(
             status=self._request_stop_transaction_response_status
         )
+
+    @after(Action.request_stop_transaction)
+    def after_request_stop_transaction(self, **kwargs):
+        self.release_signals()
 
     @on(Action.get_transaction_status)
     async def on_get_transaction_status(self, transaction_id=None, **kwargs):
         logging.info(f"Received GetTransactionStatusRequest: transaction_id={transaction_id}")
         self._get_transaction_status_data = {'transaction_id': transaction_id}
-        self._received_get_transaction_status.set()
+        self.signal_after_answer(self._received_get_transaction_status)
         return call_result.GetTransactionStatus(
             messages_in_queue=self._get_transaction_status_messages_in_queue,
             ongoing_indicator=self._get_transaction_status_ongoing_indicator,
         )
+
+    @after(Action.get_transaction_status)
+    def after_get_transaction_status(self, **kwargs):
+        self.release_signals()
 
     @on(Action.request_start_transaction)
     async def on_request_start_transaction(self, id_token, remote_start_id, evse_id=None,
@@ -554,11 +625,15 @@ class TziChargePoint(ChargePoint):
             'group_id_token': group_id_token,
             'charging_profile': charging_profile,
         }
-        self._received_request_start_transaction.set()
+        self.signal_after_answer(self._received_request_start_transaction)
         return call_result.RequestStartTransaction(
             status=self._request_start_transaction_response_status,
             transaction_id=self._request_start_transaction_response_transaction_id,
         )
+
+    @after(Action.request_start_transaction)
+    def after_request_start_transaction(self, **kwargs):
+        self.release_signals()
 
     @on(Action.unlock_connector)
     async def on_unlock_connector(self, evse_id, connector_id, **kwargs):
@@ -567,10 +642,14 @@ class TziChargePoint(ChargePoint):
             'evse_id': evse_id,
             'connector_id': connector_id,
         }
-        self._received_unlock_connector.set()
+        self.signal_after_answer(self._received_unlock_connector)
         return call_result.UnlockConnector(
             status=self._unlock_connector_response_status,
         )
+
+    @after(Action.unlock_connector)
+    def after_unlock_connector(self, **kwargs):
+        self.release_signals()
 
     @on(Action.change_availability)
     async def on_change_availability(self, operational_status, evse=None, **kwargs):
@@ -579,10 +658,14 @@ class TziChargePoint(ChargePoint):
             'operational_status': operational_status,
             'evse': evse,
         }
-        self._received_change_availability.set()
+        self.signal_after_answer(self._received_change_availability)
         return call_result.ChangeAvailability(
             status=self._change_availability_response_status
         )
+
+    @after(Action.change_availability)
+    def after_change_availability(self, **kwargs):
+        self.release_signals()
 
     @on(Action.reserve_now)
     async def on_reserve_now(self, id, expiry_date_time, id_token, connector_type=None,
@@ -596,10 +679,14 @@ class TziChargePoint(ChargePoint):
             'evse_id': evse_id,
             'group_id_token': group_id_token,
         }
-        self._received_reserve_now.set()
+        self.signal_after_answer(self._received_reserve_now)
         return call_result.ReserveNow(
             status=self._reserve_now_response_status
         )
+
+    @after(Action.reserve_now)
+    def after_reserve_now(self, **kwargs):
+        self.release_signals()
 
     @on(Action.cancel_reservation)
     async def on_cancel_reservation(self, reservation_id, **kwargs):
@@ -607,10 +694,14 @@ class TziChargePoint(ChargePoint):
         self._cancel_reservation_data = {
             'reservation_id': reservation_id,
         }
-        self._received_cancel_reservation.set()
+        self.signal_after_answer(self._received_cancel_reservation)
         return call_result.CancelReservation(
             status=self._cancel_reservation_response_status
         )
+
+    @after(Action.cancel_reservation)
+    def after_cancel_reservation(self, **kwargs):
+        self.release_signals()
 
     @on(Action.cost_updated)
     async def on_cost_updated(self, total_cost, transaction_id, **kwargs):
@@ -619,8 +710,12 @@ class TziChargePoint(ChargePoint):
             'total_cost': total_cost,
             'transaction_id': transaction_id,
         }
-        self._received_cost_updated.set()
+        self.signal_after_answer(self._received_cost_updated)
         return call_result.CostUpdated()
+
+    @after(Action.cost_updated)
+    def after_cost_updated(self, **kwargs):
+        self.release_signals()
 
     async def send_reservation_status_update(self, reservation_id, reservation_update_status):
         payload = call.ReservationStatusUpdate(
@@ -672,10 +767,14 @@ class TziChargePoint(ChargePoint):
             'retries': retries,
             'retry_interval': retry_interval,
         }
-        self._received_update_firmware.set()
+        self.signal_after_answer(self._received_update_firmware)
         return call_result.UpdateFirmware(
             status=self._update_firmware_response_status
         )
+
+    @after(Action.update_firmware)
+    def after_update_firmware(self, **kwargs):
+        self.release_signals()
 
     @on(Action.publish_firmware)
     async def on_publish_firmware(self, location, checksum, request_id, retries=None,
@@ -688,10 +787,14 @@ class TziChargePoint(ChargePoint):
             'retries': retries,
             'retry_interval': retry_interval,
         }
-        self._received_publish_firmware.set()
+        self.signal_after_answer(self._received_publish_firmware)
         return call_result.PublishFirmware(
             status=self._publish_firmware_response_status
         )
+
+    @after(Action.publish_firmware)
+    def after_publish_firmware(self, **kwargs):
+        self.release_signals()
 
     @on(Action.unpublish_firmware)
     async def on_unpublish_firmware(self, checksum, **kwargs):
@@ -699,10 +802,14 @@ class TziChargePoint(ChargePoint):
         self._unpublish_firmware_data = {
             'checksum': checksum,
         }
-        self._received_unpublish_firmware.set()
+        self.signal_after_answer(self._received_unpublish_firmware)
         return call_result.UnpublishFirmware(
             status=self._unpublish_firmware_response_status
         )
+
+    @after(Action.unpublish_firmware)
+    def after_unpublish_firmware(self, **kwargs):
+        self.release_signals()
 
     async def send_publish_firmware_status_notification_request(self, status, location=None, request_id=None):
         kwargs = {'status': status}
@@ -720,10 +827,14 @@ class TziChargePoint(ChargePoint):
             'certificate_type': certificate_type,
             'certificate': certificate,
         }
-        self._received_install_certificate.set()
+        self.signal_after_answer(self._received_install_certificate)
         return call_result.InstallCertificate(
             status=self._install_certificate_response_status
         )
+
+    @after(Action.install_certificate)
+    def after_install_certificate(self, **kwargs):
+        self.release_signals()
 
     @on(Action.get_installed_certificate_ids)
     async def on_get_installed_certificate_ids(self, certificate_type=None, **kwargs):
@@ -731,11 +842,15 @@ class TziChargePoint(ChargePoint):
         self._get_installed_certificate_ids_data = {
             'certificate_type': certificate_type,
         }
-        self._received_get_installed_certificate_ids.set()
+        self.signal_after_answer(self._received_get_installed_certificate_ids)
         return call_result.GetInstalledCertificateIds(
             status=self._get_installed_certificate_ids_response_status,
             certificate_hash_data_chain=self._get_installed_certificate_ids_response_chain,
         )
+
+    @after(Action.get_installed_certificate_ids)
+    def after_get_installed_certificate_ids(self, **kwargs):
+        self.release_signals()
 
     @on(Action.delete_certificate)
     async def on_delete_certificate(self, certificate_hash_data, **kwargs):
@@ -743,10 +858,14 @@ class TziChargePoint(ChargePoint):
         self._delete_certificate_data = {
             'certificate_hash_data': certificate_hash_data,
         }
-        self._received_delete_certificate.set()
+        self.signal_after_answer(self._received_delete_certificate)
         return call_result.DeleteCertificate(
             status=self._delete_certificate_response_status
         )
+
+    @after(Action.delete_certificate)
+    def after_delete_certificate(self, **kwargs):
+        self.release_signals()
 
     @on(Action.set_network_profile)
     async def on_set_network_profile(self, configuration_slot, connection_data, **kwargs):
@@ -756,10 +875,14 @@ class TziChargePoint(ChargePoint):
             'configuration_slot': configuration_slot,
             'connection_data': connection_data,
         }
-        self._received_set_network_profile.set()
+        self.signal_after_answer(self._received_set_network_profile)
         return call_result.SetNetworkProfile(
             status=self._set_network_profile_response_status
         )
+
+    @after(Action.set_network_profile)
+    def after_set_network_profile(self, **kwargs):
+        self.release_signals()
 
     async def send_get_certificate_status_request(self, ocsp_request_data):
         payload = call.GetCertificateStatus(ocsp_request_data=ocsp_request_data)
@@ -783,10 +906,14 @@ class TziChargePoint(ChargePoint):
             'component_variable': component_variable,
             'monitoring_criteria': monitoring_criteria,
         }
-        self._received_get_monitoring_report.set()
+        self.signal_after_answer(self._received_get_monitoring_report)
         return call_result.GetMonitoringReport(
             status=self._get_monitoring_report_response_status
         )
+
+    @after(Action.get_monitoring_report)
+    def after_get_monitoring_report(self, **kwargs):
+        self.release_signals()
 
     @on(Action.set_monitoring_base)
     async def on_set_monitoring_base(self, monitoring_base, **kwargs):
@@ -794,16 +921,20 @@ class TziChargePoint(ChargePoint):
         self._set_monitoring_base_data = {
             'monitoring_base': monitoring_base,
         }
-        self._received_set_monitoring_base.set()
+        self.signal_after_answer(self._received_set_monitoring_base)
         return call_result.SetMonitoringBase(
             status=self._set_monitoring_base_response_status
         )
+
+    @after(Action.set_monitoring_base)
+    def after_set_monitoring_base(self, **kwargs):
+        self.release_signals()
 
     @on(Action.set_variable_monitoring)
     async def on_set_variable_monitoring(self, set_monitoring_data, **kwargs):
         logging.info(f"Received SetVariableMonitoringRequest: {set_monitoring_data}")
         self._set_variable_monitoring_data = set_monitoring_data
-        self._received_set_variable_monitoring.set()
+        self.signal_after_answer(self._received_set_variable_monitoring)
 
         if self._set_variable_monitoring_response_results is not None:
             return call_result.SetVariableMonitoring(
@@ -830,16 +961,24 @@ class TziChargePoint(ChargePoint):
                 })
         return call_result.SetVariableMonitoring(set_monitoring_result=results)
 
+    @after(Action.set_variable_monitoring)
+    def after_set_variable_monitoring(self, **kwargs):
+        self.release_signals()
+
     @on(Action.set_monitoring_level)
     async def on_set_monitoring_level(self, severity, **kwargs):
         logging.info(f"Received SetMonitoringLevelRequest: severity={severity}")
         self._set_monitoring_level_data = {
             'severity': severity,
         }
-        self._received_set_monitoring_level.set()
+        self.signal_after_answer(self._received_set_monitoring_level)
         return call_result.SetMonitoringLevel(
             status=self._set_monitoring_level_response_status
         )
+
+    @after(Action.set_monitoring_level)
+    def after_set_monitoring_level(self, **kwargs):
+        self.release_signals()
 
     @on(Action.clear_variable_monitoring)
     async def on_clear_variable_monitoring(self, id, **kwargs):
@@ -848,12 +987,16 @@ class TziChargePoint(ChargePoint):
             'id': id,
         }
         self._clear_variable_monitoring_requests.append(list(id))
-        self._received_clear_variable_monitoring.set()
+        self.signal_after_answer(self._received_clear_variable_monitoring)
 
         # One ClearMonitoringResult (status and id) per monitor id in the request
         results = [{'status': self._clear_variable_monitoring_response_status, 'id': monitor_id}
                    for monitor_id in id]
         return call_result.ClearVariableMonitoring(clear_monitoring_result=results)
+
+    @after(Action.clear_variable_monitoring)
+    def after_clear_variable_monitoring(self, **kwargs):
+        self.release_signals()
 
     @on(Action.customer_information)
     async def on_customer_information(self, request_id, report, clear,
@@ -869,10 +1012,14 @@ class TziChargePoint(ChargePoint):
             'id_token': id_token,
             'customer_identifier': customer_identifier,
         }
-        self._received_customer_information.set()
+        self.signal_after_answer(self._received_customer_information)
         return call_result.CustomerInformation(
             status=self._customer_information_response_status
         )
+
+    @after(Action.customer_information)
+    def after_customer_information(self, **kwargs):
+        self.release_signals()
 
     @on(Action.get_log)
     async def on_get_log(self, log, log_type, request_id, retries=None,
@@ -885,10 +1032,14 @@ class TziChargePoint(ChargePoint):
             'retries': retries,
             'retry_interval': retry_interval,
         }
-        self._received_get_log.set()
+        self.signal_after_answer(self._received_get_log)
         return call_result.GetLog(
             status=self._get_log_response_status
         )
+
+    @after(Action.get_log)
+    def after_get_log(self, **kwargs):
+        self.release_signals()
 
     async def send_notify_monitoring_report(self, request_id, seq_no, monitor=None, tbc=False):
         payload = call.NotifyMonitoringReport(
@@ -916,10 +1067,14 @@ class TziChargePoint(ChargePoint):
         self._set_display_message_data = {
             'message': message,
         }
-        self._received_set_display_message.set()
+        self.signal_after_answer(self._received_set_display_message)
         return call_result.SetDisplayMessage(
             status=self._set_display_message_response_status
         )
+
+    @after(Action.set_display_message)
+    def after_set_display_message(self, **kwargs):
+        self.release_signals()
 
     @on(Action.get_display_messages)
     async def on_get_display_messages(self, request_id, id=None, priority=None, state=None, **kwargs):
@@ -931,10 +1086,14 @@ class TziChargePoint(ChargePoint):
             'priority': priority,
             'state': state,
         }
-        self._received_get_display_messages.set()
+        self.signal_after_answer(self._received_get_display_messages)
         return call_result.GetDisplayMessages(
             status=self._get_display_messages_response_status
         )
+
+    @after(Action.get_display_messages)
+    def after_get_display_messages(self, **kwargs):
+        self.release_signals()
 
     @on(Action.clear_display_message)
     async def on_clear_display_message(self, id, **kwargs):
@@ -942,10 +1101,32 @@ class TziChargePoint(ChargePoint):
         self._clear_display_message_data = {
             'id': id,
         }
-        self._received_clear_display_message.set()
+        self.signal_after_answer(self._received_clear_display_message)
         return call_result.ClearDisplayMessage(
             status=self._clear_display_message_response_status
         )
+
+    @after(Action.clear_display_message)
+    def after_clear_display_message(self, **kwargs):
+        self.release_signals()
+
+    # The handlers of these requests are in the test files, in subclasses: their signals too are
+    # set once the answer has been sent.
+    @after(Action.set_charging_profile)
+    def after_set_charging_profile(self, **kwargs):
+        self.release_signals()
+
+    @after(Action.clear_charging_profile)
+    def after_clear_charging_profile(self, **kwargs):
+        self.release_signals()
+
+    @after(Action.get_charging_profiles)
+    def after_get_charging_profiles(self, **kwargs):
+        self.release_signals()
+
+    @after(Action.get_composite_schedule)
+    def after_get_composite_schedule(self, **kwargs):
+        self.release_signals()
 
     async def send_notify_display_messages(self, request_id, message_info=None, tbc=None):
         payload = call.NotifyDisplayMessages(

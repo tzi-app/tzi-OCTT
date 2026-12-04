@@ -83,7 +83,7 @@ from ocpp.v201.enums import RegistrationStatusEnumType, ConnectorStatusEnumType
 from websockets.exceptions import InvalidMessage
 
 from tzi_charge_point import TziChargePoint
-from utils import create_ssl_context
+from utils import create_ssl_context, connect_station
 
 logging.basicConfig(level=logging.INFO)
 
@@ -109,8 +109,9 @@ async def test_tc_a_08():
     )
 
     with pytest.raises((ssl.SSLError, websockets.InvalidStatusCode, ConnectionResetError, InvalidMessage)):
-        await websockets.connect(
+        await connect_station(
             uri=uri,
+            attempts=1,
             subprotocols=['ocpp2.0.1'],
             ssl=invalid_ctx,
         )
@@ -124,7 +125,7 @@ async def test_tc_a_08():
         client_key=TLS_CLIENT_KEY,
     )
 
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         ssl=valid_ctx,

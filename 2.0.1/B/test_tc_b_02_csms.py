@@ -66,13 +66,12 @@ import pytest
 import os
 import time
 
-import websockets
 
 from ocpp.v201.enums import RegistrationStatusEnumType, ConnectorStatusEnumType
 
 from tzi_charge_point import TziChargePoint
 from trigger import set_pending_boot
-from utils import get_basic_auth_headers, validate_schema, build_default_ssl_context
+from utils import get_basic_auth_headers, validate_schema, build_default_ssl_context, connect_station
 
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 BASIC_AUTH_CP = os.environ['CP201_SP1']
@@ -89,7 +88,7 @@ async def test_tc_b_02():
     uri = f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}'
     headers = get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD)
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,

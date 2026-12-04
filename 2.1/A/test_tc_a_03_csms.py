@@ -102,7 +102,7 @@ def _generate_random_password(min_len=16, max_len=40):
 
 async def _expect_http_upgrade_rejected(headers):
     with pytest.raises(InvalidStatusCode) as exc:
-        connection = await connect_to_csms(BASIC_AUTH_CP, headers=headers)
+        connection = await connect_to_csms(BASIC_AUTH_CP, headers=headers, attempts=1)
         await connection.close()
     assert exc.value.status_code == 401
 

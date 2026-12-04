@@ -239,7 +239,7 @@ async def test_tc_a_19():
             #     handshake and rejects the HTTP request to establish the WebSocket
             #     connection.
             with pytest.raises((InvalidStatusCode, ssl.SSLError, ConnectionError, InvalidMessage)) as rejected:
-                ws_old = await connect_with_profile(cp_id, security_profile)
+                ws_old = await connect_with_profile(cp_id, security_profile, attempts=1)
                 await ws_old.close()
             logging.info(f"CSMS rejected the connection with security profile {security_profile}: "
                          f"{rejected.value!r}")

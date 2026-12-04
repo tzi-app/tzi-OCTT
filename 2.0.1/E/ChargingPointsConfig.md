@@ -54,7 +54,7 @@ Required for most E tests that involve transactions.
 
 | Parameter | Env Variable | Default Value | Description |
 |---|---|---|---|
-| **Invalid IdToken** | `INVALID_ID_TOKEN` | `100000C02` | A token the CSMS must reject (Invalid/Unknown) |
+| **Invalid IdToken** | `INVALID_ID_TOKEN` | `AABBCC02` | A token the CSMS must reject (Invalid/Unknown) |
 | **Invalid IdToken Type** | `INVALID_ID_TOKEN_TYPE` | `Cash` | Token type |
 
 > **CSMS Requirement:** The CSMS must respond with a non-valid `idTokenInfo` (e.g. `Invalid` or `Unknown`) when this token is presented in a `TransactionEventRequest`.
@@ -183,7 +183,7 @@ To run the full E test suite, the CSMS must have the following charging point co
 ### 3. Authorization
 
 - **Valid IdToken:** `100000C01` with type `Central` must be authorized (status: `Accepted`)
-- **Invalid IdToken:** `100000C02` with type `Cash` must be rejected (status: `Invalid` or `Unknown`)
+- **Invalid IdToken:** `AABBCC02` with type `Cash` must be rejected (status: `Invalid` or `Unknown`)
 
 ### 4. Transaction Capabilities the CSMS Must Support
 
@@ -219,7 +219,7 @@ export VALID_ID_TOKEN="100000C01"
 export VALID_ID_TOKEN_TYPE="Central"
 
 # Authorization (Invalid - for TC_E_16)
-export INVALID_ID_TOKEN="100000C02"
+export INVALID_ID_TOKEN="AABBCC02"
 export INVALID_ID_TOKEN_TYPE="Cash"
 
 # Timeouts

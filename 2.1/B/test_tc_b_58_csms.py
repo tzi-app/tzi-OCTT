@@ -66,7 +66,7 @@ async def test_tc_b_58():
     # 2. The CSMS rejects the connection attempt and does NOT upgrade the connection to a
     #    WebSocket connection.
     try:
-        ws = await connect_to_csms(BASIC_AUTH_CP, headers=headers, subprotocols=['ocpp0.1'])
+        ws = await connect_to_csms(BASIC_AUTH_CP, headers=headers, subprotocols=['ocpp0.1'], attempts=1)
     except InvalidHandshake as rejected:
         logging.info(f"CSMS rejected the HTTP upgrade request: {rejected!r}")
     else:

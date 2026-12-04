@@ -78,12 +78,11 @@ import time
 import logging
 
 import pytest
-import websockets
 
 from ocpp.v201.enums import RegistrationStatusEnumType, ConnectorStatusEnumType
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, create_ssl_context
+from utils import get_basic_auth_headers, create_ssl_context, connect_station
 
 logging.basicConfig(level=logging.INFO)
 
@@ -123,7 +122,7 @@ async def test_tc_a_06(security_profile):
     low_tls_ctx.set_ciphers('DEFAULT:@SECLEVEL=0')
 
     with pytest.raises((ssl.SSLError, ConnectionError)) as terminated:
-        await websockets.connect(
+        await connect_station(
             uri=uri,
             subprotocols=['ocpp2.0.1'],
             extra_headers=headers,
@@ -143,7 +142,7 @@ async def test_tc_a_06(security_profile):
         client_key=TLS_CLIENT_KEY if security_profile == 3 else None,
     )
 
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,

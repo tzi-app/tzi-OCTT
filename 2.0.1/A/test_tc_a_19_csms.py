@@ -86,7 +86,6 @@ import time
 import logging
 
 import pytest
-import websockets
 from websockets import InvalidStatusCode
 
 from ocpp.v201.enums import (
@@ -101,8 +100,7 @@ from tzi_charge_point import TziChargePoint
 from trigger import trigger_v201, send_call, set_security_profile
 from utils import (
     get_basic_auth_headers, create_ssl_context,
-    generate_csr, save_private_key_to_temp, save_cert_chain_to_temp,
-)
+    generate_csr, save_private_key_to_temp, save_cert_chain_to_temp, connect_station)
 
 logging.basicConfig(level=logging.INFO)
 
@@ -117,15 +115,17 @@ SECURITY_PROFILE_3_CP = os.environ['CP201_SP3']
 CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
 
-async def connect_with_profile(cp_id, security_profile, client_cert=None, client_key=None):
-    """Connect to CSMS using the specified security profile."""
+async def connect_with_profile(cp_id, security_profile, client_cert=None, client_key=None, attempts=None):
+    """Connect to CSMS using the specified security profile. attempts=1 when the CSMS is to refuse the
+    connection."""
     if security_profile == 1:
         # SP1: Basic Auth over WSS (TLS server cert only, no client cert)
         uri = f'{CSMS_ADDRESS}/{cp_id}'
         ssl_ctx = create_ssl_context(ca_cert=TLS_CA_CERT)
         headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-        return await websockets.connect(
+        return await connect_station(
             uri=uri,
+            attempts=attempts,
             subprotocols=['ocpp2.0.1'],
             extra_headers=headers,
             ssl=ssl_ctx,
@@ -135,8 +135,9 @@ async def connect_with_profile(cp_id, security_profile, client_cert=None, client
         uri = f'{CSMS_ADDRESS}/{cp_id}'
         ssl_ctx = create_ssl_context(ca_cert=TLS_CA_CERT)
         headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-        return await websockets.connect(
+        return await connect_station(
             uri=uri,
+            attempts=attempts,
             subprotocols=['ocpp2.0.1'],
             extra_headers=headers,
             ssl=ssl_ctx,
@@ -149,8 +150,9 @@ async def connect_with_profile(cp_id, security_profile, client_cert=None, client
             client_cert=client_cert or TLS_CLIENT_CERT,
             client_key=client_key or TLS_CLIENT_KEY,
         )
-        return await websockets.connect(
+        return await connect_station(
             uri=uri,
+            attempts=attempts,
             subprotocols=['ocpp2.0.1'],
             ssl=ssl_ctx,
         )
@@ -380,7 +382,7 @@ async def test_tc_a_19(initial_security_profile):
 
         # Steps 10-11: Reconnect with OLD security profile - CSMS should REJECT
         try:
-            ws_old = await connect_with_profile(cp_id, initial_security_profile)
+            ws_old = await connect_with_profile(cp_id, initial_security_profile, attempts=1)
             time.sleep(0.5)
             if ws_old.open:
                 await ws_old.close()

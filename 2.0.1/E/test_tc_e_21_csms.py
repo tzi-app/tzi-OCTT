@@ -49,7 +49,7 @@ from ocpp.v201.enums import (
 )
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso
+from utils import get_basic_auth_headers, generate_transaction_id, now_iso, finish_manual_action
 from trigger import send_call
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
@@ -100,7 +100,7 @@ async def test_tc_e_21(connection):
         cp._received_request_stop_transaction.wait(),
         timeout=CSMS_ACTION_TIMEOUT,
     )
-    trigger_task.cancel()
+    await finish_manual_action(trigger_task)
 
     # Validate the transactionId matches
     assert cp._request_stop_transaction_data is not None

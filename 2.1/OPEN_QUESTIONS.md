@@ -125,7 +125,7 @@ All are defaults in `pytest.ini`; an environment variable of the same name overr
 |---|---|---|
 | `CP21_SP1`, `CP21_SP2`, `CP21_SP3` | the same names | The three 2.1 stations (security profiles 1, 2, 3) |
 | `CSMS_NO_ACTION_WAIT` | `5` | Seconds a test waits to see that the CSMS does *not* send something |
-| `PREPAID_ID_TOKEN`, `PREPAID_NO_CREDIT_ID_TOKEN` (+ `_TYPE`) | `PREPAID001`, `PREPAID002`, `ISO14443` | Prepaid cards with and without credit (TC_C_103, TC_C_104) |
+| `PREPAID_ID_TOKEN`, `PREPAID_NO_CREDIT_ID_TOKEN` (+ `_TYPE`) | `AABBCC03`, `AABBCC04`, `ISO14443` | Prepaid cards with and without credit (TC_C_103, TC_C_104) |
 | `VALID_VAT_NUMBER`, `INVALID_VAT_NUMBER` | `NL123456789B01`, `NL000000000B00` | VAT number validation (TC_C_108) |
 | `CARD_LAST_4_DIGITS` | `1234` | Kiosk payments (TC_C_125, TC_C_126) |
 | `QR_CODE_BASE_URL`, `QR_CODE_SHARED_SECRET` | `https://qr.example.com`, `mysharedsecret` | QR code payments (TC_C_131-133). The CSMS has the URL template `<base>/{chargingstationid}/{evse}/{totp}/{version}` and the secret |
@@ -137,7 +137,7 @@ All are defaults in `pytest.ini`; an environment variable of the same name overr
 | `CONFIGURED_CHARGING_PROFILE_ID`, `CONFIGURED_STACK_LEVEL`, `CONFIGURED_CHARGING_PROFILE_PURPOSE`, `CONFIGURED_CHARGING_RATE_UNIT`, `CONFIGURED_CHARGING_SCHEDULE_DURATION`, `CONFIGURED_RECURRENCY_KIND`, `CONFIGURED_CHARGING_LIMIT_SOURCE` | `1`, `0`, `TxDefaultProfile`, `A`, `300`, `Daily`, `CSO` | Smart charging (K, Q) |
 | `CONFIGURED_DYNAMIC_PROFILE_UPDATE_INTERVAL` | `5` | TC_Q_109 |
 | `CONFIGURED_FIRMWARE_LOCATION` | `https://firmware.example.com/tzi/firmware-2.1.0.bin` | Firmware (L) |
-| `CONFIGURED_PRIORITIZED_EMAIDS` | `EMAID001,EMAID002,EMAID003` | TC_M_100 |
+| `CONFIGURED_PRIORITIZED_EMAIDS` | `NLTZIC00000001,NLTZIC00000002,NLTZIC00000003` | TC_M_100 |
 | `CONFIGURED_LOG_LOCATION` | `https://logs.example.com/tzi-octt/` | GetLog (N) |
 | `CONFIGURED_DISPLAY_MESSAGE_ID`, `_PRIORITY`, `_FORMAT`, `_STATE`, `_LANGUAGE`, `_OTHER_LANGUAGE` | `1`, `NormalCycle`, `UTF8`, `Idle`, `en`, `nl` | Display messages (O) |
 

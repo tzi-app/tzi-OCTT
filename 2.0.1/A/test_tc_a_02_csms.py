@@ -32,7 +32,7 @@ TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("connection",
-                         [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP + "wrong", TEST_USER_PASSWORD))],
+                         [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP + "wrong", TEST_USER_PASSWORD), 1)],
                          indirect=True)
 async def test_tc_a_02(connection):
     assert connection.open == False

@@ -34,7 +34,6 @@ import time
 import logging
 
 import pytest
-import websockets
 
 from ocpp.v201.enums import (
     GenericStatusEnumType, CertificateSignedStatusEnumType,
@@ -43,7 +42,7 @@ from ocpp.v201.enums import (
 
 from tzi_charge_point import TziChargePoint
 from trigger import trigger_v201
-from utils import create_ssl_context, generate_csr, save_private_key_to_temp, save_cert_chain_to_temp
+from utils import create_ssl_context, generate_csr, save_private_key_to_temp, save_cert_chain_to_temp, connect_station
 
 logging.basicConfig(level=logging.INFO)
 
@@ -64,7 +63,7 @@ async def test_tc_a_11():
         client_cert=TLS_CLIENT_CERT,
         client_key=TLS_CLIENT_KEY,
     )
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         ssl=ssl_ctx,
@@ -132,7 +131,7 @@ async def test_tc_a_11():
             client_cert=new_cert_path,
             client_key=new_key_path,
         )
-        ws_reconnect = await websockets.connect(
+        ws_reconnect = await connect_station(
             uri=uri,
             subprotocols=['ocpp2.0.1'],
             ssl=new_ssl_ctx,

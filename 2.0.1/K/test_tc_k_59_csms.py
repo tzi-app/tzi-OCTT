@@ -40,7 +40,6 @@ import sys
 import time
 
 import pytest
-import websockets
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -57,7 +56,7 @@ from ocpp.v201.enums import (
     ChargingProfilePurposeEnumType, EnergyTransferModeEnumType,
 )
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context
+from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station, finish_manual_action
 from reusable_states.authorized import authorized
 from reusable_states.ev_connected_pre_session import ev_connected_pre_session
 from trigger import send_call
@@ -149,7 +148,7 @@ async def test_tc_k_59():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
-    ws = await websockets.connect(uri=uri, subprotocols=['ocpp2.0.1'], extra_headers=headers, ssl=ssl_ctx)
+    ws = await connect_station(uri=uri, subprotocols=['ocpp2.0.1'], extra_headers=headers, ssl=ssl_ctx)
     time.sleep(0.5)
 
     cp = SmartChargingMockCP(cp_id, ws)
@@ -196,7 +195,7 @@ async def test_tc_k_59():
         })
     trigger_task = asyncio.create_task(trigger_renegotiation())
     await asyncio.wait_for(cp._second_profile_received.wait(), timeout=CSMS_ACTION_TIMEOUT)
-    trigger_task.cancel()
+    await finish_manual_action(trigger_task)
     profile1 = cp._set_charging_profile_requests[-1]
     p1 = profile1['charging_profile']
     purpose1 = get_field(p1, 'charging_profile_purpose', 'chargingProfilePurpose')

@@ -295,15 +295,15 @@ MASTERPASS_GROUP_ID = _cfg_str('MASTERPASS_GROUP_ID')
 TOKEN_DATABASE = {
     '100000C01':       {'status': 'Accepted', 'group': VALID_TOKEN_GROUP},
     '100000C39B':      {'status': 'Accepted', 'group': VALID_TOKEN_GROUP},
-    'TAG-001':         {'status': 'Accepted', 'group': VALID_TOKEN_GROUP},
-    '100000C02':       {'status': 'Invalid'},
+    'AABBCC01':         {'status': 'Accepted', 'group': VALID_TOKEN_GROUP},
+    'AABBCC02':       {'status': 'Invalid'},
     '100000C06':       {'status': 'Blocked'},
     '100000C07':       {'status': 'Expired'},
     'MASTERC47':       {'status': 'Accepted', 'group': MASTERPASS_GROUP_ID},
     'D001001':         {'status': 'Accepted'},
     'D001002':         {'status': 'Accepted'},
     'DE-TZI-C12345-A': {'status': 'Accepted'},
-    'EMAID001':        {'status': 'Accepted'},
+    'NLTZIC00000001':        {'status': 'Accepted'},
 }
 
 

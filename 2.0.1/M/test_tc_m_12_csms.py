@@ -39,7 +39,6 @@ import sys
 import time
 
 import pytest
-import websockets
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -52,7 +51,7 @@ from ocpp.v201.enums import (
 )
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, build_default_ssl_context
+from utils import get_basic_auth_headers, build_default_ssl_context, connect_station, finish_manual_action
 from trigger import send_call
 
 logging.basicConfig(level=logging.INFO)
@@ -85,7 +84,7 @@ async def test_tc_m_12():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,
@@ -134,7 +133,7 @@ async def test_tc_m_12():
             cp._received_get_installed_certificate_ids.wait(),
             timeout=CSMS_ACTION_TIMEOUT,
         )
-        trigger_task.cancel()
+        await finish_manual_action(trigger_task)
 
         # Validate request content
         assert cp._get_installed_certificate_ids_data is not None

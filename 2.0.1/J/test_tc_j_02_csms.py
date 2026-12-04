@@ -68,7 +68,7 @@ from ocpp.v201.enums import (
 )
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso
+from utils import get_basic_auth_headers, generate_transaction_id, now_iso, iso_timestamp
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
 
@@ -116,7 +116,7 @@ async def test_tc_j_02(connection):
 
     # Step 1-4: Clock-aligned periodic messages during ongoing transaction.
     for i in range(iterations):
-        tick_timestamp = (base_timestamp + timedelta(seconds=i * CLOCK_ALIGNED_INTERVAL)).isoformat()
+        tick_timestamp = iso_timestamp(base_timestamp + timedelta(seconds=i * CLOCK_ALIGNED_INTERVAL))
 
         # Step 1-2: MeterValues for evseId=0 and idle EVSEs (clock-aligned, Sample.Clock)
         evse_id = 0

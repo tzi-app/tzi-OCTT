@@ -75,12 +75,11 @@ import ssl
 from urllib.parse import urlparse
 
 import pytest
-import websockets
 
 from ocpp.v16.enums import RegistrationStatus
 
 from charge_point import TziChargePoint16
-from utils import create_ssl_context
+from utils import create_ssl_context, connect_station
 
 SP3_CP = os.environ['CP16_SP3']
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
@@ -142,7 +141,7 @@ async def test_tc_087():
     )
 
     # Step 1-6: TLS handshake with client cert + WebSocket upgrade (no BasicAuth for SP3)
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=f'{CSMS_ADDRESS}/{SP3_CP}',
         subprotocols=['ocpp1.6'],
         ssl=ssl_ctx,

@@ -51,7 +51,7 @@ Expected result(s) / behaviour: n/a
 
 import asyncio
 import os
-from datetime import datetime, timedelta
+from datetime import timedelta
 import pytest
 
 from ocpp.v16.enums import ChargingProfileStatus
@@ -59,7 +59,7 @@ from ocpp.v16.enums import ChargingProfileStatus
 from charge_point import TziChargePoint16
 from reusable_states import booted, authorized, charging
 from trigger import trigger_v16
-from utils import get_basic_auth_headers
+from utils import get_basic_auth_headers, now_iso, finish_manual_action
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -83,7 +83,7 @@ async def test_tc_057(connection):
     start_response, transaction_id = await charging(cp, VALID_ID_TAG, CONNECTOR_ID)
 
     # Step 1-2: Wait for CSMS to send SetChargingProfile.req (TxProfile)
-    asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'set-charging-profile', {
+    manual_action = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'set-charging-profile', {
         'connectorId': CONNECTOR_ID,
         'csChargingProfiles': {
             'chargingProfileId': 1,
@@ -91,10 +91,10 @@ async def test_tc_057(connection):
             'chargingProfilePurpose': 'TxProfile',
             'chargingProfileKind': 'Absolute',
             'transactionId': transaction_id,
-            'validFrom': datetime.now().isoformat() + 'Z',
-            'validTo': (datetime.now() + timedelta(days=1)).isoformat() + 'Z',
+            'validFrom': now_iso(),
+            'validTo': now_iso(timedelta(days=1)),
             'chargingSchedule': {
-                'startSchedule': datetime.now().isoformat() + 'Z',
+                'startSchedule': now_iso(),
                 'chargingRateUnit': 'A',
                 'duration': 86400,
                 'chargingSchedulePeriod': [
@@ -104,6 +104,7 @@ async def test_tc_057(connection):
         },
     }))
     await asyncio.wait_for(cp._received_set_charging_profile.wait(), timeout=ACTION_TIMEOUT)
+    await finish_manual_action(manual_action)
 
     # Validate SetChargingProfile.req fields
     profile_data = cp._set_charging_profile_data

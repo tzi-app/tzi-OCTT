@@ -46,7 +46,6 @@ import time
 from datetime import datetime
 
 import pytest
-import websockets
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -60,7 +59,7 @@ from ocpp.v201.enums import (
 from ocpp.v201.datatypes import EventDataType, ComponentType, VariableType
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context
+from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station, finish_manual_action
 from trigger import send_call
 from datetime import timedelta, timezone
 
@@ -82,7 +81,7 @@ async def test_tc_l_03():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,
@@ -100,7 +99,7 @@ async def test_tc_l_03():
     await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
 
     # Step 1-2: Trigger CSMS to send UpdateFirmwareRequest with future retrieveDateTime
-    future_retrieve = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
+    future_retrieve = now_iso(timedelta(minutes=30))
     async def trigger_update_firmware():
         await asyncio.sleep(1)
         await send_call(cp_id, "UpdateFirmware", {
@@ -117,7 +116,7 @@ async def test_tc_l_03():
         cp._received_update_firmware.wait(),
         timeout=CSMS_ACTION_TIMEOUT,
     )
-    trigger_task.cancel()
+    await finish_manual_action(trigger_task)
 
     # Validate UpdateFirmwareRequest content
     assert cp._update_firmware_data is not None

@@ -124,7 +124,7 @@ The CSMS must be configured with the following charge points before running test
 
 ### Authentication
 
-- **SP1 (Basic Auth)**: `CP16_SP1` must accept username=`CP16_SP1`, password=`test1234`
+- **SP1 (Basic Auth)**: `CP16_SP1` must accept username=`CP16_SP1`, password=`test1234test1234`
 - **SP3 (mTLS)**: `CP16_SP3` connects with client certificate, no BasicAuth header
 
 ### Authorization Tokens
@@ -133,10 +133,10 @@ The CSMS must recognize these tokens:
 
 | Token | Env Variable | Expected Status |
 |---|---|---|
-| `TAG-001` | `VALID_ID_TOKEN` | Accepted |
+| `AABBCC01` | `VALID_ID_TOKEN` | Accepted |
 | `100000C01` | `VALID_IDTOKEN_IDTOKEN` | Accepted |
 | `100000C39B` | `VALID_ID_TOKEN_2` | Accepted |
-| `100000C02` | `INVALID_ID_TOKEN` | Invalid |
+| `AABBCC02` | `INVALID_ID_TOKEN` | Invalid |
 | `100000C06` | `BLOCKED_ID_TOKEN` | Blocked |
 | `100000C07` | `EXPIRED_ID_TOKEN` | Expired |
 | `MASTERC47` | `MASTERPASS_ID_TOKEN` | Accepted (group=GROUP001) |
@@ -165,7 +165,7 @@ All variables are configured in `pytest.ini` with the `D:` prefix (defaults, ove
 | Variable | Default | Description |
 |---|---|---|
 | `BASIC_AUTH_CP` | `CP16_SP1` | Primary CP identity (SP1) |
-| `BASIC_AUTH_CP_PASSWORD` | `test1234` | BasicAuth password |
+| `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` | BasicAuth password |
 | `SECURITY_PROFILE_3_CP` | `CP16_SP3` | SP3 CP identity (mTLS) |
 | `NEW_BASIC_AUTH_PASSWORD` | `new_password_12345678` | New password for TC_073 |
 

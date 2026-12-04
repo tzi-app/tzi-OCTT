@@ -62,7 +62,7 @@ from ocpp.v201.enums import (
 )
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso
+from utils import get_basic_auth_headers, generate_transaction_id, now_iso, iso_timestamp
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
 
@@ -134,7 +134,7 @@ async def test_tc_j_11(connection):
     await cp.send_notify_event(data=event_data)
 
     tx_end_base = datetime.now(timezone.utc)
-    tx_end_second = (tx_end_base + timedelta(seconds=TX_ENDED_METER_VALUES_INTERVAL)).isoformat()
+    tx_end_second = iso_timestamp(tx_end_base + timedelta(seconds=TX_ENDED_METER_VALUES_INTERVAL))
 
     # TransactionEvent Ended with sampled MeterValues and signed values
     end_event = TransactionEvent(
@@ -153,7 +153,7 @@ async def test_tc_j_11(connection):
         },
         meter_value=[
             {
-                'timestamp': tx_end_base.isoformat(),
+                'timestamp': iso_timestamp(tx_end_base),
                 'sampled_value': [
                     {
                         'value': 500.0,

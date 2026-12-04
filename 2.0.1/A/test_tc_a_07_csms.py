@@ -75,12 +75,11 @@ import ssl
 from urllib.parse import urlparse
 
 import pytest
-import websockets
 
 from ocpp.v201.enums import RegistrationStatusEnumType, ConnectorStatusEnumType
 
 from tzi_charge_point import TziChargePoint
-from utils import create_ssl_context, get_tls_info
+from utils import create_ssl_context, get_tls_info, connect_station
 
 logging.basicConfig(level=logging.INFO)
 
@@ -154,7 +153,7 @@ async def test_tc_a_07():
     # connection that goes through steps 1-10.
     await assert_tls12_cipher_supported(uri)
 
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         ssl=ssl_ctx,

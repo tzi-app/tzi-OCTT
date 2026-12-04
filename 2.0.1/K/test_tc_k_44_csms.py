@@ -25,7 +25,6 @@ import sys
 import time
 
 import pytest
-import websockets
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -35,7 +34,7 @@ from ocpp.v201.enums import (
     Action, RegistrationStatusEnumType, ConnectorStatusEnumType, GenericStatusEnumType,
 )
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context
+from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station, finish_manual_action
 from trigger import send_call
 
 logging.basicConfig(level=logging.INFO)
@@ -59,7 +58,7 @@ class SmartChargingMockCP(TziChargePoint):
         self._get_composite_schedule_data = {
             'duration': duration, 'evse_id': evse_id, 'charging_rate_unit': charging_rate_unit,
         }
-        self._received_get_composite_schedule.set()
+        self.signal_after_answer(self._received_get_composite_schedule)
         rate_unit = charging_rate_unit if charging_rate_unit else 'A'
         # Note: Multiply limit by 1000 if chargingRateUnit is W (spec: limit 10 means 10A or 10kW=10000W)
         limit = 10000.0 if rate_unit == 'W' else 10.0
@@ -81,7 +80,7 @@ async def test_tc_k_44():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
-    ws = await websockets.connect(uri=uri, subprotocols=['ocpp2.0.1'], extra_headers=headers, ssl=ssl_ctx)
+    ws = await connect_station(uri=uri, subprotocols=['ocpp2.0.1'], extra_headers=headers, ssl=ssl_ctx)
     time.sleep(0.5)
 
     cp = SmartChargingMockCP(cp_id, ws)
@@ -101,7 +100,7 @@ async def test_tc_k_44():
     trigger_task = asyncio.create_task(trigger_get_schedule())
 
     await asyncio.wait_for(cp._received_get_composite_schedule.wait(), timeout=CSMS_ACTION_TIMEOUT)
-    trigger_task.cancel()
+    await finish_manual_action(trigger_task)
 
     req_data = cp._get_composite_schedule_data
     assert req_data['evse_id'] == 0, f"Expected evseId=0, got {req_data['evse_id']}"

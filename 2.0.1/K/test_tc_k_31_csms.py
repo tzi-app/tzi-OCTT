@@ -27,7 +27,6 @@ import sys
 import time
 
 import pytest
-import websockets
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -42,7 +41,7 @@ from ocpp.v201.enums import (
 )
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context
+from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station, finish_manual_action
 from trigger import send_call
 
 logging.basicConfig(level=logging.INFO)
@@ -69,7 +68,7 @@ class SmartChargingMockCP(TziChargePoint):
             'charging_profile': charging_profile,
             'evse_id': evse_id,
         }
-        self._received_get_charging_profiles.set()
+        self.signal_after_answer(self._received_get_charging_profiles)
         return call_result.GetChargingProfiles(
             status=GetChargingProfileStatusEnumType.accepted
         )
@@ -83,7 +82,7 @@ async def test_tc_k_31():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,
@@ -108,7 +107,7 @@ async def test_tc_k_31():
         cp._received_get_charging_profiles.wait(),
         timeout=CSMS_ACTION_TIMEOUT,
     )
-    trigger_task.cancel()
+    await finish_manual_action(trigger_task)
 
     assert cp._get_charging_profiles_data is not None
     req_data = cp._get_charging_profiles_data

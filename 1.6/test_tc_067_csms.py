@@ -91,14 +91,14 @@ Expected result(s) / behaviour:
 import asyncio
 import os
 import pytest
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from ocpp.v16.enums import ChargingProfileStatus, ClearChargingProfileStatus
 
 from charge_point import TziChargePoint16
 from reusable_states import booted, authorized, charging
 from trigger import trigger_v16
-from utils import get_basic_auth_headers
+from utils import get_basic_auth_headers, now_iso, finish_manual_action
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -131,10 +131,10 @@ async def test_tc_067(connection):
                 'stackLevel': 1,
                 'chargingProfilePurpose': 'ChargePointMaxProfile',
                 'chargingProfileKind': 'Absolute',
-                'validFrom': datetime.now().isoformat() + 'Z',
-                'validTo': (datetime.now() + timedelta(days=1)).isoformat() + 'Z',
+                'validFrom': now_iso(),
+                'validTo': now_iso(timedelta(days=1)),
                 'chargingSchedule': {
-                    'startSchedule': datetime.now().isoformat() + 'Z',
+                    'startSchedule': now_iso(),
                     'chargingRateUnit': 'A',
                     'duration': 86400,
                     'chargingSchedulePeriod': [{'startPeriod': 0, 'limit': 16.0, 'numberPhases': 3}],
@@ -148,10 +148,10 @@ async def test_tc_067(connection):
                 'stackLevel': 1,
                 'chargingProfilePurpose': 'TxDefaultProfile',
                 'chargingProfileKind': 'Absolute',
-                'validFrom': datetime.now().isoformat() + 'Z',
-                'validTo': (datetime.now() + timedelta(days=1)).isoformat() + 'Z',
+                'validFrom': now_iso(),
+                'validTo': now_iso(timedelta(days=1)),
                 'chargingSchedule': {
-                    'startSchedule': datetime.now().isoformat() + 'Z',
+                    'startSchedule': now_iso(),
                     'chargingRateUnit': 'A',
                     'duration': 86400,
                     'chargingSchedulePeriod': [{'startPeriod': 0, 'limit': 16.0, 'numberPhases': 3}],
@@ -166,10 +166,10 @@ async def test_tc_067(connection):
                 'chargingProfilePurpose': 'TxProfile',
                 'chargingProfileKind': 'Absolute',
                 'transactionId': transaction_id,
-                'validFrom': datetime.now().isoformat() + 'Z',
-                'validTo': (datetime.now() + timedelta(days=1)).isoformat() + 'Z',
+                'validFrom': now_iso(),
+                'validTo': now_iso(timedelta(days=1)),
                 'chargingSchedule': {
-                    'startSchedule': datetime.now().isoformat() + 'Z',
+                    'startSchedule': now_iso(),
                     'chargingRateUnit': 'A',
                     'duration': 86400,
                     'chargingSchedulePeriod': [{'startPeriod': 0, 'limit': 16.0, 'numberPhases': 3}],
@@ -182,8 +182,9 @@ async def test_tc_067(connection):
     for i in range(3):
         if i > 0:
             cp._received_set_charging_profile.clear()
-        asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'set-charging-profile', _profile_payloads[i]))
+        manual_action = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'set-charging-profile', _profile_payloads[i]))
         await asyncio.wait_for(cp._received_set_charging_profile.wait(), timeout=ACTION_TIMEOUT)
+        await finish_manual_action(manual_action)
         profiles.append(cp._set_charging_profile_data)
 
     assert cp._set_charging_profile_count >= 3
@@ -225,8 +226,9 @@ async def test_tc_067(connection):
     for i in range(3):
         if i > 0:
             cp._received_clear_charging_profile.clear()
-        asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'clear-charging-profile', _clear_payloads[i]))
+        manual_action = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'clear-charging-profile', _clear_payloads[i]))
         await asyncio.wait_for(cp._received_clear_charging_profile.wait(), timeout=ACTION_TIMEOUT)
+        await finish_manual_action(manual_action)
         clears.append(cp._clear_charging_profile_data)
 
     assert cp._clear_charging_profile_count >= 3

@@ -101,14 +101,14 @@ chargingProfile field in the RemoteStartTransaction.req - to be confirmed.
 
 import asyncio
 import os
-from datetime import datetime, timedelta
+from datetime import timedelta
 import pytest
 
 from ocpp.v16.enums import AuthorizationStatus, ChargePointStatus
 
 from charge_point import TziChargePoint16
 from trigger import trigger_v16
-from utils import get_basic_auth_headers
+from utils import get_basic_auth_headers, now_iso, finish_manual_action
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -127,7 +127,7 @@ async def test_tc_059(connection):
     start_task = asyncio.create_task(cp.start())
 
     # Step 1-2: Wait for CSMS to send RemoteStartTransaction.req with charging profile
-    asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'remote-start-transaction', {
+    manual_action = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'remote-start-transaction', {
         'idTag': VALID_ID_TAG,
         'connectorId': CONNECTOR_ID,
         'chargingProfile': {
@@ -135,10 +135,10 @@ async def test_tc_059(connection):
             'stackLevel': 0,
             'chargingProfilePurpose': 'TxProfile',
             'chargingProfileKind': 'Absolute',
-            'validFrom': datetime.now().isoformat() + 'Z',
-            'validTo': (datetime.now() + timedelta(days=1)).isoformat() + 'Z',
+            'validFrom': now_iso(),
+            'validTo': now_iso(timedelta(days=1)),
             'chargingSchedule': {
-                'startSchedule': datetime.now().isoformat() + 'Z',
+                'startSchedule': now_iso(),
                 'chargingRateUnit': 'A',
                 'duration': 86400,
                 'chargingSchedulePeriod': [
@@ -148,6 +148,7 @@ async def test_tc_059(connection):
         },
     }))
     await asyncio.wait_for(cp._received_remote_start.wait(), timeout=ACTION_TIMEOUT)
+    await finish_manual_action(manual_action)
     id_tag = cp._remote_start_id_tag
     assert id_tag is not None
     assert cp._remote_start_connector_id == CONNECTOR_ID

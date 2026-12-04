@@ -83,7 +83,7 @@ BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("connection",
-                         [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP + "Invalid", BASIC_AUTH_CP_PASSWORD))],
+                         [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP + "Invalid", BASIC_AUTH_CP_PASSWORD), 1)],
                          indirect=True)
 async def test_tc_a_02(connection):
     # 1. The Test System sends a HTTP upgrade request with an Authorization header:

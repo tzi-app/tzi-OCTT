@@ -104,7 +104,6 @@ import ssl
 from urllib.parse import urlparse
 
 import pytest
-import websockets
 from cryptography.x509 import load_der_x509_certificate
 from cryptography.x509.oid import NameOID
 
@@ -112,7 +111,7 @@ from ocpp.v16.enums import RegistrationStatus
 
 from charge_point import TziChargePoint16
 from utils import (create_ssl_context, get_basic_auth_headers, get_tls_info,
-                    validate_cert_key_size, validate_cert_x509_pem)
+                    validate_cert_key_size, validate_cert_x509_pem, connect_station)
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -187,7 +186,7 @@ async def test_tc_086():
         ca_cert=os.environ.get('TLS_CA_CERT'),
         check_hostname=False,
     )
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp1.6'],
         ssl=ssl_ctx,

@@ -11,14 +11,14 @@
   "V2G_ROOT_CERT": "certs/v2g_root_ca.pem",
   "V2G_SUB_CA_CERT": "certs/contract_sub_ca.pem",
   "V2G_SUB_CA_KEY": "certs/contract_sub_ca.key",
-  "BASIC_AUTH_CP_PASSWORD": "test1234",
+  "BASIC_AUTH_CP_PASSWORD": "test1234test1234",
   "STATIONS": {
     "CP21_SP1": 1,
     "CP21_SP2": 2,
     "CP21_SP3": 3
   },
   "ID_TOKENS": {
-    "TAG-001": {
+    "AABBCC01": {
       "status": "Accepted",
       "group": "GROUP001"
     },
@@ -30,7 +30,7 @@
       "status": "Accepted",
       "group": "GROUP001"
     },
-    "100000C02": {
+    "AABBCC02": {
       "status": "Invalid"
     },
     "100000C06": {
@@ -46,14 +46,14 @@
     "GROUP001": {
       "status": "Accepted"
     },
-    "EMAID001": {
+    "NLTZIC00000001": {
       "status": "Accepted"
     },
-    "PREPAID001": {
+    "AABBCC03": {
       "status": "Accepted",
       "prepaid_balance": 25.0
     },
-    "PREPAID002": {
+    "AABBCC04": {
       "status": "Accepted",
       "prepaid_balance": 0
     }

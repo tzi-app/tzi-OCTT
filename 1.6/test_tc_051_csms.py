@@ -60,13 +60,13 @@ Expected result(s):
 import asyncio
 import os
 import pytest
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from ocpp.v16.enums import ChargePointStatus
 
 from charge_point import TziChargePoint16
 from trigger import trigger_v16
-from utils import get_basic_auth_headers
+from utils import get_basic_auth_headers, now_iso, finish_manual_action
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -85,13 +85,14 @@ async def test_tc_051(connection):
     start_task = asyncio.create_task(cp.start())
 
     # Step 1-2: Wait for CSMS to send ReserveNow.req → CP responds Accepted
-    asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'reserve-now', {
+    manual_action = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'reserve-now', {
         'connectorId': CONNECTOR_ID,
-        'expiryDate': (datetime.now() + timedelta(hours=1)).isoformat() + 'Z',
+        'expiryDate': now_iso(timedelta(hours=1)),
         'idTag': VALID_ID_TAG,
         'reservationId': 1,
     }))
     await asyncio.wait_for(cp._received_reserve_now.wait(), timeout=ACTION_TIMEOUT)
+    await finish_manual_action(manual_action)
     assert cp._reserve_now_data is not None
     assert cp._reserve_now_data['connector_id'] != 0
     reservation_id = cp._reserve_now_data['reservation_id']
@@ -100,8 +101,9 @@ async def test_tc_051(connection):
     await cp.send_status_notification(CONNECTOR_ID, status=ChargePointStatus.reserved)
 
     # Step 5-6: Wait for CSMS to send CancelReservation.req → CP responds Accepted
-    asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'cancel-reservation', {'reservationId': 1}))
+    manual_action = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'cancel-reservation', {'reservationId': 1}))
     await asyncio.wait_for(cp._received_cancel_reservation.wait(), timeout=ACTION_TIMEOUT)
+    await finish_manual_action(manual_action)
     # Verify the cancellation targets the same reservation
     assert cp._cancel_reservation_id == reservation_id
 

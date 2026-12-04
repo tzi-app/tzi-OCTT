@@ -45,7 +45,6 @@ import sys
 import time
 
 import pytest
-import websockets
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -62,7 +61,7 @@ from ocpp.v201.enums import (
 
 from tzi_charge_point import TziChargePoint
 from trigger import send_call
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context
+from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station, generate_transaction_id, finish_manual_action
 
 logging.basicConfig(level=logging.INFO)
 
@@ -89,7 +88,7 @@ class SmartChargingMockCP(TziChargePoint):
             'evse_id': evse_id,
             'charging_profile': charging_profile,
         }
-        self._received_set_charging_profile.set()
+        self.signal_after_answer(self._received_set_charging_profile)
         return call_result.SetChargingProfile(
             status=self._set_charging_profile_response_status
         )
@@ -103,7 +102,7 @@ async def test_tc_k_02():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,
@@ -130,6 +129,9 @@ async def test_tc_k_02():
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxProfile",
                 "chargingProfileKind": "Relative",
+                # K01.FR.03: a TxProfile carries a transactionId. No transaction is ongoing, so it is
+                # the id of a transaction the station does not have, and the station rejects the profile.
+                "transactionId": generate_transaction_id(),
                 "chargingSchedule": [{
                     "id": 1,
                     "chargingRateUnit": "A",
@@ -150,7 +152,7 @@ async def test_tc_k_02():
         timeout=CSMS_ACTION_TIMEOUT,
     )
 
-    trigger_task.cancel()
+    await finish_manual_action(trigger_task)
 
     # Validate Step 1
     assert cp._set_charging_profile_data is not None

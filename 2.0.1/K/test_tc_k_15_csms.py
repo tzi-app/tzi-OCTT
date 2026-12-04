@@ -35,7 +35,6 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
-import websockets
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -50,7 +49,7 @@ from ocpp.v201.enums import (
 from ocpp.exceptions import NotSupportedError
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context
+from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, iso_timestamp, connect_station, finish_manual_action
 from trigger import send_call
 
 logging.basicConfig(level=logging.INFO)
@@ -77,7 +76,7 @@ class SmartChargingMockCP(TziChargePoint):
             'evse_id': evse_id,
             'charging_profile': charging_profile,
         }
-        self._received_set_charging_profile.set()
+        self.signal_after_answer(self._received_set_charging_profile)
         raise NotSupportedError(
             description="Charging profiles not supported by this Charging Station"
         )
@@ -91,7 +90,7 @@ async def test_tc_k_15():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,
@@ -120,11 +119,11 @@ async def test_tc_k_15():
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxDefaultProfile",
                 "chargingProfileKind": "Absolute",
-                "validFrom": now.isoformat(),
-                "validTo": (now + timedelta(seconds=schedule_duration)).isoformat(),
+                "validFrom": iso_timestamp(now),
+                "validTo": iso_timestamp(now + timedelta(seconds=schedule_duration)),
                 "chargingSchedule": [{
                     "id": 1,
-                    "startSchedule": now.isoformat(),
+                    "startSchedule": iso_timestamp(now),
                     "chargingRateUnit": "A",
                     "duration": schedule_duration,
                     "chargingSchedulePeriod": [{
@@ -142,7 +141,7 @@ async def test_tc_k_15():
         cp._received_set_charging_profile.wait(),
         timeout=CSMS_ACTION_TIMEOUT,
     )
-    trigger_task.cancel()
+    await finish_manual_action(trigger_task)
 
     # Validate the request was received (response was CALLERROR NotSupported)
     assert cp._set_charging_profile_data is not None

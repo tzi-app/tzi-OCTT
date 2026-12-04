@@ -36,7 +36,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id
+from utils import get_basic_auth_headers, generate_transaction_id, finish_manual_action
 from trigger import send_call
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
@@ -92,7 +92,7 @@ async def test_tc_e_30(connection):
         cp._received_get_transaction_status.wait(),
         timeout=CSMS_ACTION_TIMEOUT,
     )
-    trigger_task.cancel()
+    await finish_manual_action(trigger_task)
 
     # Validate transactionId in request
     assert cp._get_transaction_status_data is not None

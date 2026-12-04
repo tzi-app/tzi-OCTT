@@ -13,13 +13,14 @@
 # loads the chain; mock_ocsp_responder.py signs its answers with these keys.
 #
 # Usage, from the repository root: ./generate_contract_certs.sh
-#   CONTRACT_EMAID     CN of the contract certificate (default EMAID001, pytest.ini EMAID_ID_TOKEN)
+#   CONTRACT_EMAID     CN of the contract certificate: an ISO 15118 eMAID (default NLTZIC00000001,
+#                      pytest.ini EMAID_ID_TOKEN)
 #   CONTRACT_OCSP_URL  OCSP responder URL in the certificates
 #                      (default http://localhost:19082/ocsp, the port TC_C_52 listens on)
 set -e
 
 OUTPUT_DIR="${OUTPUT_DIR:-certs}"
-CONTRACT_EMAID="${CONTRACT_EMAID:-EMAID001}"
+CONTRACT_EMAID="${CONTRACT_EMAID:-NLTZIC00000001}"
 CONTRACT_OCSP_URL="${CONTRACT_OCSP_URL:-http://localhost:19082/ocsp}"
 
 mkdir -p "$OUTPUT_DIR"

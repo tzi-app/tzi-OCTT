@@ -94,7 +94,7 @@ from smart_charging import (
     validate_profile,
     validate_schedule,
 )
-from utils import get_basic_auth_headers
+from utils import generate_transaction_id, get_basic_auth_headers
 
 BASIC_AUTH_CP = os.environ['CP21_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -116,9 +116,13 @@ async def test_tc_k_02(connection):
     # 1. The CSMS sends a SetChargingProfileRequest
     #    - chargingProfile.id <Configured chargingProfileId>
     # 2. The Test System responds with a SetChargingProfileResponse with status Rejected
+    # K01.FR.03: a TxProfile carries a transactionId. No transaction is ongoing, so it is the id
+    # of a transaction the station does not have, and the station rejects the profile.
     request = await request_charging_profile(
         cp, CONFIGURED_EVSE_ID,
-        charging_profile('TxProfile', 'Relative', 7, duration=False), status='Rejected')
+        charging_profile('TxProfile', 'Relative', 7, duration=False,
+                         transactionId=generate_transaction_id()),
+        status='Rejected')
 
     # evseId <Configured evseId>, chargingProfilePurpose TxProfile, stackLevel <Configured
     # stackLevel>, chargingProfileKind Relative

@@ -71,15 +71,17 @@ def headers_for(station_id, security_profile, password=None):
 
 
 async def connect_with_profile(station_id, security_profile, client_cert=None, client_key=None,
-                               password=None):
+                               password=None, attempts=None):
     """Connect to the CSMS the way a station with this security profile does:
     1 and 2: TLS with Basic Auth (this suite runs security profile 1 over TLS as well);
     3: TLS with a client side certificate, and no Basic Auth.
+    attempts=1 when the CSMS is to refuse the connection (connect_to_csms).
     """
     return await connect_to_csms(
         station_id,
         headers=headers_for(station_id, security_profile, password),
         ssl_context=ssl_context_for(security_profile, client_cert, client_key),
+        attempts=attempts,
     )
 
 

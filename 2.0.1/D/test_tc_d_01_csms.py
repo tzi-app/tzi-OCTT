@@ -51,7 +51,6 @@ import os
 import time
 import logging
 
-import websockets
 from ocpp.v201.enums import (
     RegistrationStatusEnumType,
     ConnectorStatusEnumType,
@@ -61,7 +60,7 @@ from ocpp.v201.enums import (
 
 from tzi_charge_point import TziChargePoint
 from trigger import send_call
-from utils import get_basic_auth_headers, build_default_ssl_context
+from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
 
 logging.basicConfig(level=logging.INFO)
 
@@ -80,7 +79,7 @@ async def test_tc_d_01():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,

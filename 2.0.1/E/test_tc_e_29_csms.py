@@ -37,7 +37,6 @@ import sys
 import time
 
 import pytest
-import websockets
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -49,7 +48,7 @@ from ocpp.v201.enums import (
 )
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context
+from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station, finish_manual_action
 from trigger import send_call
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
@@ -77,7 +76,7 @@ async def test_tc_e_29():
     # mid-test to simulate offline queued messages. The conftest fixture cannot handle this.
     headers = get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD)
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}',
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,
@@ -105,7 +104,7 @@ async def test_tc_e_29():
         await asyncio.sleep(TRANSACTION_DURATION)
 
         ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
-        ws = await websockets.connect(
+        ws = await connect_station(
             uri=f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}',
             subprotocols=['ocpp2.0.1'],
             extra_headers=headers,
@@ -133,7 +132,7 @@ async def test_tc_e_29():
             cp._received_get_transaction_status.wait(),
             timeout=CSMS_ACTION_TIMEOUT,
         )
-        trigger_task.cancel()
+        await finish_manual_action(trigger_task)
 
         # Step 4: Validate transactionId in request
         assert cp._get_transaction_status_data is not None

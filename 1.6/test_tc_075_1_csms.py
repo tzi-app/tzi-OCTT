@@ -54,7 +54,7 @@ import pytest
 
 from charge_point import TziChargePoint16
 from trigger import trigger_v16
-from utils import get_basic_auth_headers
+from utils import get_basic_auth_headers, finish_manual_action
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -71,11 +71,12 @@ async def test_tc_075_1(connection):
     start_task = asyncio.create_task(cp.start())
 
     # Step 1-2: Wait for CSMS to send InstallCertificate.req
-    asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'install-certificate', {
+    manual_action = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'install-certificate', {
         'certificateType': 'ManufacturerRootCertificate',
         'certificate': '-----BEGIN CERTIFICATE-----\nMIIBkTCB+wIUEjRWeJQ=\n-----END CERTIFICATE-----',
     }))
     await asyncio.wait_for(cp._received_install_certificate.wait(), timeout=ACTION_TIMEOUT)
+    await finish_manual_action(manual_action)
     assert cp._install_certificate_data is not None
     assert cp._install_certificate_data['certificate_type'] == 'ManufacturerRootCertificate'
 
@@ -88,10 +89,11 @@ async def test_tc_075_1(connection):
     }]
 
     # Step 3-4: Wait for CSMS to send GetInstalledCertificateIds.req
-    asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'get-installed-certificate-ids', {
+    manual_action = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'get-installed-certificate-ids', {
         'certificateType': 'ManufacturerRootCertificate',
     }))
     await asyncio.wait_for(cp._received_get_installed_certificate_ids.wait(), timeout=ACTION_TIMEOUT)
+    await finish_manual_action(manual_action)
     assert cp._get_installed_certificate_ids_data['certificate_type'] == 'ManufacturerRootCertificate'
 
     start_task.cancel()

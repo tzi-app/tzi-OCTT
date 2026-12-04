@@ -13,10 +13,10 @@ OCPP 2.0.1 and OCPP 1.6J, and by the bundled simulator `2.0.1/csms.py`.
 | Files | Valid until | Lifetime when generated |
 |---|---|---|
 | `server.pem`, `server_rsa.pem`, `client.pem`, `invalid_client.pem` | **2027-02-14** | 365 days |
-| `contract_leaf.pem` | 2028-11-22 | 2 years |
-| `contract_sub_ca.pem` | 2031-11-22 | 5 years |
+| `contract_leaf.pem` | 2028-12-03 | 2 years |
+| `contract_sub_ca.pem` | 2031-12-03 | 5 years |
 | `ca.pem` | 2036-02-12 | 10 years |
-| `v2g_root_ca.pem` | 2036-11-20 | 10 years |
+| `v2g_root_ca.pem` | 2036-12-01 | 10 years |
 
 Once the server and client certificates have expired, every TLS connection fails certificate verification, and almost
 every test fails. Renew them before then: see [Generation](#generation).
@@ -68,7 +68,7 @@ B01.FR.12), take this into account.
 | `invalid_client.pem` / `.key` | Client certificate (self-signed, ECDSA P-256) | Not issued by `ca.pem`. The CSMS must refuse it (TC_A_08). |
 | `v2g_root_ca.pem` / `.key` | Root CA (ECDSA P-256) | Root of the Test System's (V2G) certificate chain. The CSMS is configured to trust it. `mock_ocsp_responder.py` signs answers about the sub-CA with its key. |
 | `contract_sub_ca.pem` / `.key` | Sub-CA (ECDSA P-256) | Issued by `v2g_root_ca`, with an OCSP URL (AIA). TC_M_24 asks about this certificate. `mock_ocsp_responder.py` signs answers about the contract certificate with its key. |
-| `contract_leaf.pem` / `.key` | Contract certificate (ECDSA P-256) | Issued by `contract_sub_ca`, with CN = the configured eMAID (`EMAID001`) and an OCSP URL (AIA). Used by TC_C_50/51/52 (`contract_pki.py`). |
+| `contract_leaf.pem` / `.key` | Contract certificate (ECDSA P-256) | Issued by `contract_sub_ca`, with CN = the configured eMAID (`NLTZIC00000001`) and an OCSP URL (AIA). Used by TC_C_50/51/52 (`contract_pki.py`). |
 | `iso15118_revoked_cert_hash_data.json` | JSON fixture | Serial numbers that the simulator `2.0.1/csms.py` treats as revoked (`2.0.1/config.json`). No test uses it. |
 | `contract_cert.pem` | Contract certificate (self-signed) | Legacy sample. Not referenced by any test, script or configuration; see `contract_leaf.pem`. |
 | `iso15118_cert_hash_data.json` | JSON fixture | Legacy sample certificate hash data. Not referenced anywhere; `contract_pki.py` computes this data from the chain. |

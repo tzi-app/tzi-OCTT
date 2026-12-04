@@ -26,7 +26,6 @@ import sys
 import time
 
 import pytest
-import websockets
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -42,7 +41,7 @@ from ocpp.v201.enums import (
 )
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context
+from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, iso_timestamp, connect_station, finish_manual_action
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
 from trigger import send_call
@@ -76,7 +75,7 @@ class SmartChargingMockCP(TziChargePoint):
         })
         self._set_charging_profile_count += 1
         if self._set_charging_profile_count >= 2:
-            self._all_profiles_received.set()
+            self.signal_after_answer(self._all_profiles_received)
         return call_result.SetChargingProfile(
             status=ChargingProfileStatusEnumType.accepted
         )
@@ -90,7 +89,7 @@ async def test_tc_k_70():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,
@@ -127,11 +126,11 @@ async def test_tc_k_70():
                 "stackLevel": 0,
                 "chargingProfilePurpose": "TxDefaultProfile",
                 "chargingProfileKind": "Absolute",
-                "validFrom": now.isoformat(),
-                "validTo": (now + timedelta(seconds=schedule_duration)).isoformat(),
+                "validFrom": iso_timestamp(now),
+                "validTo": iso_timestamp(now + timedelta(seconds=schedule_duration)),
                 "chargingSchedule": [{
                     "id": 1,
-                    "startSchedule": now.isoformat(),
+                    "startSchedule": iso_timestamp(now),
                     "chargingRateUnit": "A",
                     "duration": schedule_duration,
                     "chargingSchedulePeriod": [{
@@ -150,11 +149,11 @@ async def test_tc_k_70():
                 "stackLevel": 0,
                 "chargingProfilePurpose": "ChargingStationMaxProfile",
                 "chargingProfileKind": "Absolute",
-                "validFrom": now.isoformat(),
-                "validTo": (now + timedelta(seconds=schedule_duration)).isoformat(),
+                "validFrom": iso_timestamp(now),
+                "validTo": iso_timestamp(now + timedelta(seconds=schedule_duration)),
                 "chargingSchedule": [{
                     "id": 2,
-                    "startSchedule": now.isoformat(),
+                    "startSchedule": iso_timestamp(now),
                     "chargingRateUnit": "A",
                     "duration": schedule_duration,
                     "chargingSchedulePeriod": [{
@@ -169,7 +168,7 @@ async def test_tc_k_70():
         cp._all_profiles_received.wait(),
         timeout=CSMS_ACTION_TIMEOUT * 2,
     )
-    trigger_task.cancel()
+    await finish_manual_action(trigger_task)
 
     assert len(cp._set_charging_profile_requests) >= 2
 

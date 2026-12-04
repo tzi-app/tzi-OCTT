@@ -2,7 +2,6 @@ import os
 import sys
 from pathlib import Path
 import pytest_asyncio
-import websockets
 from websockets import InvalidStatusCode
 from dataclasses import dataclass
 import time
@@ -15,7 +14,7 @@ for _path in (str(_VERSION_ROOT), str(_PROJECT_ROOT)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from utils import build_default_ssl_context
+from utils import build_default_ssl_context, close_station_connections, connect_station
 
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 
@@ -34,16 +33,26 @@ class MockConnection:
     open: bool
     status_code: int
 
+@pytest_asyncio.fixture(autouse=True)
+async def close_connections_after_test():
+    """Closes the connections a test opened with connect_station(), also when the test failed."""
+    yield
+    await close_station_connections()
+
+
 @pytest_asyncio.fixture
 async def connection(request):
-    cp_name, headers = request.param
+    """The station's connection to the CSMS. request.param is (station ID, headers), or (station ID, headers,
+    attempts) with attempts=1 for a test that checks that the CSMS refuses the connection."""
+    cp_name, headers, *attempts = request.param
     try:
         uri = f'{CSMS_ADDRESS}/{cp_name}'
         ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-        ws = await websockets.connect(uri=uri,
-                                      subprotocols=['ocpp2.1'],
-                                      extra_headers=headers,
-                                      ssl=ssl_ctx)
+        ws = await connect_station(uri=uri,
+                                   attempts=attempts[0] if attempts else None,
+                                   subprotocols=['ocpp2.1'],
+                                   extra_headers=headers,
+                                   ssl=ssl_ctx)
     except InvalidStatusCode as e:
         yield MockConnection(open=False, status_code=e.status_code)
         return

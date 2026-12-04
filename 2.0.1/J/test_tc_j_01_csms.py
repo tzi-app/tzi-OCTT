@@ -59,7 +59,7 @@ from ocpp.v201.enums import (
 )
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso
+from utils import get_basic_auth_headers, now_iso, iso_timestamp
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -97,7 +97,7 @@ async def test_tc_j_01(connection):
     for evse_id in evse_ids:
         base_timestamp = datetime.now(timezone.utc)
         for i in range(METER_VALUE_COUNT):
-            tick_timestamp = (base_timestamp + timedelta(seconds=i * CLOCK_ALIGNED_INTERVAL)).isoformat()
+            tick_timestamp = iso_timestamp(base_timestamp + timedelta(seconds=i * CLOCK_ALIGNED_INTERVAL))
 
             # Step 1: MeterValuesRequest with context=Sample.Clock
             meter_response = await cp.send_meter_values(

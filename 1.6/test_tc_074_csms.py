@@ -75,7 +75,6 @@ Expected result(s) / behaviour:
 import asyncio
 import os
 import pytest
-import websockets
 
 from ocpp.v16.enums import GenericStatus
 
@@ -83,8 +82,8 @@ from charge_point import TziChargePoint16
 from trigger import trigger_v16
 from utils import (
     create_ssl_context, generate_csr,
-    save_cert_chain_to_temp, save_private_key_to_temp,
-)
+    save_cert_chain_to_temp, save_private_key_to_temp, connect_station)
+from utils import finish_manual_action, _resolve_path
 
 SP3_CP = os.environ['CP16_SP3']
 ACTION_TIMEOUT = int(os.environ.get('CSMS_ACTION_TIMEOUT', '30'))
@@ -100,7 +99,7 @@ async def test_tc_074():
         client_key=os.environ.get('TLS_CLIENT_KEY'),
         check_hostname=False,
     )
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=f'{CSMS_ADDRESS}/{SP3_CP}',
         subprotocols=['ocpp1.6'],
         ssl=ssl_ctx,
@@ -110,10 +109,11 @@ async def test_tc_074():
     start_task = asyncio.create_task(cp.start())
 
     # Step 1-2: Wait for CSMS to send ExtendedTriggerMessage.req
-    asyncio.create_task(trigger_v16(SP3_CP, 'extended-trigger-message', {
+    manual_action = asyncio.create_task(trigger_v16(SP3_CP, 'extended-trigger-message', {
         'requestedMessage': 'SignChargePointCertificate',
     }))
     await asyncio.wait_for(cp._received_extended_trigger.wait(), timeout=ACTION_TIMEOUT)
+    await finish_manual_action(manual_action)
     assert cp._extended_trigger_requested == 'SignChargePointCertificate'
 
     # Step 3-4: CP generates a CSR and sends SignCertificate.req
@@ -121,29 +121,47 @@ async def test_tc_074():
     sign_response = await cp.send_sign_certificate(csr=csr_pem)
     assert sign_response.status == GenericStatus.accepted
 
-    # Generate a self-signed cert from the CSR for testing
-    from cryptography.x509 import load_pem_x509_csr, CertificateBuilder, random_serial_number
+    # The certificate of the manual action, issued by the Test System's CA (TLS_CA_CERT, with its key TLS_CA_KEY). The
+    # Central System trusts that CA for client certificates (CSMS_SETUP.md, step 2), so the Charge Point can reconnect
+    # with it at step 7; a self-signed certificate would be refused there. A Central System that signs the CSR itself
+    # sends its own CertificateSigned.req before this one, and the Charge Point keeps the last one it receives: either
+    # way it reconnects with a certificate the Central System accepts.
+    from cryptography import x509
+    from cryptography.x509.oid import ExtendedKeyUsageOID
     from cryptography.hazmat.primitives import hashes, serialization
     import datetime as dt
 
-    csr_obj = load_pem_x509_csr(csr_pem.encode())
+    with open(_resolve_path(os.environ.get('TLS_CA_CERT', 'certs/ca.pem')), 'rb') as f:
+        ca_cert = x509.load_pem_x509_certificate(f.read())
+    with open(_resolve_path(os.environ.get('TLS_CA_KEY', 'certs/ca.key')), 'rb') as f:
+        ca_key = serialization.load_pem_private_key(f.read(), password=None)
+    csr_obj = x509.load_pem_x509_csr(csr_pem.encode())
+    now = dt.datetime.now(dt.timezone.utc)
     cert = (
-        CertificateBuilder()
+        x509.CertificateBuilder()
         .subject_name(csr_obj.subject)
-        .issuer_name(csr_obj.subject)
+        .issuer_name(ca_cert.subject)
         .public_key(csr_obj.public_key())
-        .serial_number(random_serial_number())
-        .not_valid_before(dt.datetime.now(dt.timezone.utc))
-        .not_valid_after(dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=365))
-        .sign(private_key, hashes.SHA256())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - dt.timedelta(minutes=1))
+        .not_valid_after(now + dt.timedelta(days=365))
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+        .add_extension(x509.KeyUsage(digital_signature=True, content_commitment=False, key_encipherment=False,
+                                     data_encipherment=False, key_agreement=False, key_cert_sign=False,
+                                     crl_sign=False, encipher_only=False, decipher_only=False), critical=True)
+        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH]), critical=False)
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(csr_obj.public_key()), critical=False)
+        .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
+        .sign(ca_key, hashes.SHA256())
     )
     cert_chain_pem = cert.public_bytes(serialization.Encoding.PEM).decode()
 
     # Step 5-6: Wait for CSMS to send CertificateSigned.req
-    asyncio.create_task(trigger_v16(SP3_CP, 'certificate-signed', {
+    manual_action = asyncio.create_task(trigger_v16(SP3_CP, 'certificate-signed', {
         'certificateChain': cert_chain_pem,
     }))
     await asyncio.wait_for(cp._received_certificate_signed.wait(), timeout=ACTION_TIMEOUT)
+    await finish_manual_action(manual_action)
     cert_chain = cp._certificate_signed_chain
     assert cert_chain is not None
 
@@ -160,7 +178,7 @@ async def test_tc_074():
             client_key=key_path,
             check_hostname=False,
         )
-        ws2 = await websockets.connect(
+        ws2 = await connect_station(
             uri=f'{CSMS_ADDRESS}/{SP3_CP}',
             subprotocols=['ocpp1.6'],
             ssl=ssl_ctx_new,

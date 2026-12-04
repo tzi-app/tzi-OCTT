@@ -50,13 +50,12 @@ Expected result(s) / behaviour: Not explicitly listed in the CSMS document for t
 import asyncio
 import os
 import pytest
-import websockets
 from websockets import InvalidStatusCode
 
 from ocpp.v16.enums import RegistrationStatus
 
 from charge_point import TziChargePoint16
-from utils import create_ssl_context, get_basic_auth_headers
+from utils import create_ssl_context, get_basic_auth_headers, connect_station
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -71,8 +70,9 @@ async def test_tc_085_no_auth_rejected():
         check_hostname=False,
     ) if CSMS_ADDRESS.startswith('wss://') else None
     with pytest.raises(InvalidStatusCode) as exc:
-        await websockets.connect(
+        await connect_station(
             uri=f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}',
+            attempts=1,
             subprotocols=['ocpp1.6'],
             extra_headers={},
             ssl=ssl_ctx,

@@ -121,13 +121,12 @@ import os
 import ssl
 
 import pytest
-import websockets
 from websockets import InvalidStatusCode
 
 from ocpp.v16.enums import ChargePointStatus, RegistrationStatus, ResetType
 
 from charge_point import TziChargePoint16
-from utils import create_ssl_context, get_basic_auth_headers
+from utils import create_ssl_context, get_basic_auth_headers, connect_station, finish_manual_action
 from trigger import trigger_v16
 
 SP2_CP = os.environ['CP16_SP2']
@@ -138,10 +137,12 @@ CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 CONFIGURED_SECURITY_PROFILE = 2
 
 
-async def connect_with_security_profile_2():
-    """TLS with the server certificate only; the HTTP request carries the username/password."""
-    return await websockets.connect(
+async def connect_with_security_profile_2(attempts=None):
+    """TLS with the server certificate only; the HTTP request carries the username/password.
+    attempts=1 when the Central System is to refuse the connection."""
+    return await connect_station(
         uri=f'{CSMS_ADDRESS}/{SP2_CP}',
+        attempts=attempts,
         subprotocols=['ocpp1.6'],
         ssl=create_ssl_context(ca_cert=os.environ.get('TLS_CA_CERT'), check_hostname=False),
         extra_headers=get_basic_auth_headers(SP2_CP, TEST_USER_PASSWORD),
@@ -150,7 +151,7 @@ async def connect_with_security_profile_2():
 
 async def connect_with_security_profile_3():
     """TLS with the Charge Point certificate; the HTTP request has no username/password."""
-    return await websockets.connect(
+    return await connect_station(
         uri=f'{CSMS_ADDRESS}/{SP2_CP}',
         subprotocols=['ocpp1.6'],
         ssl=create_ssl_context(
@@ -173,17 +174,19 @@ async def test_tc_083(connection):
     start_task = asyncio.create_task(cp.start())
 
     # Step 1-2: ChangeConfiguration.req for SecurityProfile, one level higher than configured
-    asyncio.create_task(trigger_v16(SP2_CP, 'change-configuration', {
+    manual_action = asyncio.create_task(trigger_v16(SP2_CP, 'change-configuration', {
         'key': 'SecurityProfile',
         'value': str(CONFIGURED_SECURITY_PROFILE + 1),
     }))
     await asyncio.wait_for(cp._received_change_configuration.wait(), timeout=ACTION_TIMEOUT)
+    await finish_manual_action(manual_action)
     assert cp._change_configuration_key == 'SecurityProfile'
     assert cp._change_configuration_value == str(CONFIGURED_SECURITY_PROFILE + 1)
 
     # Step 3-4: Reset.req of type Hard; the Charge Point has answered Accepted when the event is set
-    asyncio.create_task(trigger_v16(SP2_CP, 'reset', {'type': 'Hard'}))
+    manual_action = asyncio.create_task(trigger_v16(SP2_CP, 'reset', {'type': 'Hard'}))
     await asyncio.wait_for(cp._received_reset.wait(), timeout=ACTION_TIMEOUT)
+    await finish_manual_action(manual_action)
     assert cp._reset_type == ResetType.hard
 
     start_task.cancel()
@@ -209,7 +212,7 @@ async def test_tc_083(connection):
     # Step 11-12: Reconnect with security profile 2; the Central System rejects the TLS handshake
     # or the HTTP request
     try:
-        old_ws = await connect_with_security_profile_2()
+        old_ws = await connect_with_security_profile_2(attempts=1)
     except InvalidStatusCode as exc:
         logging.info(f"Central System rejected the HTTP request: {exc}")
     except ssl.SSLCertVerificationError as exc:

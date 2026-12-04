@@ -30,10 +30,9 @@ Post scenario validations:
 import os
 
 import pytest
-import websockets
 from websockets import InvalidHandshake, InvalidStatusCode
 
-from utils import get_basic_auth_headers, build_default_ssl_context
+from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
 
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 BASIC_AUTH_CP = os.environ['CP201_SP1']
@@ -50,15 +49,16 @@ async def test_tc_b_58():
 
     # Step 1-2: Unsupported subprotocol only -> handshake must be rejected.
     with pytest.raises((InvalidStatusCode, InvalidHandshake)):
-        await websockets.connect(
+        await connect_station(
             uri=uri,
+            attempts=1,
             subprotocols=['ocpp0.1'],
             extra_headers=headers,
             ssl=ssl_ctx,
         )
 
     # Step 3-4: Offer unsupported + supported -> CSMS must select supported OCPP version.
-    ws = await websockets.connect(
+    ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp0.1', 'ocpp2.0.1'],
         extra_headers=headers,
