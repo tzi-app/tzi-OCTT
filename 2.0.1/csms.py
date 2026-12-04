@@ -4581,17 +4581,8 @@ async def ws_process_request(path, request_headers):
     """Validate Basic Auth and subprotocol for the WS (non-TLS) server."""
     cp_id = path.strip('/')
 
-    # Reject unsupported WebSocket subprotocol at HTTP level
-    requested_protocols = request_headers.get('Sec-WebSocket-Protocol', '')
-    if requested_protocols:
-        protos = [p.strip() for p in requested_protocols.split(',')]
-        if 'ocpp2.0.1' not in protos:
-            logging.warning(f"WS: Unsupported subprotocol(s) from {cp_id}: {protos}")
-            return (
-                http.HTTPStatus.BAD_REQUEST,
-                [],
-                b'Unsupported WebSocket subprotocol\n',
-            )
+    # An offer with no supported subprotocol is not refused here: the handshake completes without a
+    # Sec-WebSocket-Protocol header and _check_subprotocol() then closes the connection (OCPP 2.0.1 Part 4, 3.2).
 
     # Reject if CP has been upgraded beyond SP1
     min_sp = cp_min_security_profile.get(cp_id, 1)
@@ -4650,17 +4641,8 @@ async def wss_process_request(path, request_headers):
     """
     cp_id = path.strip('/')
 
-    # Reject unsupported WebSocket subprotocol at HTTP level
-    requested_protocols = request_headers.get('Sec-WebSocket-Protocol', '')
-    if requested_protocols:
-        protos = [p.strip() for p in requested_protocols.split(',')]
-        if 'ocpp2.0.1' not in protos:
-            logging.warning(f"WSS: Unsupported subprotocol(s) from {cp_id}: {protos}")
-            return (
-                http.HTTPStatus.BAD_REQUEST,
-                [],
-                b'Unsupported WebSocket subprotocol\n',
-            )
+    # An offer with no supported subprotocol is not refused here: the handshake completes without a
+    # Sec-WebSocket-Protocol header and _check_subprotocol() then closes the connection (OCPP 2.0.1 Part 4, 3.2).
 
     min_sp = cp_min_security_profile.get(cp_id, 1)
 

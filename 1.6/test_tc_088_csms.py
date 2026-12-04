@@ -51,6 +51,9 @@ Implementation notes:
       handshake completes without a subprotocol and the Central System then closes the connection within
       CLOSE_TIMEOUT seconds. A Central System that refuses the HTTP upgrade instead, as the test case words
       it, fails: "The OCPP specification is always leading" (the conventions of OCA's test case documents).
+      Step 1 retries a refused connection, as a Charging Station does (CSMS_CONNECT_ATTEMPTS), so that a Central System
+      that briefly refuses a station that has just disconnected is not taken for one that refuses the
+      subprotocol; a refusal on every attempt fails.
 """
 
 import asyncio
@@ -81,7 +84,6 @@ async def test_tc_088():
     try:
         ws = await connect_station(
             uri=station_url(BASIC_AUTH_CP),
-            attempts=1,
             subprotocols=['ocpp0.1'],
             extra_headers=get_basic_auth_headers(BASIC_AUTH_CP, TEST_USER_PASSWORD),
             ssl=ssl_ctx,

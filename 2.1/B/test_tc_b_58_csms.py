@@ -39,14 +39,25 @@ Post scenario validations:
 
 Remarks
 Section heading printed above the table: TC_B_58_CSMS: WebSocket Subprotocol negotiation
+
+Implementation notes:
+    - Step 2 follows OCPP 2.1 Part 4, 3.3 Server response, where the test case's wording differs from it: "If the
+      CSMS does not agree to using one of the subprotocols offered by the client, it MUST complete the WebSocket
+      handshake with a response without a Sec-WebSocket-Protocol header and then immediately close the WebSocket
+      connection." The step passes when the handshake completes without a subprotocol and the CSMS then closes
+      the connection within CLOSE_TIMEOUT seconds; the close code and reason are not checked, as OCPP names none.
+      A CSMS that refuses the HTTP upgrade instead, as the test case words it, fails: "The OCPP specification is
+      always leading" (the conventions of OCA's test case documents).
+      Step 1 retries a refused connection, as a Charging Station does (CSMS_CONNECT_ATTEMPTS), so that a CSMS
+      that briefly refuses a station that has just disconnected is not taken for one that refuses the
+      subprotocol; a refusal on every attempt fails.
 """
 
 import asyncio
-import logging
 import os
 
 import pytest
-from websockets import InvalidHandshake
+from websockets import InvalidStatusCode
 
 from charge_point import connect_to_csms
 from utils import get_basic_auth_headers
@@ -55,6 +66,9 @@ BASIC_AUTH_CP = os.environ['CP21_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 
 SELECTED_OCPP_VERSION = 'ocpp2.1'
+# How long the CSMS may take to close a connection that it upgraded without a subprotocol (Part 4, 3.3:
+# "immediately").
+CLOSE_TIMEOUT = 5
 
 
 @pytest.mark.asyncio
@@ -63,27 +77,26 @@ async def test_tc_b_58():
 
     # 1. The Test System sends a HTTP upgrade request with the header;
     #    Sec-WebSocket-Protocol: ocpp0.1
-    # 2. The CSMS rejects the connection attempt and does NOT upgrade the connection to a
-    #    WebSocket connection.
+    # 2. The CSMS completes the handshake without a Sec-WebSocket-Protocol header and then closes the connection
+    #    right away (Part 4, 3.3), where the test case words it as not upgrading the connection.
     try:
-        ws = await connect_to_csms(BASIC_AUTH_CP, headers=headers, subprotocols=['ocpp0.1'], attempts=1)
-    except InvalidHandshake as rejected:
-        logging.info(f"CSMS rejected the HTTP upgrade request: {rejected!r}")
-    else:
-        # Part 4 (3.3 Server response) has the CSMS reject in another way: when it does not
-        # agree to one of the offered subprotocols, it MUST complete the handshake with a
-        # response without a Sec-WebSocket-Protocol header and then immediately close the
-        # WebSocket connection. That is accepted as a rejection as well.
+        ws = await connect_to_csms(BASIC_AUTH_CP, headers=headers, subprotocols=['ocpp0.1'])
+    except InvalidStatusCode as refused:
+        pytest.fail(f"The CSMS refused the HTTP upgrade (status {refused.status_code}). OCPP 2.1 Part 4, 3.3: when "
+                    f"it does not agree to any subprotocol the Charging Station offers, it MUST complete the "
+                    f"WebSocket handshake with a response without a Sec-WebSocket-Protocol header and then "
+                    f"immediately close the connection")
+    try:
+        assert ws.response_headers.get('Sec-WebSocket-Protocol') is None, \
+            f"The CSMS selected a subprotocol for an offer of ocpp0.1 only: " \
+            f"{ws.response_headers.get('Sec-WebSocket-Protocol')}"
         try:
-            assert ws.response_headers.get('Sec-WebSocket-Protocol') is None, \
-                f"The CSMS selected a subprotocol for an offer of ocpp0.1 only: " \
-                f"{ws.response_headers.get('Sec-WebSocket-Protocol')}"
-            try:
-                await asyncio.wait_for(ws.wait_closed(), timeout=5)
-            except asyncio.TimeoutError:
-                pytest.fail("The CSMS accepted a connection that only offered the subprotocol ocpp0.1")
-        finally:
-            await ws.close()
+            await asyncio.wait_for(ws.wait_closed(), CLOSE_TIMEOUT)
+        except asyncio.TimeoutError:
+            pytest.fail(f"The CSMS completed the handshake without a subprotocol, but did not close the "
+                        f"connection within {CLOSE_TIMEOUT} s (Part 4, 3.3: it closes it immediately)")
+    finally:
+        await ws.close()
 
     # 3. The Test System sends a HTTP upgrade request with the header;
     #    Sec-WebSocket-Protocol: ocpp0.1,ocpp<Selected OCPP version>
