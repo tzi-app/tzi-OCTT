@@ -42,6 +42,15 @@ Tool Validations
     Post scenario validations: N/a
 
 Expected result(s) / behaviour: n/a
+
+Implementation notes:
+    - Step 2 follows OCPP-J 1.6, 3.2 Server response, where the test case's wording differs from it: "If the
+      Central System does not agree to using one of the subprotocols offered by the client, it MUST complete
+      the WebSocket handshake with a response without a Sec-WebSocket-Protocol header and then immediately
+      close the WebSocket connection." (OCPP 2.0.1 and 2.1 Part 4 say the same.) The step passes when the
+      handshake completes without a subprotocol and the Central System then closes the connection within
+      CLOSE_TIMEOUT seconds. A Central System that refuses the HTTP upgrade instead, as the test case words
+      it, fails: "The OCPP specification is always leading" (the conventions of OCA's test case documents).
 """
 
 import asyncio
@@ -55,6 +64,9 @@ from utils import station_url
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
+# How long the Central System may take to close a connection that it upgraded without a subprotocol (OCPP-J 1.6
+# 3.2: "immediately").
+CLOSE_TIMEOUT = 5
 
 
 @pytest.mark.asyncio
@@ -64,15 +76,28 @@ async def test_tc_088():
         check_hostname=False,
     ) if CSMS_ADDRESS.startswith('wss://') else None
 
-    # Step 1-2: Only unsupported subprotocol -> rejected
-    with pytest.raises((InvalidStatusCode, Exception)):
-        await connect_station(
+    # Step 1-2: only an unsupported subprotocol. The Central System completes the handshake without a
+    # Sec-WebSocket-Protocol header and then closes the connection right away (OCPP-J 1.6, 3.2).
+    try:
+        ws = await connect_station(
             uri=station_url(BASIC_AUTH_CP),
             attempts=1,
             subprotocols=['ocpp0.1'],
             extra_headers=get_basic_auth_headers(BASIC_AUTH_CP, TEST_USER_PASSWORD),
             ssl=ssl_ctx,
         )
+    except InvalidStatusCode as exc:
+        pytest.fail(f"The Central System refused the HTTP upgrade (status {exc.status_code}). OCPP-J 1.6, 3.2: when "
+                    f"it does not agree to any subprotocol the Charge Point offers, it MUST complete the WebSocket "
+                    f"handshake with a response without a Sec-WebSocket-Protocol header and then immediately close "
+                    f"the connection")
+    assert ws.subprotocol is None, (
+        f"The Central System selected subprotocol {ws.subprotocol!r}, which the Charge Point did not offer")
+    try:
+        await asyncio.wait_for(ws.wait_closed(), CLOSE_TIMEOUT)
+    except asyncio.TimeoutError:
+        pytest.fail(f"The Central System completed the handshake without a subprotocol, but did not close the "
+                    f"connection within {CLOSE_TIMEOUT} s (OCPP-J 1.6, 3.2: it closes it immediately)")
 
     # Step 3-4: Unsupported + supported subprotocol -> accepted, selects ocpp1.6
     ws = await connect_station(
