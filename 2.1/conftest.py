@@ -15,6 +15,7 @@ for _path in (str(_VERSION_ROOT), str(_PROJECT_ROOT)):
         sys.path.insert(0, _path)
 
 from utils import build_default_ssl_context, close_station_connections, connect_station
+from utils import station_url
 
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 
@@ -46,7 +47,7 @@ async def connection(request):
     attempts) with attempts=1 for a test that checks that the CSMS refuses the connection."""
     cp_name, headers, *attempts = request.param
     try:
-        uri = f'{CSMS_ADDRESS}/{cp_name}'
+        uri = station_url(cp_name)
         ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
         ws = await connect_station(uri=uri,
                                    attempts=attempts[0] if attempts else None,

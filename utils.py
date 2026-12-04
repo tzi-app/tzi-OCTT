@@ -483,6 +483,43 @@ class StopsWhenQuiet:
         message_loop.cancel()
 
 
+# The station settings of each security profile (step 3 of CSMS_SETUP.md).
+_STATION_SETTINGS_BY_PROFILE = {
+    1: ('CP201_SP1', 'CP16_SP1', 'CP21_SP1'),
+    2: ('CP201_SP2', 'CP16_SP2', 'CP21_SP2'),
+    3: ('CP201_SP3', 'CP16_SP3', 'CP21_SP3'),
+}
+
+
+def csms_address(security_profile=None):
+    """The WebSocket URL of the CSMS for a security profile: CSMS_ADDRESS_SP1, CSMS_ADDRESS_SP2 or CSMS_ADDRESS_SP3,
+    or CSMS_ADDRESS when that one is not set or there is no profile. A CSMS that serves every security profile at
+    one address leaves them unset; one with an address per profile, a port each for example, sets them."""
+    if security_profile is not None:
+        address = os.environ.get(f'CSMS_ADDRESS_SP{security_profile}')
+        if address:
+            return address
+    return os.environ['CSMS_ADDRESS']
+
+
+def station_security_profile(station):
+    """The security profile that a test station is registered with, by its station setting, or None for a station
+    ID that is not one of them."""
+    for profile, settings in _STATION_SETTINGS_BY_PROFILE.items():
+        if station in [os.environ.get(setting) for setting in settings]:
+            return profile
+    return None
+
+
+def station_url(station, security_profile=None):
+    """The URL that a test station connects to: the CSMS address of the security profile it connects with
+    (csms_address), then its station ID. That is the profile the station is registered with, unless the test
+    connects with another one: a test that upgrades the station to security profile 3, for example."""
+    if security_profile is None:
+        security_profile = station_security_profile(station)
+    return f'{csms_address(security_profile)}/{station}'
+
+
 async def connect_station(uri, attempts=None, **kwargs):
     """Opens a test station's WebSocket connection to the CSMS: websockets.connect(uri, **kwargs), with a
     StationConnection unless kwargs name another protocol class (create_protocol).

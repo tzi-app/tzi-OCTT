@@ -80,6 +80,7 @@ from ocpp.v16.enums import RegistrationStatus
 
 from charge_point import TziChargePoint16
 from utils import create_ssl_context, connect_station
+from utils import station_url
 
 SP3_CP = os.environ['CP16_SP3']
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
@@ -130,7 +131,7 @@ async def test_tc_087():
     # Step 3 validation, cipher suites. A handshake negotiates one suite, so each required suite gets a TLS
     # handshake of its own (steps 1-4), terminated before any HTTP upgrade. These run before the connection
     # that goes through steps 1-10.
-    await assert_tls12_cipher_suites_supported(f'{CSMS_ADDRESS}/{SP3_CP}')
+    await assert_tls12_cipher_suites_supported(station_url(SP3_CP))
 
     # Create SSL context for mTLS connection (SP3: server + client cert)
     ssl_ctx = create_ssl_context(
@@ -142,7 +143,7 @@ async def test_tc_087():
 
     # Step 1-6: TLS handshake with client cert + WebSocket upgrade (no BasicAuth for SP3)
     ws = await connect_station(
-        uri=f'{CSMS_ADDRESS}/{SP3_CP}',
+        uri=station_url(SP3_CP),
         subprotocols=['ocpp1.6'],
         ssl=ssl_ctx,
     )

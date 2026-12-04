@@ -84,6 +84,7 @@ from utils import (
     create_ssl_context, generate_csr,
     save_cert_chain_to_temp, save_private_key_to_temp, connect_station)
 from utils import finish_manual_action, _resolve_path
+from utils import station_url
 
 SP3_CP = os.environ['CP16_SP3']
 ACTION_TIMEOUT = int(os.environ.get('CSMS_ACTION_TIMEOUT', '30'))
@@ -100,7 +101,7 @@ async def test_tc_074():
         check_hostname=False,
     )
     ws = await connect_station(
-        uri=f'{CSMS_ADDRESS}/{SP3_CP}',
+        uri=station_url(SP3_CP),
         subprotocols=['ocpp1.6'],
         ssl=ssl_ctx,
     )
@@ -179,7 +180,7 @@ async def test_tc_074():
             check_hostname=False,
         )
         ws2 = await connect_station(
-            uri=f'{CSMS_ADDRESS}/{SP3_CP}',
+            uri=station_url(SP3_CP),
             subprotocols=['ocpp1.6'],
             ssl=ssl_ctx_new,
         )

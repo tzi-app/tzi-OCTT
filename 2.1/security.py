@@ -14,6 +14,7 @@ from contract_pki import CERTS_DIR, ROOT_CA, SUB_CA
 from utils import (
     _resolve_path,
     create_ssl_context,
+    csms_address,
     generate_csr,
     get_basic_auth_headers,
     save_cert_chain_to_temp,
@@ -82,6 +83,7 @@ async def connect_with_profile(station_id, security_profile, client_cert=None, c
         headers=headers_for(station_id, security_profile, password),
         ssl_context=ssl_context_for(security_profile, client_cert, client_key),
         attempts=attempts,
+        security_profile=security_profile,
     )
 
 
@@ -223,7 +225,7 @@ async def assert_tls12_ciphers_supported(security_profile, validate_certificate=
     The ECDHE_ECDSA suites are served the CSMS's EC certificate, and the TLS_RSA suites its
     RSA certificate (A00.FR.318 note).
     """
-    endpoint = urlparse(CSMS_ADDRESS)
+    endpoint = urlparse(csms_address(security_profile))
     host, port = endpoint.hostname, endpoint.port or 443
     for cipher in REQUIRED_TLS12_CIPHERS:
         ssl_ctx = ssl_context_for(security_profile)

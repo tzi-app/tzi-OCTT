@@ -50,6 +50,7 @@ import pytest
 from websockets import InvalidStatusCode
 
 from utils import create_ssl_context, get_basic_auth_headers, connect_station
+from utils import station_url
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -66,7 +67,7 @@ async def test_tc_088():
     # Step 1-2: Only unsupported subprotocol -> rejected
     with pytest.raises((InvalidStatusCode, Exception)):
         await connect_station(
-            uri=f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}',
+            uri=station_url(BASIC_AUTH_CP),
             attempts=1,
             subprotocols=['ocpp0.1'],
             extra_headers=get_basic_auth_headers(BASIC_AUTH_CP, TEST_USER_PASSWORD),
@@ -75,7 +76,7 @@ async def test_tc_088():
 
     # Step 3-4: Unsupported + supported subprotocol -> accepted, selects ocpp1.6
     ws = await connect_station(
-        uri=f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}',
+        uri=station_url(BASIC_AUTH_CP),
         subprotocols=['ocpp0.1', 'ocpp1.6'],
         extra_headers=get_basic_auth_headers(BASIC_AUTH_CP, TEST_USER_PASSWORD),
         ssl=ssl_ctx,

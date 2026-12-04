@@ -61,6 +61,7 @@ from ocpp.v201.enums import (
 from tzi_charge_point import TziChargePoint
 from trigger import send_call
 from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
+from utils import station_url
 
 logging.basicConfig(level=logging.INFO)
 
@@ -75,7 +76,7 @@ LOCAL_LIST_VERSION = int(os.environ['LOCAL_LIST_VERSION'])
 async def test_tc_d_01():
     """Send Local Authorization List - Full: CSMS sends a full local auth list."""
     cp_id = BASIC_AUTH_CP
-    uri = f'{CSMS_ADDRESS}/{cp_id}'
+    uri = station_url(cp_id)
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None

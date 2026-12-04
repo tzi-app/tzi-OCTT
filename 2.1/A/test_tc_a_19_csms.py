@@ -117,6 +117,7 @@ from reusable_states.booted import booted
 from reusable_states.renew_charging_station_certificate import renew_charging_station_certificate
 from security import client_certificate_files, connect_with_profile
 from trigger import send_call, set_security_profile
+from utils import csms_address
 
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 SECURITY_PROFILE_2_CP = os.environ['CP21_SP2']
@@ -157,7 +158,7 @@ async def test_tc_a_19():
                     'configurationSlot': CONFIGURED_CONFIGURATION_SLOT,
                     'connectionData': {
                         'messageTimeout': CONFIGURED_MESSAGE_TIMEOUT,
-                        'ocppCsmsUrl': CSMS_ADDRESS,
+                        'ocppCsmsUrl': csms_address(new_security_profile),
                         'ocppInterface': CONFIGURED_OCPP_INTERFACE,
                         'ocppTransport': 'JSON',
                         'ocppVersion': 'OCPP20',

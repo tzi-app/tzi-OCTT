@@ -29,6 +29,7 @@ import random
 import pytest
 from websockets import InvalidStatusCode
 from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
+from utils import station_url
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -43,7 +44,7 @@ def _generate_random_password(min_len=16, max_len=40):
 
 
 async def _expect_http_upgrade_rejected(headers):
-    uri = f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}'
+    uri = station_url(BASIC_AUTH_CP)
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
     with pytest.raises(InvalidStatusCode) as exc:
         await connect_station(

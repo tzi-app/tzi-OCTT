@@ -42,6 +42,7 @@ from ocpp.v201.enums import (
 
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station, finish_manual_action
+from utils import station_url
 from trigger import send_call
 
 logging.basicConfig(level=logging.INFO)
@@ -78,7 +79,7 @@ class SmartChargingMockCP(TziChargePoint):
 async def test_tc_k_31():
     """Get Charging Profile - No EvseId."""
     cp_id = BASIC_AUTH_CP
-    uri = f'{CSMS_ADDRESS}/{cp_id}'
+    uri = station_url(cp_id)
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None

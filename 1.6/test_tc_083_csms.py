@@ -127,6 +127,7 @@ from ocpp.v16.enums import ChargePointStatus, RegistrationStatus, ResetType
 
 from charge_point import TziChargePoint16
 from utils import create_ssl_context, get_basic_auth_headers, connect_station, finish_manual_action
+from utils import station_url
 from trigger import trigger_v16
 
 SP2_CP = os.environ['CP16_SP2']
@@ -141,7 +142,7 @@ async def connect_with_security_profile_2(attempts=None):
     """TLS with the server certificate only; the HTTP request carries the username/password.
     attempts=1 when the Central System is to refuse the connection."""
     return await connect_station(
-        uri=f'{CSMS_ADDRESS}/{SP2_CP}',
+        uri=station_url(SP2_CP, security_profile=2),
         attempts=attempts,
         subprotocols=['ocpp1.6'],
         ssl=create_ssl_context(ca_cert=os.environ.get('TLS_CA_CERT'), check_hostname=False),
@@ -152,7 +153,7 @@ async def connect_with_security_profile_2(attempts=None):
 async def connect_with_security_profile_3():
     """TLS with the Charge Point certificate; the HTTP request has no username/password."""
     return await connect_station(
-        uri=f'{CSMS_ADDRESS}/{SP2_CP}',
+        uri=station_url(SP2_CP, security_profile=3),
         subprotocols=['ocpp1.6'],
         ssl=create_ssl_context(
             ca_cert=os.environ.get('TLS_CA_CERT'),

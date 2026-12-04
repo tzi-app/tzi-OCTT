@@ -82,12 +82,13 @@ from charge_point import TziChargePoint21
 from reusable_states.booted import booted
 from trigger import set_network_configuration
 from utils import get_basic_auth_headers
+from utils import csms_address
 
 BASIC_AUTH_CP = os.environ['CP21_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 CONFIGURED_NON_ACTIVE_CONFIGURATION_SLOT = int(os.environ['CONFIGURED_NON_ACTIVE_CONFIGURATION_SLOT'])
 CONFIGURED_MESSAGE_TIMEOUT = int(os.environ['CONFIGURED_MESSAGE_TIMEOUT'])
-CONFIGURED_OCPP_CSMS_URL = os.environ['CSMS_ADDRESS']
+CONFIGURED_OCPP_CSMS_URL = csms_address(2)
 CONFIGURED_APN = os.environ['CONFIGURED_APN']
 CONFIGURED_APN_USERNAME = os.environ['CONFIGURED_APN_USERNAME']
 CONFIGURED_APN_PASSWORD = os.environ['CONFIGURED_APN_PASSWORD']

@@ -49,6 +49,7 @@ from ocpp.v201.enums import (
 
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station, finish_manual_action
+from utils import station_url
 from trigger import send_call
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
@@ -77,7 +78,7 @@ async def test_tc_e_33():
     headers = get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD)
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
     ws = await connect_station(
-        uri=f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}',
+        uri=station_url(BASIC_AUTH_CP),
         subprotocols=['ocpp2.0.1'],
         extra_headers=headers,
         ssl=ssl_ctx,
@@ -105,7 +106,7 @@ async def test_tc_e_33():
 
         ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
         ws = await connect_station(
-            uri=f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}',
+            uri=station_url(BASIC_AUTH_CP),
             subprotocols=['ocpp2.0.1'],
             extra_headers=headers,
             ssl=ssl_ctx,

@@ -84,6 +84,7 @@ from websockets.exceptions import InvalidMessage
 
 from tzi_charge_point import TziChargePoint
 from utils import create_ssl_context, connect_station
+from utils import station_url
 
 logging.basicConfig(level=logging.INFO)
 
@@ -99,7 +100,7 @@ SECURITY_PROFILE_3_CP = os.environ['CP201_SP3']
 @pytest.mark.asyncio
 async def test_tc_a_08():
     cp_id = SECURITY_PROFILE_3_CP
-    uri = f'{CSMS_ADDRESS}/{cp_id}'
+    uri = station_url(cp_id)
 
     # Step 1-4: Connect with invalid client certificate - CSMS should reject
     invalid_ctx = create_ssl_context(

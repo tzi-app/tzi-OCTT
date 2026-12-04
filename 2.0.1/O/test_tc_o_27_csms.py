@@ -55,6 +55,7 @@ from tzi_charge_point import TziChargePoint
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
 from utils import get_basic_auth_headers, generate_transaction_id, build_default_ssl_context, connect_station
+from utils import station_url
 from trigger import send_call
 
 logging.basicConfig(level=logging.INFO)
@@ -73,7 +74,7 @@ VALID_IDTOKEN_TYPE = os.environ['VALID_IDTOKEN_TYPE']
 async def test_tc_o_27():
     """Set Display Message - Specific transaction - Display message at StartTime."""
     cp_id = BASIC_AUTH_CP
-    uri = f'{CSMS_ADDRESS}/{cp_id}'
+    uri = station_url(cp_id)
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None

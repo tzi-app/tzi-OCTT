@@ -101,6 +101,8 @@ from trigger import trigger_v201, send_call, set_security_profile
 from utils import (
     get_basic_auth_headers, create_ssl_context,
     generate_csr, save_private_key_to_temp, save_cert_chain_to_temp, connect_station)
+from utils import station_url
+from utils import csms_address
 
 logging.basicConfig(level=logging.INFO)
 
@@ -120,7 +122,7 @@ async def connect_with_profile(cp_id, security_profile, client_cert=None, client
     connection."""
     if security_profile == 1:
         # SP1: Basic Auth over WSS (TLS server cert only, no client cert)
-        uri = f'{CSMS_ADDRESS}/{cp_id}'
+        uri = station_url(cp_id, security_profile)
         ssl_ctx = create_ssl_context(ca_cert=TLS_CA_CERT)
         headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
         return await connect_station(
@@ -132,7 +134,7 @@ async def connect_with_profile(cp_id, security_profile, client_cert=None, client
         )
     elif security_profile == 2:
         # SP2: Basic Auth over WSS (TLS)
-        uri = f'{CSMS_ADDRESS}/{cp_id}'
+        uri = station_url(cp_id, security_profile)
         ssl_ctx = create_ssl_context(ca_cert=TLS_CA_CERT)
         headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
         return await connect_station(
@@ -144,7 +146,7 @@ async def connect_with_profile(cp_id, security_profile, client_cert=None, client
         )
     elif security_profile == 3:
         # SP3: Client Cert over WSS (mTLS, no basic auth)
-        uri = f'{CSMS_ADDRESS}/{cp_id}'
+        uri = station_url(cp_id, security_profile)
         ssl_ctx = create_ssl_context(
             ca_cert=TLS_CA_CERT,
             client_cert=client_cert or TLS_CLIENT_CERT,
@@ -252,7 +254,7 @@ async def test_tc_a_19(initial_security_profile):
             'configurationSlot': 1,
             'connectionData': {
                 'messageTimeout': 30,
-                'ocppCsmsUrl': CSMS_ADDRESS,
+                'ocppCsmsUrl': csms_address(new_security_profile),
                 'ocppInterface': 'Wired0',
                 'ocppTransport': 'JSON',
                 'ocppVersion': 'OCPP20',

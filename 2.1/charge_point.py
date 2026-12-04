@@ -59,7 +59,7 @@ from ocpp_messages import (
     utc_now_iso,
     validate,
 )
-from utils import StopsWhenQuiet, build_default_ssl_context, connect_station
+from utils import StopsWhenQuiet, build_default_ssl_context, connect_station, station_url
 
 ACTION_TIMEOUT = int(os.environ.get('CSMS_ACTION_TIMEOUT', '30'))
 
@@ -294,15 +294,17 @@ class ChargingSession:
 
 
 async def connect_to_csms(station_id, headers=None, ssl_context=None, subprotocols=(SUBPROTOCOL,),
-                          attempts=None):
-    """Open the station's WebSocket connection to the CSMS (CSMS_ADDRESS), with utils.connect_station: when
-    the CSMS refuses the HTTP upgrade, the station tries again, at most `attempts` times in all.
+                          attempts=None, security_profile=None):
+    """Open the station's WebSocket connection to the CSMS, with utils.connect_station: when the CSMS
+    refuses the HTTP upgrade, the station tries again, at most `attempts` times in all. The address is the
+    one of the security profile the station connects with (utils.station_url): by default, the profile it
+    is registered with.
 
     Without ssl_context, a wss:// connection verifies the CSMS against TLS_CA_CERT. Raises
     what websockets.connect() raises, for example InvalidStatusCode when the CSMS refuses the
     HTTP upgrade. A test that checks that the CSMS refuses the connection passes attempts=1.
     """
-    uri = f"{os.environ['CSMS_ADDRESS']}/{station_id}"
+    uri = station_url(station_id, security_profile)
     if ssl_context is None and uri.startswith('wss://'):
         ssl_context = build_default_ssl_context()
     connection = await connect_station(

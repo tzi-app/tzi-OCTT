@@ -80,6 +80,7 @@ from ocpp.v201.enums import RegistrationStatusEnumType, ConnectorStatusEnumType
 
 from tzi_charge_point import TziChargePoint
 from utils import create_ssl_context, get_tls_info, connect_station
+from utils import station_url
 
 logging.basicConfig(level=logging.INFO)
 
@@ -145,7 +146,7 @@ async def test_tc_a_07():
         client_key=TLS_CLIENT_KEY,
     )
 
-    uri = f'{CSMS_ADDRESS}/{cp_id}'
+    uri = station_url(cp_id)
 
     # Step 3 validation, cipher suites (A00.FR.421). A handshake negotiates one suite, so
     # each required TLS 1.2 suite gets a TLS handshake of its own: steps 1-4, after which the

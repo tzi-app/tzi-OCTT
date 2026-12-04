@@ -73,6 +73,7 @@ from ocpp.v201.enums import (
 from tzi_charge_point import TziChargePoint
 from trigger import trigger_v201
 from utils import create_ssl_context, generate_csr, connect_station
+from utils import station_url
 
 logging.basicConfig(level=logging.INFO)
 
@@ -87,7 +88,7 @@ CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 @pytest.mark.asyncio
 async def test_tc_a_13():
     cp_id = SECURITY_PROFILE_3_CP
-    uri = f'{CSMS_ADDRESS}/{cp_id}'
+    uri = station_url(cp_id)
     ssl_ctx = create_ssl_context(
         ca_cert=TLS_CA_CERT,
         client_cert=TLS_CLIENT_CERT,

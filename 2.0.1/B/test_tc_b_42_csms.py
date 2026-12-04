@@ -47,6 +47,7 @@ from ocpp.v201.enums import (
 from tzi_charge_point import TziChargePoint
 from trigger import send_call
 from utils import get_basic_auth_headers
+from utils import csms_address
 
 logging.basicConfig(level=logging.INFO)
 
@@ -56,7 +57,7 @@ BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 CONFIGURED_CONFIGURATION_SLOT = os.environ['CONFIGURED_CONFIGURATION_SLOT']
 CONFIGURED_MESSAGE_TIMEOUT = os.environ['CONFIGURED_MESSAGE_TIMEOUT']
-CONFIGURED_OCPP_CSMS_URL = os.environ['CSMS_ADDRESS']
+CONFIGURED_OCPP_CSMS_URL = csms_address(int(os.environ['CONFIGURED_SECURITY_PROFILE']))
 CONFIGURED_OCPP_INTERFACE = os.environ['CONFIGURED_OCPP_INTERFACE']
 CONFIGURED_SECURITY_PROFILE = os.environ['CONFIGURED_SECURITY_PROFILE']
 

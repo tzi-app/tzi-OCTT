@@ -83,6 +83,7 @@ from ocpp.v201.enums import RegistrationStatusEnumType, ConnectorStatusEnumType
 
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, create_ssl_context, connect_station
+from utils import station_url
 
 logging.basicConfig(level=logging.INFO)
 
@@ -105,7 +106,7 @@ async def test_tc_a_06(security_profile):
         cp_id = SECURITY_PROFILE_3_CP
         headers = {}
 
-    uri = f'{CSMS_ADDRESS}/{cp_id}'
+    uri = station_url(cp_id)
 
     # Step 1-2: TLS handshake with a TLS version lower than 1.2. The client has to be able to
     # offer such a version. Python sets TLS 1.2 as the minimum version, and OpenSSL 3 disables

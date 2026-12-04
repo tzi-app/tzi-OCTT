@@ -61,6 +61,7 @@ from ocpp.v201.call import TransactionEvent
 from tzi_charge_point import TziChargePoint
 from trigger import reset
 from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station
+from utils import station_url
 
 logging.basicConfig(level=logging.INFO)
 
@@ -78,7 +79,7 @@ VALID_ID_TOKEN_TYPE = os.environ['VALID_ID_TOKEN_TYPE']
 async def test_tc_b_21():
     """Reset CS - With Ongoing Transaction - OnIdle: scheduled reset after transaction ends."""
     cp_id = BASIC_AUTH_CP
-    uri = f'{CSMS_ADDRESS}/{cp_id}'
+    uri = station_url(cp_id)
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
 

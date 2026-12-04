@@ -112,6 +112,7 @@ from ocpp.v16.enums import RegistrationStatus
 from charge_point import TziChargePoint16
 from utils import (create_ssl_context, get_basic_auth_headers, get_tls_info,
                     validate_cert_key_size, validate_cert_x509_pem, connect_station)
+from utils import station_url
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -172,7 +173,7 @@ async def assert_tls12_cipher_suites_supported(uri):
 
 @pytest.mark.asyncio
 async def test_tc_086():
-    uri = f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}'
+    uri = station_url(BASIC_AUTH_CP)
     server_host = urlparse(uri).hostname
 
     # Step 2 validation, cipher suites. A handshake negotiates one suite, so each required suite gets a TLS

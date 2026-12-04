@@ -222,6 +222,12 @@ export CSMS_TRIGGER_ADDRESS=http://csms.example.test:5001
 export CP201_SP1=MY_TEST_STATION                         # if you registered other station IDs
 ```
 
+If your CSMS serves the security profiles at different addresses, a port each for example, set
+`CSMS_ADDRESS_SP1`, `CSMS_ADDRESS_SP2` and `CSMS_ADDRESS_SP3`; one that is not set is `CSMS_ADDRESS`. A station
+connects at the address of the security profile it connects with: the one it is registered with (step 3), or
+the new one in a test that upgrades it (TC_A_19, 1.6 TC_083). The network profiles that these tests have your
+CSMS send carry that address as well. Security profile 1 also runs over TLS, so its address is a `wss://` one.
+
 If the CSMS does not run on `localhost`, it still has to reach the mock services of step 6 on this machine's
 `localhost` ports 19080–19082. Its server certificate must also match the host name in `CSMS_ADDRESS`. All settings are
 listed in the [reference](#reference-all-settings).
@@ -286,6 +292,7 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 | Variable | Default | Used by |
 |---|---|---|
 | `CSMS_ADDRESS` | `wss://localhost:9000` | All tests |
+| `CSMS_ADDRESS_SP1`, `CSMS_ADDRESS_SP2`, `CSMS_ADDRESS_SP3` | empty: `CSMS_ADDRESS` | The address of each security profile, for a CSMS that serves them at different addresses (step 8) |
 | `CSMS_TRIGGER_ADDRESS` | `http://localhost:5001` | All tests that use the trigger API (step 7) |
 | `CSMS_ACTION_TIMEOUT` | `30` | Seconds to wait for a CSMS-initiated action: A–I, K–O; 1.6 |
 | `CSMS_CONNECT_ATTEMPTS` | `4` | How often a station tries to connect when the CSMS refuses the WebSocket handshake (OCPP-J 5.4): all tests, except those that check a refusal, which try once |

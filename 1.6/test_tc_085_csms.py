@@ -56,6 +56,7 @@ from ocpp.v16.enums import RegistrationStatus
 
 from charge_point import TziChargePoint16
 from utils import create_ssl_context, get_basic_auth_headers, connect_station
+from utils import station_url
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -71,7 +72,7 @@ async def test_tc_085_no_auth_rejected():
     ) if CSMS_ADDRESS.startswith('wss://') else None
     with pytest.raises(InvalidStatusCode) as exc:
         await connect_station(
-            uri=f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}',
+            uri=station_url(BASIC_AUTH_CP),
             attempts=1,
             subprotocols=['ocpp1.6'],
             extra_headers={},

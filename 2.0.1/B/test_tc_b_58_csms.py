@@ -33,6 +33,7 @@ import pytest
 from websockets import InvalidHandshake, InvalidStatusCode
 
 from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
+from utils import station_url
 
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 BASIC_AUTH_CP = os.environ['CP201_SP1']
@@ -43,7 +44,7 @@ BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 async def test_tc_b_58():
     """WebSocket Subprotocol validation: CSMS rejects unsupported and selects supported OCPP version."""
     cp_id = BASIC_AUTH_CP
-    uri = f'{CSMS_ADDRESS}/{cp_id}'
+    uri = station_url(cp_id)
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
 

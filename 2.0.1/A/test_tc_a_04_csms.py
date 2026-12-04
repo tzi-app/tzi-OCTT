@@ -110,6 +110,7 @@ from ocpp.v201.enums import RegistrationStatusEnumType, ConnectorStatusEnumType
 
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, create_ssl_context, get_tls_info, validate_cert_key_size, validate_cert_x509_pem, connect_station
+from utils import station_url
 
 logging.basicConfig(level=logging.INFO)
 
@@ -214,7 +215,7 @@ async def test_tc_a_04(security_profile):
         )
         headers = {}
 
-    uri = f'{CSMS_ADDRESS}/{cp_id}'
+    uri = station_url(cp_id)
     server_host = urlparse(uri).hostname
 
     # Step 3 validation, cipher suites (A00.FR.318). A handshake negotiates one suite, so

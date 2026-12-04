@@ -81,12 +81,14 @@ from charge_point import TziChargePoint21
 from reusable_states.booted import booted
 from trigger import send_call
 from utils import get_basic_auth_headers
+from utils import csms_address
+from utils import station_security_profile
 
 BASIC_AUTH_CP = os.environ['CP21_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 CONFIGURED_CONFIGURATION_SLOT = int(os.environ['CONFIGURED_CONFIGURATION_SLOT'])
 CONFIGURED_MESSAGE_TIMEOUT = int(os.environ['CONFIGURED_MESSAGE_TIMEOUT'])
-CONFIGURED_OCPP_CSMS_URL = os.environ['CSMS_ADDRESS']
+CONFIGURED_OCPP_CSMS_URL = csms_address(station_security_profile(BASIC_AUTH_CP))
 CONFIGURED_OCPP_INTERFACE = os.environ['CONFIGURED_OCPP_INTERFACE']
 
 # The security profile of the station's connection in this test

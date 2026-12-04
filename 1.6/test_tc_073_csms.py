@@ -57,6 +57,7 @@ import pytest
 from charge_point import TziChargePoint16
 from trigger import set_basic_auth_password, trigger_v16
 from utils import get_basic_auth_headers, connect_station
+from utils import station_url
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -108,7 +109,7 @@ async def test_tc_073(connection):
             ssl_ctx.check_hostname = False
             ssl_ctx.verify_mode = ssl.CERT_NONE
     ws = await connect_station(
-        uri=f'{CSMS_ADDRESS}/{BASIC_AUTH_CP}',
+        uri=station_url(BASIC_AUTH_CP),
         subprotocols=['ocpp1.6'],
         extra_headers=get_basic_auth_headers(BASIC_AUTH_CP, new_password),
         ssl=ssl_ctx,
