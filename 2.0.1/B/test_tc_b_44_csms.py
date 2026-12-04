@@ -90,4 +90,4 @@ async def test_tc_b_44(connection):
     logging.info(f"SetNetworkProfileRequest received: {cp._set_network_profile_data}")
     logging.info("CS responded with status Failed")
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

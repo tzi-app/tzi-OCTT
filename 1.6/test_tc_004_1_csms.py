@@ -140,4 +140,4 @@ async def test_tc_004_1(connection):
     start_response, transaction_id = await charging(cp, VALID_ID_TAG, CONNECTOR_ID)
     assert transaction_id is not None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

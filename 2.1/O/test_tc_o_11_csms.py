@@ -75,4 +75,4 @@ async def test_tc_o_11(connection):
         f"Expected GetDisplayMessagesRequest.id [{different_id}], got {request.id}"
     assert request.request_id is not None, "GetDisplayMessagesRequest has no requestId"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

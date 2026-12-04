@@ -79,4 +79,4 @@ async def test_tc_n_31(connection):
     # 4. The CSMS responds with a NotifyCustomerInformationResponse.
     await cp.send_notify_customer_information(data='', seq_no=0, request_id=request.request_id)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

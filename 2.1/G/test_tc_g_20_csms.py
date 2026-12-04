@@ -69,4 +69,4 @@ async def test_tc_g_20(connection):
     # 2. The CSMS responds with a NotifyEventResponse
     await cp.send_event('ConnectorPlugRetentionLock', 'Problem', 'true', trigger='Delta')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -194,4 +194,4 @@ async def test_tc_054(connection):
     # Step 19-20: CP sends FirmwareStatusNotification(Idle)
     await cp.send_firmware_status_notification(FirmwareStatus.idle)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

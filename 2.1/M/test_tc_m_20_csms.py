@@ -123,4 +123,4 @@ async def test_tc_m_20(connection):
             f"Expected DeleteCertificateRequest.certificateHashData {hash_data}, " \
             f"got {dict(request.certificate_hash_data)}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -104,4 +104,4 @@ async def test_tc_o_101(connection):
         f"message.messageExtra[0].language must be different from message.message.language " \
         f"{message.message.language}, got {message.message_extra[0].language}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

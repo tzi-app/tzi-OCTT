@@ -102,4 +102,4 @@ async def test_tc_e_09(connection):
         evse={'id': CONFIGURED_EVSE_ID, 'connector_id': CONFIGURED_CONNECTOR_ID},
     ))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

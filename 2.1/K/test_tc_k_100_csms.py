@@ -110,4 +110,4 @@ async def test_tc_k_100(connection):
         f"Expected chargingProfile.invalidAfterOfflineDuration true, " \
         f"got {profile.invalid_after_offline_duration}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

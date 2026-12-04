@@ -104,5 +104,5 @@ async def test_tc_l_23():
     logging.info(f"CS responded with DownloadOngoing for checksum: {cp._unpublish_firmware_data['checksum']}")
 
     logging.info("TC_L_23 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

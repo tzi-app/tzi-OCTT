@@ -68,4 +68,4 @@ async def test_tc_e_20(connection):
     #    state is executed from here, and not from EVConnectedPostSession.
     await ev_disconnected(cp, from_current_state=True)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

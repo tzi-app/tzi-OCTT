@@ -108,4 +108,4 @@ async def test_tc_d_03(connection):
         assert authorization_data.id_token_info is None, \
             f"localAuthorizationList[{index}] has an idTokenInfo: {authorization_data}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

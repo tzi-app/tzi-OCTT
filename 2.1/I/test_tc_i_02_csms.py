@@ -152,4 +152,4 @@ async def test_tc_i_02(connection):
     ))
     assert response.total_cost is not None, "TransactionEventResponse.totalCost must not be omitted"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

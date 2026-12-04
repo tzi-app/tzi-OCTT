@@ -67,4 +67,4 @@ async def test_tc_o_18(connection):
     # message.id <Generated Id>, message.state <Configured state>
     validate_message(request, priority=None, state=STATE)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

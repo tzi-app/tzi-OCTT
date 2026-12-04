@@ -100,5 +100,5 @@ async def test_tc_d_09():
         "GetLocalListVersionRequest received and responded with versionNumber=0 (no list available)"
     )
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

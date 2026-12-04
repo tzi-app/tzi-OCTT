@@ -84,4 +84,4 @@ async def test_tc_f_12(connection):
     for evse_id in range(1, CONFIGURED_NUMBER_OF_EVSES + 1):
         await cp.send_meter_values(evse_id, [{'value': 0.0, 'context': 'Trigger'}])
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

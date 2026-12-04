@@ -103,4 +103,4 @@ async def test_tc_e_10(connection):
     ))
     validate_id_token_info('TransactionEventResponse', response.id_token_info, status='Accepted')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

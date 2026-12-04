@@ -79,4 +79,4 @@ async def test_tc_l_04(connection):
     # 2. The Test System responds with a UpdateFirmwareResponse With status RevokedCertificate
     await request_firmware_update(cp, status='RevokedCertificate')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

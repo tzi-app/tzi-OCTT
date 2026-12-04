@@ -218,5 +218,5 @@ async def test_tc_k_02():
     # Step 2: Response is Rejected (handled by handler above)
 
     logging.info("TC_K_02 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

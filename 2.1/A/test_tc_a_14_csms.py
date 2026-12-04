@@ -111,6 +111,6 @@ async def test_tc_a_14():
         # 8. The CSMS responds with a SecurityEventNotificationResponse
         await cp.send_security_event_notification('InvalidChargingStationCertificate')
 
-        start_task.cancel()
+        await cp.stop_when_quiet(start_task)
     finally:
         await ws.close()

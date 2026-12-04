@@ -121,5 +121,5 @@ async def test_tc_m_19():
     # CS responded with NotFound and no chain (configured before start)
 
     logging.info("TC_M_19 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -107,4 +107,4 @@ async def test_tc_c_132(connection):
                          max_energy=MAX_ENERGY)
     await cp.expect_no_request('RequestStartTransaction', manual_action=qr_code_payment(qr_url))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

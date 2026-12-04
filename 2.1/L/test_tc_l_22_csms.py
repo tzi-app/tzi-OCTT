@@ -61,4 +61,4 @@ async def test_tc_l_22(connection):
         'UnpublishFirmware',
         manual_action=send_call(BASIC_AUTH_CP, 'UnpublishFirmware', {'checksum': checksum()}))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

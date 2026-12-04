@@ -170,7 +170,7 @@ async def test_tc_a_09():
         'variable': {'name': 'AvailabilityState'},
     }])
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()
 
     # Restore original password so other tests are not affected

@@ -80,4 +80,4 @@ async def test_tc_s_102(connection):
         f"Expected RequestBatterySwapRequest.idToken.idToken {VALID_ID_TOKEN}, " \
         f"got {request.id_token.id_token}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

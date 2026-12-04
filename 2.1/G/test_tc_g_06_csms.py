@@ -101,4 +101,4 @@ async def test_tc_g_06(connection):
     # 4. The CSMS responds accordingly.
     await cp.send_all_connectors_status('Available')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

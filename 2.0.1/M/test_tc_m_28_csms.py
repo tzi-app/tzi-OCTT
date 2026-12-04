@@ -103,7 +103,7 @@ async def test_tc_m_28():
             "exiResponse must be present in Get15118EVCertificateResponse"
 
         logging.info("TC_M_28 completed successfully")
-        start_task.cancel()
+        await cp.stop_when_quiet(start_task)
         await ws.close()
     finally:
         cps_proxy.stop()

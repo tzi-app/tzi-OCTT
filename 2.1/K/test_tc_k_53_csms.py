@@ -97,4 +97,4 @@ async def test_tc_k_53(connection):
     #    without cause. For example; a smart charging algorithm or an external trigger, etc.
     await cp.expect_no_request('SetChargingProfile')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

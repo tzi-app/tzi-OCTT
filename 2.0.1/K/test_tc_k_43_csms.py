@@ -136,5 +136,5 @@ async def test_tc_k_43():
     assert req_data['charging_rate_unit'] is not None, "chargingRateUnit must be present"
 
     logging.info("TC_K_43 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

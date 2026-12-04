@@ -109,4 +109,4 @@ async def test_tc_043_5(connection):
     for entry in auth_list:
         assert 'id_tag_info' in entry, f"Entry missing idTagInfo: {entry}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

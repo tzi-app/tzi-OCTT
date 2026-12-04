@@ -107,4 +107,4 @@ async def test_tc_k_43(connection):
         f"Expected GetCompositeScheduleRequest.chargingRateUnit {CHARGING_RATE_UNIT}, " \
         f"got {request.charging_rate_unit}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

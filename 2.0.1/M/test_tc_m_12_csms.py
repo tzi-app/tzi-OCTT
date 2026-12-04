@@ -154,5 +154,5 @@ async def test_tc_m_12():
         cp._received_get_installed_certificate_ids.clear()
 
     logging.info("TC_M_12 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

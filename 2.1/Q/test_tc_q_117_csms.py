@@ -131,4 +131,4 @@ async def test_tc_q_117(connection):
     assert update.schedule_update.limit is not None, \
         "UpdateDynamicScheduleRequest.scheduleUpdate.limit must not be omitted"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

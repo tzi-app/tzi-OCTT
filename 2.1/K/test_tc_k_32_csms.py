@@ -117,4 +117,4 @@ async def test_tc_k_32(connection):
         charging_profile=[reported_profile(CHARGING_PROFILE_ID)],
     ))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

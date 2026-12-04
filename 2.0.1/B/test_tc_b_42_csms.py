@@ -154,4 +154,4 @@ async def test_tc_b_42(connection):
                  f"transport={ocpp_transport}, version={ocpp_version}, "
                  f"timeout={message_timeout}, security={security_profile}")
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

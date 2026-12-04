@@ -268,5 +268,5 @@ async def test_tc_a_04(security_profile):
         'variable': {'name': 'AvailabilityState'},
     }])
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

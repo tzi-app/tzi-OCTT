@@ -133,4 +133,4 @@ async def test_tc_077(connection):
     # Step 7-8: CP sends SecurityEventNotification for invalid certificate
     await cp.send_security_event_notification('InvalidChargePointCertificate')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -62,4 +62,4 @@ async def test_tc_m_101(connection):
     # 1. Execute Reusable State CertificateInstalled for certificateType OEMRootCertificate
     await certificate_installed(cp, 'OEMRootCertificate')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

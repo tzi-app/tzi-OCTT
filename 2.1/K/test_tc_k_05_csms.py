@@ -108,4 +108,4 @@ async def test_tc_k_05(connection):
         f"ClearChargingProfileRequest.chargingProfileCriteria must be omitted, " \
         f"got {request.charging_profile_criteria}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

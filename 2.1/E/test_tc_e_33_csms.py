@@ -120,4 +120,4 @@ async def test_tc_e_33(connection, reconnect):
         }],
     ))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

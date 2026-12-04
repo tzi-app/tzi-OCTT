@@ -85,4 +85,4 @@ async def test_tc_f_100(connection):
     assert request.evse is not None and request.evse.id == CONFIGURED_EVSE_ID, \
         f"Expected TriggerMessageRequest.evse.id {CONFIGURED_EVSE_ID}, got {request.evse}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -138,4 +138,4 @@ async def test_tc_k_121(connection):
     assert any(value is not None for value in response.schedule_update.values()), \
         "PullDynamicScheduleUpdateResponse.scheduleUpdate must at least have a single field set"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

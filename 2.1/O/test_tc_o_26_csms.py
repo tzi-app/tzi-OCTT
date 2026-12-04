@@ -71,4 +71,4 @@ async def test_tc_o_26(connection):
     # of the Manual Action
     validate_message(request, priority='NormalCycle')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

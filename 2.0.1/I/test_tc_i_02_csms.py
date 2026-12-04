@@ -216,4 +216,4 @@ async def test_tc_i_02(connection):
     logging.info(f"TransactionEventResponse totalCost={ended_response.total_cost}")
 
     logging.info("TC_I_02 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

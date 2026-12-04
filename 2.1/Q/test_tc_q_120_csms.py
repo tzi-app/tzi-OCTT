@@ -178,4 +178,4 @@ async def test_tc_q_120(connection):
         f"Expected AFRRSignalRequest.signal {AFRR_SIGNAL} (the value of the Manual Action), " \
         f"got {signal.signal}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

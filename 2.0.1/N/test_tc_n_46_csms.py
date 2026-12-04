@@ -201,5 +201,5 @@ async def test_tc_n_46():
                  f"(Differential, version={send_local_list_data['version_number']})")
 
     logging.info("TC_N_46 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

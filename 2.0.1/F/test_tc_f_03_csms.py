@@ -159,5 +159,5 @@ async def test_tc_f_03():
                                   transaction_id=transaction_id)
 
     logging.info("TC_F_03 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -73,4 +73,4 @@ async def test_tc_n_29(connection):
     # valid_idtoken_type>
     validate_customer_information(request, report=True, id_token=VALID_ID_TOKEN)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -146,5 +146,5 @@ async def test_tc_n_08():
         f"Expected setMonitoringData[0].variable.name='AvailabilityState', got {variable.get('name')}"
 
     logging.info("TC_N_08 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

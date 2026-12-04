@@ -171,5 +171,5 @@ async def test_tc_k_31():
     await cp.call(report_payload_final)
 
     logging.info("TC_K_31 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

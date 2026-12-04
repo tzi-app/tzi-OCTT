@@ -95,4 +95,4 @@ async def test_tc_d_04(connection):
     assert not request.local_authorization_list, \
         f"Expected an empty localAuthorizationList, got: {request.local_authorization_list}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -144,6 +144,6 @@ async def test_tc_a_112():
         # fail the test case.
         report_certificate_properties(certificates)
 
-        start_task.cancel()
+        await cp.stop_when_quiet(start_task)
     finally:
         await ws.close()

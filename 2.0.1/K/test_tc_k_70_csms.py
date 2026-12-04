@@ -227,5 +227,5 @@ async def test_tc_k_70():
             f"K01.FR.31: Profile {idx} expected startPeriod=0, got {start_period}"
 
     logging.info("TC_K_70 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -57,4 +57,4 @@ async def test_tc_h_01(connection):
     # 1. Execute Reusable State Reserved for <Configured evseId>
     await reserved(cp, evse_id=CONFIGURED_EVSE_ID)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

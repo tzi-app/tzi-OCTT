@@ -133,4 +133,4 @@ async def test_tc_h_07(connection):
     # 8. The CSMS responds with a ReservationStatusUpdateResponse
     await cp.send_reservation_status_update(request.id, 'Expired')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

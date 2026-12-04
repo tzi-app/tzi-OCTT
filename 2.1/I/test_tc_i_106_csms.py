@@ -206,4 +206,4 @@ async def test_tc_i_106(connection):
         'GetTariffs', manual_action=send_call(BASIC_AUTH_CP, 'GetTariffs', {'evseId': 0}))
     assert request.evse_id == 0, f"Expected GetTariffsRequest.evseId 0, got {request.evse_id}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

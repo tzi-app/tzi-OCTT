@@ -85,4 +85,4 @@ async def test_tc_f_11(connection):
     # 4. The CSMS responds with a MeterValuesResponse
     await cp.send_meter_values(CONFIGURED_EVSE_ID, [{'value': 0.0, 'context': 'Trigger'}])
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

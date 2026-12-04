@@ -224,4 +224,4 @@ async def test_tc_k_109(connection):
         f"chargingProfile.id must be greater than 2147400000 (MaxExternalConstraintsId), " \
         f"got {second.charging_profile.id}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

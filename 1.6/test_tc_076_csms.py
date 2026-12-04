@@ -154,4 +154,4 @@ async def test_tc_076(connection):
 
         # Step 7-8: Optional second GetInstalledCertificateIds (handled by handler automatically)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

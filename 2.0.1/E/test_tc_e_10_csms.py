@@ -90,4 +90,4 @@ async def test_tc_e_10(connection):
     if started_response.id_token_info is not None:
         assert started_response.id_token_info.status == AuthorizationStatusType.accepted
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

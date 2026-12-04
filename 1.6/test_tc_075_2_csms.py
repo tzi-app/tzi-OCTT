@@ -106,4 +106,4 @@ async def test_tc_075_2(connection):
     await finish_manual_action(manual_action)
     assert cp._get_installed_certificate_ids_data['certificate_type'] == 'CentralSystemRootCertificate'
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

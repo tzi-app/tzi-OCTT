@@ -65,4 +65,4 @@ async def test_tc_c_02(connection):
                                              AuthorizationStatusType.unknown]
 
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

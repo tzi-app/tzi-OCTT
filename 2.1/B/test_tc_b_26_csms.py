@@ -209,4 +209,4 @@ async def test_tc_b_26(connection):
         },
     ))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

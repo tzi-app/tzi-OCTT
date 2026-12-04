@@ -145,4 +145,4 @@ async def test_tc_b_100(connection):
     assert connection_data.basic_auth_password == CONFIGURED_BASIC_AUTH_PASSWORD, \
         "connectionData.basicAuthPassword is not the configured basicAuthPassword"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

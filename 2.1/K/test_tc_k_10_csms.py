@@ -129,4 +129,4 @@ async def test_tc_k_10(connection):
     # .numberPhases <Configured numberPhases> (or omitted when that is 3)
     validate_schedule(only_schedule(request), amperes=6, start_schedule=True, duration=True)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -95,4 +95,4 @@ async def test_tc_l_17(connection):
     await cp.send_publish_firmware_status_notification_request(
         'Published', location=[FIRMWARE_LOCATION], request_id=request.request_id)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

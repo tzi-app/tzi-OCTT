@@ -77,4 +77,4 @@ async def test_tc_f_06(connection):
     assert request.connector_id == CONFIGURED_CONNECTOR_ID, \
         f"Expected UnlockConnectorRequest.connectorId {CONFIGURED_CONNECTOR_ID}, got {request.connector_id}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

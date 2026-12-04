@@ -89,4 +89,4 @@ async def test_tc_p_03(connection):
         custom_data=CUSTOM_DATA,
     ))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

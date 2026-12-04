@@ -113,4 +113,4 @@ async def test_tc_b_31(connection):
         'variable': {'name': 'AvailabilityState'},
     }])
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

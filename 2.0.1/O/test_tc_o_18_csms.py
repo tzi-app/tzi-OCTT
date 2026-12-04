@@ -112,5 +112,5 @@ async def test_tc_o_18():
     # CS responded with NotSupportedState (handled by on_set_display_message handler)
 
     logging.info("TC_O_18 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

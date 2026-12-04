@@ -83,4 +83,4 @@ async def test_tc_078(connection):
     # Step 3-4: CP sends SecurityEventNotification for invalid CS certificate
     await cp.send_security_event_notification('InvalidCentralSystemCertificate')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

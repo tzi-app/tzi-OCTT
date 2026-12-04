@@ -61,4 +61,4 @@ async def test_tc_m_13(connection):
     #    ManufacturerRootCertificate
     await get_installed_certificates(cp, 'ManufacturerRootCertificate')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

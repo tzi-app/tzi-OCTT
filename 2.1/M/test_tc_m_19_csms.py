@@ -83,4 +83,4 @@ async def test_tc_m_19(connection):
         f"Expected GetInstalledCertificateIdsRequest.certificateType ManufacturerRootCertificate, " \
         f"got {request.certificate_type}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

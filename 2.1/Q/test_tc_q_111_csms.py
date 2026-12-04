@@ -119,4 +119,4 @@ async def test_tc_q_111(connection):
     assert periods[0].start_period == 0, \
         f"Expected chargingSchedule[0].chargingSchedulePeriod[0].startPeriod 0, got {periods[0].start_period}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -125,4 +125,4 @@ async def test_tc_m_24(connection):
     finally:
         ocsp_responder.stop()
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

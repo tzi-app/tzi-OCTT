@@ -62,4 +62,4 @@ async def test_tc_n_48(connection):
     await cp.send_event('SecurityCtrlr', 'BasicAuthPassword', '', trigger='Delta',
                         event_notification_type='CustomMonitor', variable_monitoring_id=1)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

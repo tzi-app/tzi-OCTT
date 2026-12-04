@@ -87,4 +87,4 @@ async def test_tc_l_05(connection):
     # 4. The CSMS responds with a SecurityEventNotificationResponse
     await cp.send_security_event_notification('InvalidFirmwareSigningCertificate')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

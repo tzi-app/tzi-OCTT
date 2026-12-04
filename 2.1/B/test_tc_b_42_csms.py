@@ -106,4 +106,4 @@ async def test_tc_b_42(connection):
     assert connection_data.security_profile == CONFIGURED_SECURITY_PROFILE, \
         f"Expected securityProfile {CONFIGURED_SECURITY_PROFILE}, got: {connection_data.security_profile}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

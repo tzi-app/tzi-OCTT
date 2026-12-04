@@ -139,4 +139,4 @@ async def test_tc_k_15(connection):
         f"Expected chargingSchedulePeriod.numberPhases {NUMBER_PHASES}, " \
         f"got {schedule.charging_schedule_period[0].number_phases}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

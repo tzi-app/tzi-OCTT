@@ -120,4 +120,4 @@ async def test_tc_b_30(connection):
         # The CSMS accepts the station again, so that other tests are not affected
         await set_pending_boot(BASIC_AUTH_CP, pending=False)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

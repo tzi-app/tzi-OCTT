@@ -155,4 +155,4 @@ async def test_tc_n_102(connection):
     for status in ('Uploading', 'Uploaded'):
         await cp.send_log_status_notification_request(status, request_id=request.request_id)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

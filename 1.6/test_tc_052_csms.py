@@ -112,4 +112,4 @@ async def test_tc_052(connection):
     await finish_manual_action(manual_action)
     assert cp._cancel_reservation_id is not None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

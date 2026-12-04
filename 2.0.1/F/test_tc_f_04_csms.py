@@ -171,5 +171,5 @@ async def test_tc_f_04():
     assert timeout_response is not None
 
     logging.info("TC_F_04 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

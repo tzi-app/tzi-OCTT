@@ -65,4 +65,4 @@ async def test_tc_m_15(connection):
     # 1. Execute Reusable State GetInstalledCertificates for certificateType V2GCertificateChain
     await get_installed_certificates(cp, 'V2GCertificateChain')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

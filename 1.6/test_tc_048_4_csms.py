@@ -82,4 +82,4 @@ async def test_tc_048_4(connection):
     assert cp._reserve_now_data['connector_id'] == CONNECTOR_ID
     assert cp._reserve_now_data['id_tag'] == VALID_ID_TAG
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -237,4 +237,4 @@ async def test_tc_c_125(connection):
     # calculated for 5000 Wh. That happens between the CSMS and the Payment Kiosk or PSP,
     # where this test cannot see it.
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -13,8 +13,11 @@ import humps
 import logging
 from datetime import datetime, timedelta, timezone
 import uuid
+import re
+import sys
 import websockets
 from websockets.exceptions import InvalidHandshake
+from websockets.legacy.client import WebSocketClientProtocol
 logging.basicConfig(level=logging.INFO)
 
 _UTILS_DIR = Path(__file__).resolve().parent
@@ -262,9 +265,227 @@ class LocalHTTPServer(HTTPServer):
 
 _station_connections = []
 
+_OCPP_MESSAGE_TYPE = re.compile(r'\s*\[\s*(\d+)')
+
+# The transactions that the test stations have started and not ended, by station ID: transaction ID -> what ending
+# it takes. A test ends them at its end (StopsWhenQuiet.stop_when_quiet), or close_station_connections() does after
+# a test that failed before its end.
+_open_transactions = {}
+
+
+def _ocpp_message_type(message):
+    """The MessageTypeId of an OCPP-J message (2 CALL, 3 CALLRESULT, 4 CALLERROR, ...), or None."""
+    match = _OCPP_MESSAGE_TYPE.match(message) if isinstance(message, str) else None
+    return int(match.group(1)) if match else None
+
+
+# The OCPP message log of the station classes (pytest --log-messages): end_open_transactions writes its messages
+# to it too, in the same form.
+_LOG_MESSAGES = '--log-messages' in sys.argv
+_MESSAGE_TYPE_NAMES = {2: 'CALL', 3: 'CALL_RESULT', 4: 'CALL_ERROR'}
+
+
+def _log_ocpp_message(direction, message):
+    """Writes an OCPP-J message, a list, to the OCPP message log, when it is on."""
+    if not _LOG_MESSAGES:
+        return
+    kind, unique_id = message[0], message[1]
+    name = _MESSAGE_TYPE_NAMES.get(kind, f'UNKNOWN({kind})')
+    if kind == 2:
+        header, payload = f"{direction} [{name}] {message[2]} (id={unique_id})", message[3]
+    elif kind == 3:
+        header, payload = f"{direction} [{name}] (id={unique_id})", message[2]
+    elif kind == 4:
+        header = f"{direction} [{name}] {message[2]}: {message[3]} (id={unique_id})"
+        payload = message[4] if len(message) > 4 else {}
+    else:
+        header, payload = f"{direction} [{name}] (id={unique_id})", message[2:]
+    logging.getLogger('ocpp.messages').info(f"{header}\n{json.dumps(payload, indent=2)}")
+
+
+def _ocpp_message(message):
+    """An OCPP-J message as a list, or None."""
+    try:
+        parsed = json.loads(message)
+    except (TypeError, ValueError):
+        return None
+    return parsed if isinstance(parsed, list) and len(parsed) >= 3 else None
+
+
+def _energy_register_wh(sampled_value):
+    """The Wh of an OCPP 1.6 SampledValue of Energy.Active.Import.Register, the default measurand, or None."""
+    if sampled_value.get('measurand', 'Energy.Active.Import.Register') != 'Energy.Active.Import.Register':
+        return None
+    try:
+        value = float(sampled_value['value'])
+    except (KeyError, TypeError, ValueError):
+        return None
+    factor = {'Wh': 1, 'kWh': 1000}.get(sampled_value.get('unit', 'Wh'))
+    return value * factor if factor else None
+
+
+class StationConnection(WebSocketClientProtocol):
+    """The WebSocket connection of a test station. It keeps count of the station's OCPP traffic: when the station last
+    received or sent a message, and how many requests (CALLs) of the CSMS it has not answered yet. It also notes the
+    transactions that the station starts and ends (_open_transactions), so that a test can end the ones its scenario
+    leaves running (end_open_transactions)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.last_traffic = 0.0  # event loop time
+        self.unanswered_calls = 0
+        self._starts = {}      # message ID of an OCPP 1.6 StartTransaction.req -> its payload
+        self._own_calls = {}   # message ID of a request of end_open_transactions -> the future of its answer
+
+    @property
+    def station_id(self):
+        """The station ID: the last part of the path of the connection's URL."""
+        return (getattr(self, 'path', None) or '').rstrip('/').rsplit('/', 1)[-1] or None
+
+    async def recv(self):
+        while True:
+            message = await super().recv()
+            self.last_traffic = asyncio.get_running_loop().time()
+            kind = _ocpp_message_type(message)
+            if kind == 2:
+                self.unanswered_calls += 1
+            elif kind in (3, 4) and (self._starts or self._own_calls):
+                parsed = _ocpp_message(message)
+                answer = self._own_calls.pop(parsed[1], None) if parsed else None
+                if answer is not None:
+                    if not answer.done():
+                        answer.set_result(parsed)
+                    continue  # the answer to a request of end_open_transactions, not of the station
+                start = self._starts.pop(parsed[1], None) if parsed else None
+                if start is not None and kind == 3 and isinstance(parsed[2], dict) and 'transactionId' in parsed[2]:
+                    _open_transactions.setdefault(self.station_id, {})[parsed[2]['transactionId']] = {
+                        'version': '1.6', 'meter': start.get('meterStart', 0)}
+            return message
+
+    async def send(self, message):
+        await super().send(message)
+        kind = _ocpp_message_type(message)
+        if kind in (3, 4) and self.unanswered_calls:
+            self.unanswered_calls -= 1
+        elif kind == 2:
+            self._note_request(message)
+        self.last_traffic = asyncio.get_running_loop().time()
+
+    def _note_request(self, message):
+        """Notes the transactions that a request of the station starts, ends, or reports a meter value of."""
+        parsed = _ocpp_message(message)
+        if not parsed or len(parsed) < 4 or not isinstance(parsed[3], dict):
+            return
+        message_id, action, payload = parsed[1], parsed[2], parsed[3]
+        transactions = _open_transactions.setdefault(self.station_id, {})
+        if action == 'StartTransaction':
+            self._starts[message_id] = payload
+        elif action == 'StopTransaction':
+            transactions.pop(payload.get('transactionId'), None)
+        elif action == 'MeterValues' and payload.get('transactionId') in transactions:
+            for meter_value in payload.get('meterValue') or []:
+                for sampled_value in meter_value.get('sampledValue') or []:
+                    wh = _energy_register_wh(sampled_value)
+                    if wh is not None:
+                        transactions[payload['transactionId']]['meter'] = wh
+        elif action == 'TransactionEvent':
+            transaction_id = (payload.get('transactionInfo') or {}).get('transactionId')
+            if transaction_id is None:
+                return
+            if payload.get('eventType') == 'Ended':
+                transactions.pop(transaction_id, None)
+                return
+            transaction = transactions.setdefault(transaction_id, {'version': '2', 'seq_no': -1})
+            transaction['seq_no'] = max(transaction['seq_no'], payload.get('seqNo', -1))
+            if payload.get('evse'):
+                transaction.setdefault('evse', payload['evse'])
+
+    async def end_open_transactions(self, timeout=5):
+        """Ends the transactions that the station has started and not ended, as when the driver unplugs: a
+        StopTransaction.req with reason EVDisconnected (OCPP 1.6), a TransactionEventRequest Ended with triggerReason
+        EVCommunicationLost and stoppedReason EVDisconnected (OCPP 2.0.1 and 2.1). Many scenarios end with a
+        transaction running; a CSMS that keeps it open counts it against the idTag in the next test (ConcurrentTx).
+
+        The station's message loop hands the answers to this method. When the loop no longer runs, the CSMS still gets
+        the requests, but nothing reads its answers: each request then waits `timeout` seconds. With --log-messages,
+        the requests and answers are in the OCPP message log, marked "(end of test)"."""
+        transactions = _open_transactions.get(self.station_id) or {}
+        for transaction_id, transaction in list(transactions.items()):
+            if not self.open:
+                return
+            if transaction['version'] == '1.6':
+                action, payload = 'StopTransaction', {
+                    'transactionId': transaction_id, 'meterStop': int(transaction['meter'] or 0),
+                    'timestamp': now_iso(), 'reason': 'EVDisconnected'}
+            else:
+                action, payload = 'TransactionEvent', {
+                    'eventType': 'Ended', 'timestamp': now_iso(), 'triggerReason': 'EVCommunicationLost',
+                    'seqNo': transaction['seq_no'] + 1,
+                    'transactionInfo': {'transactionId': transaction_id, 'stoppedReason': 'EVDisconnected'}}
+                if transaction.get('evse'):
+                    payload['evse'] = transaction['evse']
+            message_id = str(uuid.uuid4())
+            answer = asyncio.get_running_loop().create_future()
+            self._own_calls[message_id] = answer
+            logging.info(f"{self.station_id}: ending transaction {transaction_id}, which the test left running")
+            try:
+                _log_ocpp_message('\nCP  >>> (end of test)', [2, message_id, action, payload])
+                await self.send(json.dumps([2, message_id, action, payload]))
+                result = await asyncio.wait_for(answer, timeout)
+                _log_ocpp_message('\nCSMS >>> (end of test)', result)
+                if result[0] == 4:
+                    logging.warning(f"{self.station_id}: the CSMS refused to end transaction {transaction_id}: "
+                                    f"{result[2:4]}")
+            except asyncio.TimeoutError:
+                logging.warning(f"{self.station_id}: no answer within {timeout} s to the end of transaction "
+                                f"{transaction_id}")
+            except Exception as error:
+                logging.warning(f"{self.station_id}: ending transaction {transaction_id} failed: {error!r}")
+            finally:
+                self._own_calls.pop(message_id, None)
+                transactions.pop(transaction_id, None)
+
+    async def wait_until_quiet(self, message_loop, quiet=None, max_wait=None):
+        """Returns once the station has answered every request of the CSMS and nothing has come in or gone out for
+        `quiet` seconds (default CSMS_CLOSE_QUIET); after `max_wait` seconds at most (default CSMS_CLOSE_MAX_WAIT);
+        or as soon as the connection or the station's message loop, a task (None: not known), has ended."""
+        quiet = float(os.environ.get('CSMS_CLOSE_QUIET', '0.5')) if quiet is None else quiet
+        max_wait = float(os.environ.get('CSMS_CLOSE_MAX_WAIT', '5')) if max_wait is None else max_wait
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + max_wait
+        while self.open and (message_loop is None or not message_loop.done()):
+            now = loop.time()
+            idle = now - self.last_traffic
+            if not self.unanswered_calls and idle >= quiet:
+                return
+            if now >= deadline:
+                if self.unanswered_calls:
+                    logging.warning(f"The station stops with {self.unanswered_calls} request(s) of the CSMS "
+                                    f"unanswered, after {max_wait} s")
+                return
+            await asyncio.sleep(min(max(quiet - idle, 0.05), deadline - now))
+
+
+class StopsWhenQuiet:
+    """For a test station class: stop_when_quiet(), with which a test stops its station at the end."""
+
+    async def stop_when_quiet(self, message_loop):
+        """Stops the station's message loop, the task of its start(), at the end of a test: it first ends the
+        transactions that the test left running (StationConnection.end_open_transactions), and then waits until the
+        CSMS has gone quiet (StationConnection.wait_until_quiet). Cancelling the task right away would leave a
+        request that the CSMS sends right after the station's last message unanswered, and a CSMS that waits for that
+        answer holds back its requests to the station's next connection, in the next test."""
+        connection = getattr(self, '_connection', None)
+        if isinstance(connection, StationConnection):
+            if connection.open and not message_loop.done():
+                await connection.end_open_transactions()
+            await connection.wait_until_quiet(message_loop)
+        message_loop.cancel()
+
 
 async def connect_station(uri, attempts=None, **kwargs):
-    """Opens a test station's WebSocket connection to the CSMS: websockets.connect(uri, **kwargs).
+    """Opens a test station's WebSocket connection to the CSMS: websockets.connect(uri, **kwargs), with a
+    StationConnection unless kwargs name another protocol class (create_protocol).
 
     When the CSMS refuses the opening handshake, the station tries again, as a Charging Station reconnects (OCPP 2.0.1
     Part 4, 5.4): after an increasing back-off with a random part, CSMS_CONNECT_BACKOFF seconds the first time and
@@ -274,6 +495,7 @@ async def connect_station(uri, attempts=None, **kwargs):
     close_station_connections() closes the connection at the end of the test."""
     attempts = int(os.environ.get('CSMS_CONNECT_ATTEMPTS', '4')) if attempts is None else attempts
     backoff = float(os.environ.get('CSMS_CONNECT_BACKOFF', '0.5'))
+    kwargs.setdefault('create_protocol', StationConnection)
     for attempt in range(1, attempts + 1):
         try:
             connection = await websockets.connect(uri, **kwargs)
@@ -291,13 +513,20 @@ async def connect_station(uri, attempts=None, **kwargs):
 
 async def close_station_connections():
     """Closes the connections that connect_station() opened. An autouse fixture of each suite calls it at the end of
-    every test, so that a failed test does not leave its station connected for the next one."""
+    every test, so that a failed test does not leave its station connected for the next one. A test that failed
+    before its end has not ended the transactions it started: they are ended here first, while its station may still
+    be answering, and the CSMS gets a moment to go quiet."""
     while _station_connections:
         connection = _station_connections.pop()
         try:
+            if (isinstance(connection, StationConnection) and connection.open
+                    and _open_transactions.get(connection.station_id)):
+                await connection.end_open_transactions(timeout=2)
+                await connection.wait_until_quiet(None, max_wait=2)
             await connection.close()
         except Exception as error:
             logging.warning(f"Closing a station connection failed: {error!r}")
+    _open_transactions.clear()
 
 
 async def finish_manual_action(task, timeout=None):

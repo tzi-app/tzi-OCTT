@@ -162,4 +162,4 @@ async def test_tc_k_114(connection):
     #    - status must be Accepted
     await notify_ev_charging_schedule(cp, schedules[0], selected=True)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -70,4 +70,4 @@ async def test_tc_017_1(connection):
     await finish_manual_action(manual_action)
     assert cp._unlock_connector_id is not None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

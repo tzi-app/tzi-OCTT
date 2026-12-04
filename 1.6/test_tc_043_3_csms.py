@@ -72,4 +72,4 @@ async def test_tc_043_3(connection):
     await finish_manual_action(manual_action)
     assert cp._send_local_list_data['update_type'] == 'Full'
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

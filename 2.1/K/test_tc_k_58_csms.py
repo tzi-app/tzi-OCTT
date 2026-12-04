@@ -111,4 +111,4 @@ async def test_tc_k_58(connection):
     #    - status Accepted
     await notify_ev_charging_schedule(cp, request.charging_profile.charging_schedule[0])
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

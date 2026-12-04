@@ -82,4 +82,4 @@ async def test_tc_c_104(connection):
         f"Expected AuthorizeResponse.idTokenInfo.cacheExpiryDateTime to be the current date/time, " \
         f"got {cache_expiry}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

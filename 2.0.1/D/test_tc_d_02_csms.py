@@ -136,5 +136,5 @@ async def test_tc_d_02():
         f"entries={len(data['local_authorization_list'])}"
     )
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -138,4 +138,4 @@ async def test_tc_b_08(connection):
             f"GetVariablesRequest with {len(request.get_variable_data)} elements, " \
             f"the Charging Station reported a maximum of {ITEMS_PER_MESSAGE_GET_VARIABLES}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

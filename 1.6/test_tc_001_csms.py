@@ -143,4 +143,4 @@ async def test_tc_001(connection):
     assert heartbeat_response is not None
     assert heartbeat_response.current_time is not None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

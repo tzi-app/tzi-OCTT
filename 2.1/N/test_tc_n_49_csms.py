@@ -64,4 +64,4 @@ async def test_tc_n_49(connection):
                         trigger='Alerting', event_notification_type='CustomMonitor',
                         variable_monitoring_id=1, cleared=True)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

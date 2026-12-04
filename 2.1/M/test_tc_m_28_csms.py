@@ -108,4 +108,4 @@ async def test_tc_m_28(connection):
     finally:
         cps_proxy.stop()
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

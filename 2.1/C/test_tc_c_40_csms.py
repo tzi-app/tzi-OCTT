@@ -152,4 +152,4 @@ async def test_tc_c_40(connection):
     # 8. Execute Reusable State EVDisconnected
     await ev_disconnected(cp)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

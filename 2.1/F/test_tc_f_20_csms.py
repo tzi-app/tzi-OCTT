@@ -74,4 +74,4 @@ async def test_tc_f_20(connection):
     # 4. The CSMS responds with a HeartbeatResponse
     await cp.send_heartbeat_request()
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

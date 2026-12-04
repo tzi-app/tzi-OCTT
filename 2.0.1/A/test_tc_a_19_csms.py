@@ -206,7 +206,7 @@ async def renew_charging_station_certificate(cp_id, ws, timeout):
     logging.info(f"Certificate renewal complete (chain length="
                  f"{len(cp._certificate_signed_data['certificate_chain'])})")
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     return new_cert_path, new_key_path
 
 

@@ -95,5 +95,5 @@ async def test_tc_n_49():
     assert response is not None
 
     logging.info("TC_N_49 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

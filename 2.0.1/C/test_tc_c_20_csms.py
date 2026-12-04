@@ -97,4 +97,4 @@ async def test_tc_c_20(connection):
     assert response.id_token_info is not None
     assert response.id_token_info.status in [AuthorizationStatusType.invalid, AuthorizationStatusType.unknown]
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

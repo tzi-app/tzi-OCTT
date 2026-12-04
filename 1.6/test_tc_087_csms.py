@@ -165,5 +165,5 @@ async def test_tc_087():
     for cid in (0, 1):
         await cp.send_status_notification(cid)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

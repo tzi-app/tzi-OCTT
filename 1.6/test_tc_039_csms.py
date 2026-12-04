@@ -93,4 +93,4 @@ async def test_tc_039(connection):
     )
     assert stop_response is not None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

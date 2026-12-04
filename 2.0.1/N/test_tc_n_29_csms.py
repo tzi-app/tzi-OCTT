@@ -124,5 +124,5 @@ async def test_tc_n_29():
 
     # No NotifyCustomerInformation is sent (CS rejected the request)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

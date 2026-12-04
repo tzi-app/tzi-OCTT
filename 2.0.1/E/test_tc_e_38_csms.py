@@ -127,4 +127,4 @@ async def test_tc_e_38(connection):
     response = await cp.send_transaction_event_request(suspended_event)
     assert response is not None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

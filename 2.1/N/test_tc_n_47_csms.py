@@ -84,4 +84,4 @@ async def test_tc_n_47(connection):
     await cp.send_notify_monitoring_report(
         request.request_id, seq_no=1, monitor=THRESHOLD_MONITORS, tbc=False)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

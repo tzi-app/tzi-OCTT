@@ -367,4 +367,4 @@ async def test_tc_s_103(connection):
         event_type='BatteryOut', request_id=request.request_id, id_token=valid_id_token,
         battery_data=BATTERIES_OUT))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -150,4 +150,4 @@ async def test_tc_j_02(connection):
         if moment >= end_of_test:
             break
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -145,4 +145,4 @@ async def test_tc_k_126(connection):
     finally:
         await provide_charging_profiles(BASIC_AUTH_CP, True)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

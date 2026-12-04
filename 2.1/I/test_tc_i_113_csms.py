@@ -84,4 +84,4 @@ async def test_tc_i_113(connection):
         f"Expected ChangeTransactionTariffRequest.transactionId {transaction_id}, " \
         f"got {request.transaction_id}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -80,4 +80,4 @@ async def test_tc_n_24(connection):
             f"Expected a NotifyEventResponse with empty body, got {response.payload}"
         await asyncio.sleep(1)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

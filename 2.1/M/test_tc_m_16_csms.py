@@ -60,4 +60,4 @@ async def test_tc_m_16(connection):
     # 1. Execute Reusable State GetInstalledCertificates for certificateType MORootCertificate
     await get_installed_certificates(cp, 'MORootCertificate')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

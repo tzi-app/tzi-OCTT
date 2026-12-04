@@ -135,4 +135,4 @@ async def test_tc_i_109(connection):
         # The other test cases are for an idToken without a driver-specific tariff.
         await set_driver_tariff(VALID_ID_TOKEN, VALID_ID_TOKEN_TYPE, None)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -71,4 +71,4 @@ async def test_tc_n_17(connection):
         manual_action=send_call(BASIC_AUTH_CP, 'SetMonitoringLevel', {'severity': 4}))
     assert request.severity == 4, f"Expected SetMonitoringLevelRequest.severity 4, got {request.severity}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -61,4 +61,4 @@ async def test_tc_k_48(connection):
     # 2. The CSMS responds with a NotifyChargingLimitResponse
     await cp.call(call.NotifyChargingLimit(charging_limit={'charging_limit_source': 'EMS'}))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

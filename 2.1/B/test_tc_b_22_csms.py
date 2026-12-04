@@ -212,4 +212,4 @@ async def test_tc_b_22(connection):
     # 8. The CSMS responds accordingly.
     await cp.send_all_connectors_status('Available', other_status={CONFIGURED_EVSE_ID: 'Occupied'})
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

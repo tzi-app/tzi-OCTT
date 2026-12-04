@@ -77,4 +77,4 @@ async def test_tc_e_34(connection):
     assert cp._get_transaction_status_data is not None
     assert cp._get_transaction_status_data['transaction_id'] is None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

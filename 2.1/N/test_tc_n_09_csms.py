@@ -136,4 +136,4 @@ async def test_tc_n_09(connection):
     assert evse is not None and evse.id == CONFIGURED_EVSE_ID, \
         f"Expected setMonitoringData[0].component.evse.id {CONFIGURED_EVSE_ID}, got {evse}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

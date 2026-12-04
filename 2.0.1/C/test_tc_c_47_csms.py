@@ -162,4 +162,4 @@ async def test_tc_c_47(connection):
     assert response_2.id_token_info.status == AuthorizationStatusType.accepted
     assert response_2.id_token_info.group_id_token.id_token == masterpass_group_id
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

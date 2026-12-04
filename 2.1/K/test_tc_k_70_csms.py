@@ -123,4 +123,4 @@ async def test_tc_k_70(connection):
     validate_part_2_requirements(first.charging_profile, evse_id=first.evse_id)
     validate_part_2_requirements(second.charging_profile, evse_id=second.evse_id)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

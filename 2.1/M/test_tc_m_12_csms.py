@@ -76,4 +76,4 @@ async def test_tc_m_12(connection):
     #    The Test System responds with data hashed with SHA512.
     await get_installed_certificates(cp, 'CSMSRootCertificate', hash_algorithm='SHA512')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

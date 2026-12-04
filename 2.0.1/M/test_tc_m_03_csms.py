@@ -107,5 +107,5 @@ async def test_tc_m_03():
         "certificate must be present in InstallCertificateRequest"
 
     logging.info("TC_M_03 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

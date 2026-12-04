@@ -69,4 +69,4 @@ async def test_tc_024(connection):
         error_code=ChargePointErrorCode.connector_lock_failure,
     )
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

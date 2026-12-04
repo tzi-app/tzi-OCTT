@@ -87,4 +87,4 @@ async def test_tc_o_100(connection):
     # Manual Action: Verify that CSMS UI reports that message was not accepted due to unknown
     #                language. That is a check in the CSMS itself.
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

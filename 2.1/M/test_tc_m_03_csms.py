@@ -61,4 +61,4 @@ async def test_tc_m_03(connection):
     # 1. Execute Reusable State CertificateInstalled for certificateType V2GRootCertificate
     await certificate_installed(cp, 'V2GRootCertificate')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

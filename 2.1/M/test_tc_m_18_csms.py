@@ -81,4 +81,4 @@ async def test_tc_m_18(connection):
     assert request.certificate_type is None, \
         f"GetInstalledCertificateIdsRequest.certificateType must be omitted, got {request.certificate_type}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -120,4 +120,4 @@ async def test_tc_i_110(connection):
     assert request.tariff_ids is None, \
         f"ClearTariffsRequest.tariffIds must be omitted, got {request.tariff_ids}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

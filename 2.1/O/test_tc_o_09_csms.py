@@ -82,4 +82,4 @@ async def test_tc_o_09(connection):
     # 4. The CSMS responds with a NotifyDisplayMessagesResponse.
     await cp.send_notify_display_messages(request.request_id, message_info=[message])
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -165,4 +165,4 @@ async def test_tc_e_11(connection):
         transaction_info={'transaction_id': transaction_id, 'charging_state': 'Charging'},
     ))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

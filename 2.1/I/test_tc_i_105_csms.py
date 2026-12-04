@@ -100,4 +100,4 @@ async def test_tc_i_105(connection):
     assert request.evse_id == 0, f"Expected SetDefaultTariffRequest.evseId 0, got {request.evse_id}"
     validate_time_of_day_prices('SetDefaultTariffRequest', request.tariff, number_of_prices=2)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

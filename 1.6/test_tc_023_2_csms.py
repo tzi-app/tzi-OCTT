@@ -62,4 +62,4 @@ async def test_tc_023_2(connection):
     auth_response = await cp.send_authorize(EXPIRED_ID_TAG)
     assert auth_response.id_tag_info['status'] == AuthorizationStatus.expired
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

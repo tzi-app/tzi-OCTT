@@ -86,4 +86,4 @@ async def test_tc_b_25(connection):
     logging.info(f"Received ResetRequest for EVSE: type={cp._reset_data['type']}, "
                  f"evseId={cp._reset_data['evse_id']}")
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

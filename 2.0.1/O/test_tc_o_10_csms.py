@@ -135,5 +135,5 @@ async def test_tc_o_10():
     # CS responded with UnknownTransaction (handled by on_set_display_message handler)
 
     logging.info("TC_O_10 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

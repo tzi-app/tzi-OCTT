@@ -78,4 +78,4 @@ async def test_tc_b_12(connection):
     # to show the configuration inventory to an operator is a check on the CSMS itself.
     await send_report(cp, request.request_id, CONFIGURATION_INVENTORY)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

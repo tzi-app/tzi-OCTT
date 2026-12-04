@@ -251,4 +251,4 @@ async def test_tc_n_105(connection):
     # 10. CSMS responds with a ClosePeriodicEventStreamResponse
     await cp.call(call.ClosePeriodicEventStream(id=STREAM_ID))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

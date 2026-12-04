@@ -128,5 +128,5 @@ async def test_tc_d_04():
         f"localAuthorizationList is empty (clears all entries)"
     )
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

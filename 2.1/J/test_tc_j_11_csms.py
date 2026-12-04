@@ -91,4 +91,4 @@ async def test_tc_j_11(connection):
     #    - This causes the transaction to stop.
     await ev_disconnected(cp, meter_value=sampler.stop)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -78,4 +78,4 @@ async def test_tc_019_2(connection):
     for key in (cp._get_configuration_keys or []):
         assert key in reported_keys, f"Key '{key}' not in configuration — would appear in unknownKey list"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

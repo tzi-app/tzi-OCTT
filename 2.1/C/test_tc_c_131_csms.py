@@ -220,4 +220,4 @@ async def test_tc_c_131(connection):
         f"Expected TransactionEventResponse.transactionLimit.maxEnergy {MAX_ENERGY}, " \
         f"got {response.transaction_limit}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

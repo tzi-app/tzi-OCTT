@@ -81,4 +81,4 @@ async def test_tc_o_28(connection):
     assert message.transaction_id == transaction_id, \
         f"Expected message.transactionId {transaction_id}, got {message.transaction_id}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

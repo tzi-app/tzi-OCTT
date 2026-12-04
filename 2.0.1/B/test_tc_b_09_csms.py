@@ -114,4 +114,4 @@ async def test_tc_b_09(connection):
     if attr_type is not None:
         assert attr_type == 'Actual', f"Expected Actual attributeType, got: {attr_type}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

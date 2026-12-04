@@ -236,4 +236,4 @@ async def test_tc_e_108(connection):
     ))
     validate_response(response)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

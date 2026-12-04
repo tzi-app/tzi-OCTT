@@ -237,5 +237,5 @@ async def test_tc_k_01():
             f"Expected numberPhases=3 or omitted, got {number_phases}"
 
     logging.info("TC_K_01 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -85,4 +85,4 @@ async def test_tc_o_01(connection):
     # <Configured Format>, message.state <Configured State>
     validate_message(request, state=STATE, format=FORMAT)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

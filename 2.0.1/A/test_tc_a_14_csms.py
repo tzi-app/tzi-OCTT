@@ -134,5 +134,5 @@ async def test_tc_a_14():
     assert security_event_response is not None
     logging.info("Received CertificateSignedRequest from CSMS - responded with Rejected and sent security event")
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

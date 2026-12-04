@@ -187,4 +187,4 @@ async def test_tc_c_118(connection):
     assert 200 <= status < 300, \
         f"The receipt URL {response.receipt_url} is not accessible: HTTP {status}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

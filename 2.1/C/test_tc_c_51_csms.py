@@ -259,6 +259,6 @@ async def test_tc_c_51(connection):
             f"Expected AuthorizeResponse.certificateStatus CertificateRevoked, " \
             f"got {response.certificate_status}"
 
-        start_task.cancel()
+        await cp.stop_when_quiet(start_task)
     finally:
         ocsp_responder.stop()

@@ -155,4 +155,4 @@ async def test_tc_j_08(connection):
     charging_response = await cp.send_transaction_event_request(charging_event)
     assert charging_response is not None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -97,4 +97,4 @@ async def test_tc_r_108(connection):
         control_type='LVMustTrip', grid_event_fault='UnderVoltage', alarm_ended=True,
         timestamp=utc_now_iso()))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

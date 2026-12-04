@@ -62,4 +62,4 @@ async def test_tc_c_37(connection):
     cp.set_response('ClearCache', status='Accepted')
     await cp.wait_for_request('ClearCache', manual_action=send_call(BASIC_AUTH_CP, 'ClearCache'))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

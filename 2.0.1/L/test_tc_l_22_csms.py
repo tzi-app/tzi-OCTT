@@ -104,5 +104,5 @@ async def test_tc_l_22():
     logging.info(f"CS responded with NoFirmware for checksum: {cp._unpublish_firmware_data['checksum']}")
 
     logging.info("TC_L_22 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -186,5 +186,5 @@ async def test_tc_k_05():
         f"Expected chargingProfileCriteria to be omitted, got {criteria}"
 
     logging.info("TC_K_05 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

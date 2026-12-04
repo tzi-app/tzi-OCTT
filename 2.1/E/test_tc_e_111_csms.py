@@ -207,4 +207,4 @@ async def test_tc_e_111(connection):
     assert response.transaction_limit is None, \
         f"TransactionEventResponse.transactionLimit must be omitted, got {response.transaction_limit}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

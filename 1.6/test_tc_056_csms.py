@@ -130,4 +130,4 @@ async def test_tc_056(connection):
     if number_phases is not None:
         assert isinstance(number_phases, int)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

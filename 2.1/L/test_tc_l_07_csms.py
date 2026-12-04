@@ -94,4 +94,4 @@ async def test_tc_l_07(connection):
     for status in ('Downloading', 'DownloadFailed'):
         await cp.send_firmware_status_notification_request(status, request_id=request.request_id)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

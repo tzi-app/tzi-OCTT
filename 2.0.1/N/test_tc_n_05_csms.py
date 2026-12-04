@@ -128,5 +128,5 @@ async def test_tc_n_05():
         cp._received_set_monitoring_base.clear()
 
     logging.info("TC_N_05 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

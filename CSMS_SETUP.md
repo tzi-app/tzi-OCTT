@@ -242,13 +242,21 @@ listed in the [reference](#reference-all-settings).
   failures are setup problems; see [troubleshooting](#troubleshooting).
 - **`--log-messages` prints every OCPP message** the test sends and receives. [DEBUGGING.md](DEBUGGING.md) shows how
   to read it, and how to use it without a terminal, for example in CI.
+- **Every test ends the transactions it leaves running.** Many scenarios end while a transaction runs (TC_003 ends
+  while charging). After the last step, the station ends each transaction it still has, as when the driver
+  unplugs: a StopTransaction with reason `EVDisconnected` (1.6), or a TransactionEvent `Ended` with triggerReason
+  `EVCommunicationLost` and stoppedReason `EVDisconnected` (2.0.1, 2.1). It then answers your CSMS until it has
+  been quiet for `CSMS_CLOSE_QUIET` seconds. The next test so starts without an open transaction, also when your
+  CSMS allows an idToken in one transaction at a time (ConcurrentTx). In the `--log-messages` trace these messages
+  are marked `(end of test)`.
 
 ## Step 10 — Reset the stations before a rerun
 
 Some tests change a station's configuration in your CSMS: its Basic Auth password (TC_A_09, TC_A_10, 1.6 TC_073) or its
 security profile (TC_A_19; 1.6 TC_083, which leaves `CP16_SP2` at profile 3). Before you rerun, restore the stations of step 3: the password `test1234test1234`, the
 original security profiles, and no pending boot. Otherwise a later test inherits the change, typically as a refused
-login.
+login. A run that was stopped halfway may also leave a transaction open in your CSMS (step 9): end it, or a later
+start with the same idToken may get ConcurrentTx.
 
 ---
 
@@ -282,6 +290,8 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 | `CSMS_ACTION_TIMEOUT` | `30` | Seconds to wait for a CSMS-initiated action: A–I, K–O; 1.6 |
 | `CSMS_CONNECT_ATTEMPTS` | `4` | How often a station tries to connect when the CSMS refuses the WebSocket handshake (OCPP-J 5.4): all tests, except those that check a refusal, which try once |
 | `CSMS_CONNECT_BACKOFF` | `0.5` | Seconds before the second attempt, plus a random part; twice as long before every next one |
+| `CSMS_CLOSE_QUIET` | `0.5` | At the end of a test, the station goes on answering the CSMS until it has answered every request and nothing has come in or gone out for this many seconds, so that a request the CSMS sends right after the last message is still answered |
+| `CSMS_CLOSE_MAX_WAIT` | `5` | The longest the station goes on answering at the end of a test |
 
 ### Stations and authentication
 

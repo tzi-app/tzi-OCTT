@@ -205,4 +205,4 @@ async def test_tc_q_121(connection):
         f"v2xFreqWattCurve[0..2].frequency and .power must not be omitted: {curve}"
     assert period.v2x_baseline is not None, "chargingSchedulePeriod.v2xBaseline must not be omitted"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

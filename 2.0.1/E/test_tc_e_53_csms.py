@@ -111,4 +111,4 @@ async def test_tc_e_53(connection):
     await ev_disconnected(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
                           transaction_id=transaction_id_2)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

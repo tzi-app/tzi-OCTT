@@ -42,7 +42,7 @@ from ocpp.v201.enums import (
     ClearMessageStatusEnumType,
 )
 
-from utils import now_iso
+from utils import StopsWhenQuiet, now_iso
 
 _MSG_TYPE_NAMES = {2: 'CALL', 3: 'CALL_RESULT', 4: 'CALL_ERROR'}
 _LOG_MESSAGES = '--log-messages' in sys.argv
@@ -85,7 +85,7 @@ def _wrap_dicts(obj):
     return obj
 
 
-class TziChargePoint(ChargePoint):
+class TziChargePoint(StopsWhenQuiet, ChargePoint):
     seq_no = 0
     notify_event_sent = False
 

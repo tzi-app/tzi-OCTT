@@ -142,4 +142,4 @@ async def test_tc_n_02(connection):
     # "Check that CSMS shows the monitor for AvailabilityState for EVSE #1" is a check in the CSMS
     # itself.
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

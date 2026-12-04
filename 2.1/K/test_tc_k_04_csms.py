@@ -152,4 +152,4 @@ async def test_tc_k_04(connection):
     kinds = [request.charging_profile.charging_profile_kind for request in (first, second)]
     assert kinds[0] == kinds[1], f"Expected the same chargingProfileKind in both requests, got {kinds}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

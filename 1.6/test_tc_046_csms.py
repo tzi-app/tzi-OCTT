@@ -126,4 +126,4 @@ async def test_tc_046(connection):
     assert start_response.id_tag_info['status'] == AuthorizationStatus.accepted
     await cp.send_status_notification(CONNECTOR_ID, status=ChargePointStatus.charging)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

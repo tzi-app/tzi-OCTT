@@ -118,5 +118,5 @@ async def test_tc_m_16():
             f"Expected MORootCertificate, got {cert_type}"
 
     logging.info("TC_M_16 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

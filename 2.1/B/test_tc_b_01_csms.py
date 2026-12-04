@@ -59,4 +59,4 @@ async def test_tc_b_01(connection):
     # 1. Execute Reusable State Booted
     await booted(cp)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -127,6 +127,6 @@ async def test_tc_c_51(connection):
         assert auth_response.id_token_info['status'] == AuthorizationStatusType.invalid
         assert auth_response.certificate_status == AuthorizeCertificateStatusEnumType.certificate_revoked
 
-        start_task.cancel()
+        await cp.stop_when_quiet(start_task)
     finally:
         ocsp_responder.stop()

@@ -112,4 +112,4 @@ async def test_tc_045_1(connection):
     # Step 5-6: CP sends DiagnosticsStatusNotification(Uploaded)
     await cp.send_diagnostics_status_notification(DiagnosticsStatus.uploaded)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

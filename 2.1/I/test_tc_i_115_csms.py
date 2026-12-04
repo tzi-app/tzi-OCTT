@@ -104,4 +104,4 @@ async def test_tc_i_115(connection):
         f"got {request.transaction_id}"
     validate_time_of_day_prices('ChangeTransactionTariffRequest', request.tariff)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

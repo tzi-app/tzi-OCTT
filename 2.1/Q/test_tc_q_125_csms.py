@@ -203,4 +203,4 @@ async def test_tc_q_125(connection):
         evse_sleep=True,
     ))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

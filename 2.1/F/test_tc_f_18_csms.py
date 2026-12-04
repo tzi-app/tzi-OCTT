@@ -75,4 +75,4 @@ async def test_tc_f_18(connection):
     # 4. The CSMS responds with a FirmwareStatusNotificationResponse
     await cp.send_firmware_status_notification_request(status='Idle')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

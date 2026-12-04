@@ -118,5 +118,5 @@ async def test_tc_p_03():
     logging.info("Step 3-4: TransactionEventRequest with customData sent successfully")
 
     logging.info("TC_P_03 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -189,5 +189,5 @@ async def test_tc_n_02():
     )
 
     logging.info("TC_N_02 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -155,5 +155,5 @@ async def test_tc_f_24():
     await _send_occupied_status(cp, EVSE_ID, CONNECTOR_ID)
 
     logging.info("TC_F_24 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -199,7 +199,7 @@ async def test_tc_m_20():
             f"Expected serial_number={hash_data['serial_number']}, got {delete_hash['serial_number']}"
 
         logging.info(f"TC_M_20 ({hash_algo}) completed successfully")
-        start_task.cancel()
+        await cp.stop_when_quiet(start_task)
         await ws.close()
 
     logging.info("TC_M_20 completed successfully for all hash algorithms")

@@ -147,4 +147,4 @@ async def test_tc_b_08(connection):
     logging.info(f"Validated GetVariablesRequest split sizes {batch_sizes} and variables {sorted(EXPECTED_VARIABLES)}")
 
     await trigger_task
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -147,5 +147,5 @@ async def test_tc_m_18():
         f"Expected certificateType to be omitted (None), got {cert_type}"
 
     logging.info("TC_M_18 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -118,5 +118,5 @@ async def test_tc_m_14():
             f"Expected V2GRootCertificate, got {cert_type}"
 
     logging.info("TC_M_14 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

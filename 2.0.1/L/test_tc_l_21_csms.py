@@ -100,5 +100,5 @@ async def test_tc_l_21():
     logging.info(f"CS responded with Unpublished for checksum: {cp._unpublish_firmware_data['checksum']}")
 
     logging.info("TC_L_21 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

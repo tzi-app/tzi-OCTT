@@ -119,5 +119,5 @@ async def test_tc_m_13():
             f"Expected ManufacturerRootCertificate, got {cert_type}"
 
     logging.info("TC_M_13 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

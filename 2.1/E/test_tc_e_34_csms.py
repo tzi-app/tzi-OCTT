@@ -74,4 +74,4 @@ async def test_tc_e_34(connection):
     assert request.transaction_id is None, \
         f"GetTransactionStatusRequest.transactionId must be omitted, got {request.transaction_id}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

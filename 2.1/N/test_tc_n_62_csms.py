@@ -88,4 +88,4 @@ async def test_tc_n_62(connection):
         data='Customer OpenChargeAlliance: 1 authorization cache entry', seq_no=0,
         request_id=request.request_id)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

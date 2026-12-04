@@ -61,4 +61,4 @@ async def test_tc_n_34(connection):
     # 2. The Test System responds with a GetLogResponse with status Rejected
     await request_log(cp, 'DiagnosticsLog', status='Rejected')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

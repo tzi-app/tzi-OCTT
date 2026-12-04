@@ -306,4 +306,4 @@ async def test_tc_q_124(connection):
     # reactive setpoints (also those of L2 and L3) must be <omitted>
     validate_periods(request, operation_mode='LocalLoadBalancing', omitted=POWER_FIELDS)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

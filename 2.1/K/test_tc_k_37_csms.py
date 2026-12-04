@@ -174,4 +174,4 @@ async def test_tc_k_37(connection):
         id_token=request.id_token,
     ))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

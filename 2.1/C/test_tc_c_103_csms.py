@@ -124,4 +124,4 @@ async def test_tc_c_103(connection):
     assert response.transaction_limit is not None and response.transaction_limit.max_cost is not None, \
         f"TransactionEventResponse has no transactionLimit.maxCost: {response.transaction_limit}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

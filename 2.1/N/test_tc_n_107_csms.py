@@ -87,4 +87,4 @@ async def test_tc_n_107(connection):
         'GetPeriodicEventStream',
         manual_action=send_call(BASIC_AUTH_CP, 'GetPeriodicEventStream', {}))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -65,4 +65,4 @@ async def test_tc_o_05(connection):
         'ClearDisplayMessage',
         manual_action=send_call(BASIC_AUTH_CP, 'ClearDisplayMessage', {'id': UNKNOWN_MESSAGE_ID}))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

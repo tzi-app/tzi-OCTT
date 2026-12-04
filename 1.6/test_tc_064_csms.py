@@ -90,4 +90,4 @@ async def test_tc_064(connection):
             "Per test spec, status Accepted is allowed but the vendor should be warned about this behaviour."
         )
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

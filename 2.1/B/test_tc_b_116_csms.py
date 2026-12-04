@@ -250,4 +250,4 @@ async def test_tc_b_116(connection):
         f"Expected chargingProfilePurpose TxProfile, got: " \
         f"{set_charging_profile.charging_profile.charging_profile_purpose}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

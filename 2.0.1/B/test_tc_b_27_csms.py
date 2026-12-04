@@ -119,4 +119,4 @@ async def test_tc_b_27(connection):
     )
     await cp.send_transaction_event_request(ended_event)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -109,4 +109,4 @@ async def test_tc_b_07(connection):
 
     logging.info("GetVariablesRequest with multiple values validated successfully")
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

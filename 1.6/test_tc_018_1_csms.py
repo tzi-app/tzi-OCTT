@@ -98,4 +98,4 @@ async def test_tc_018_1(connection):
     # Step 7-8: EV driver unplugs cable → StatusNotification(Available)
     await cp.send_status_notification(CONNECTOR_ID, status=ChargePointStatus.available)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

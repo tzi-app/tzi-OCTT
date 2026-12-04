@@ -66,4 +66,4 @@ async def test_tc_021(connection):
     assert cp._change_configuration_key == 'MeterValueSampleInterval'
     assert cp._change_configuration_value == '60'
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

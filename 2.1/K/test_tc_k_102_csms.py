@@ -110,4 +110,4 @@ async def test_tc_k_102(connection):
         assert schedule.limit_at_soc is not None, \
             "chargingProfile.chargingSchedule.limitAtSoC must not be omitted"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -82,4 +82,4 @@ async def test_tc_044_2(connection):
     # Step 5-6: CP sends FirmwareStatusNotification(DownloadFailed)
     await cp.send_firmware_status_notification(FirmwareStatus.download_failed)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

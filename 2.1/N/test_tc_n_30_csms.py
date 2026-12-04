@@ -82,4 +82,4 @@ async def test_tc_n_30(connection):
         data=f"idToken {VALID_ID_TOKEN['idToken']}: 1 authorization cache entry, 2 transactions",
         seq_no=0, request_id=request.request_id)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

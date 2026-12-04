@@ -207,4 +207,4 @@ async def test_tc_q_103(connection):
         f"Expected NotifyEVChargingNeedsResponse.status Rejected for the energy transfer {requested}, " \
         f"got {response.status}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

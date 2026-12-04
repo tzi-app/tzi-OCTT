@@ -74,4 +74,4 @@ async def test_tc_c_06(connection):
         f"Expected AuthorizeResponse.idTokenInfo.status Blocked or Invalid, " \
         f"got {response.id_token_info.status}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

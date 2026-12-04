@@ -251,4 +251,4 @@ async def test_tc_067(connection):
     assert clears[2].get('charging_profile_purpose') is None
     assert clears[2].get('stack_level') is None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

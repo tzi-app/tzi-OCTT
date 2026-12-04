@@ -135,5 +135,5 @@ async def test_tc_l_06():
     assert resp is not None
 
     logging.info("TC_L_06 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -114,4 +114,4 @@ async def test_tc_n_08(connection):
     assert monitor.variable.name == 'AvailabilityState', \
         f"Expected setMonitoringData[0].variable.name AvailabilityState, got {monitor.variable.name}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -76,4 +76,4 @@ async def test_tc_o_13(connection):
         f"Expected SetDisplayMessageRequest.message.startDateTime {start_date_time}, " \
         f"got {request.message.start_date_time}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

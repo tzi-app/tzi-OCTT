@@ -129,4 +129,4 @@ async def test_tc_j_01(connection):
             if i < METER_VALUE_COUNT - 1:
                 await asyncio.sleep(CLOCK_ALIGNED_INTERVAL)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

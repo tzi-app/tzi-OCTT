@@ -176,6 +176,6 @@ async def test_tc_a_06(security_profile):
         # 12. The CSMS responds accordingly.
         await cp.send_all_connectors_status('Available')
 
-        start_task.cancel()
+        await cp.stop_when_quiet(start_task)
     finally:
         await ws.close()

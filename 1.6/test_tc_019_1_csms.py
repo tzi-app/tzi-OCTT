@@ -192,4 +192,4 @@ async def test_tc_019_1(connection):
     for key in CORE_KEYS + LOCAL_AUTH_LIST_KEYS + SMART_CHARGING_KEYS:
         assert key in reported_keys, f"Required configuration key '{key}' not in CP response"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

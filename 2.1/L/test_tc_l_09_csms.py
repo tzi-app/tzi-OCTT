@@ -141,4 +141,4 @@ async def test_tc_l_09(connection):
     await cp.send_firmware_status_notification_request(
         'InstallationFailed', request_id=request.request_id)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

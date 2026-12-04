@@ -80,4 +80,4 @@ async def test_tc_k_52(connection):
         charging_profile=[reported_profile(purpose='ChargingStationExternalConstraints')],
     ))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

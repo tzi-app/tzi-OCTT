@@ -36,7 +36,7 @@ from ocpp.v16.enums import (
     UploadLogStatus,
 )
 
-from utils import now_iso
+from utils import StopsWhenQuiet, now_iso
 
 logging.basicConfig(level=logging.INFO)
 
@@ -55,7 +55,7 @@ if _LOG_MESSAGES:
     _msg_logger.setLevel(logging.DEBUG)
 
 
-class TziChargePoint16(ChargePoint):
+class TziChargePoint16(StopsWhenQuiet, ChargePoint):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

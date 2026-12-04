@@ -111,4 +111,4 @@ async def test_tc_n_05(connection):
             f"Expected SetMonitoringBaseRequest.monitoringBase {monitoring_base}, " \
             f"got {request.monitoring_base}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

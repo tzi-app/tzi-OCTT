@@ -150,5 +150,5 @@ async def test_tc_k_08():
     # Step 2: Response is Unknown (handled by handler above)
 
     logging.info("TC_K_08 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

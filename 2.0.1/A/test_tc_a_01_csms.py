@@ -63,4 +63,4 @@ async def test_tc_a_01(connection):
         status_response = await cp.send_status_notification(connector_id, status)
         assert status_response
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -195,4 +195,4 @@ async def test_tc_e_109(connection):
             f"got {cost_updated.transaction_id}"
         assert cost_updated.total_cost is not None, "CostUpdatedRequest.totalCost must not be omitted"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

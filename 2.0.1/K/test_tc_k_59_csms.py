@@ -249,5 +249,5 @@ async def test_tc_k_59():
     assert sched_response.status in (GenericStatusEnumType.accepted, 'Accepted')
 
     logging.info("TC_K_59 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

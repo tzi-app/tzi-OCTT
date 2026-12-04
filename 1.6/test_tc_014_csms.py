@@ -78,4 +78,4 @@ async def test_tc_014(connection):
     for connector_id in (0, 1):
         await cp.send_status_notification(connector_id, status=ChargePointStatus.available)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

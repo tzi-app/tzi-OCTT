@@ -108,5 +108,5 @@ async def test_tc_n_17():
     # CS responded with Rejected (handled by on_set_monitoring_level handler)
 
     logging.info("TC_N_17 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

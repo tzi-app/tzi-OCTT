@@ -191,5 +191,5 @@ async def test_tc_m_21():
     # CS responded with Failed (configured before start)
 
     logging.info("TC_M_21 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

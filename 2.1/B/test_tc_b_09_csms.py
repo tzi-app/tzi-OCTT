@@ -102,4 +102,4 @@ async def test_tc_b_09(connection):
     # "Manually validate that CSMS has correctly set the requested variables" is a check on
     # the CSMS itself, which this test cannot do.
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

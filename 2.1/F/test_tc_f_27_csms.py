@@ -67,4 +67,4 @@ async def test_tc_f_27(connection):
         'TriggerMessage',
         manual_action=trigger_message(BASIC_AUTH_CP, 'PublishFirmwareStatusNotification'))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

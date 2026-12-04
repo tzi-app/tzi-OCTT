@@ -102,5 +102,5 @@ async def test_tc_o_03():
     # CS responded with Unknown (handled by on_get_display_messages handler)
 
     logging.info("TC_O_03 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

@@ -56,4 +56,4 @@ async def test_tc_c_06(connection):
     assert authorization_response.id_token_info['status'] in [AuthorizationStatusType.invalid,
                                                               AuthorizationStatusType.blocked]
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

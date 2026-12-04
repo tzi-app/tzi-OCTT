@@ -90,4 +90,4 @@ async def test_tc_b_14(connection):
     # to show the summary inventory to an operator is a check on the CSMS itself.
     await send_report(cp, request.request_id, SUMMARY_INVENTORY)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

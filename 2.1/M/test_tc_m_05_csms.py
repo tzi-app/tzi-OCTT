@@ -87,4 +87,4 @@ async def test_tc_m_05(connection):
     assert is_certificate(request.certificate), \
         f"InstallCertificateRequest.certificate is not a PEM encoded certificate: {request.certificate}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

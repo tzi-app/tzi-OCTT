@@ -148,5 +148,5 @@ async def test_tc_o_07():
     assert response is not None
 
     logging.info("TC_O_07 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

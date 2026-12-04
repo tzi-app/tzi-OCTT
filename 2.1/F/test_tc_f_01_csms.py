@@ -152,4 +152,4 @@ async def test_tc_f_01(connection):
     # 5. Execute Reusable State EnergyTransferStarted (State is Authorized and EVConnected = true)
     await energy_transfer_started(cp)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

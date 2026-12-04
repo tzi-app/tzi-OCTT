@@ -157,5 +157,5 @@ async def test_tc_d_03():
         f"entries={len(auth_list)} (all without idTokenInfo)"
     )
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

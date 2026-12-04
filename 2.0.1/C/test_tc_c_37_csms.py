@@ -59,4 +59,4 @@ async def test_tc_c_37(connection):
 
     assert cp._received_clear_cache.is_set(), "CSMS did not send ClearCacheRequest within timeout"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

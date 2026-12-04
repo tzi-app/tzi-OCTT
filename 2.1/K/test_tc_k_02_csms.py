@@ -133,4 +133,4 @@ async def test_tc_k_02(connection):
     # numberPhases> (or omitted when that is 3)
     validate_schedule(only_schedule(request), amperes=7, start_schedule=False)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

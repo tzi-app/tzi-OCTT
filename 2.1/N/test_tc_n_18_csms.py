@@ -112,4 +112,4 @@ async def test_tc_n_18(connection):
     cleared = sorted(monitor_id for request in requests for monitor_id in request.id)
     assert cleared == monitor_ids, f"Expected the ids {monitor_ids} to be cleared, got {cleared}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

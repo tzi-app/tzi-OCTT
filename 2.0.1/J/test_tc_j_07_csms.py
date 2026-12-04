@@ -125,4 +125,4 @@ async def test_tc_j_07(connection):
     started_response = await cp.send_transaction_event_request(started_event)
     assert started_response is not None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

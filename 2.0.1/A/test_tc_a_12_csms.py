@@ -143,5 +143,5 @@ async def test_tc_a_12():
     logging.info(f"Received signed V2G certificate chain "
                  f"(length={len(cp._certificate_signed_data['certificate_chain'])})")
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

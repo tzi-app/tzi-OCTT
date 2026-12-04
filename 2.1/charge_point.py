@@ -59,7 +59,7 @@ from ocpp_messages import (
     utc_now_iso,
     validate,
 )
-from utils import build_default_ssl_context, connect_station
+from utils import StopsWhenQuiet, build_default_ssl_context, connect_station
 
 ACTION_TIMEOUT = int(os.environ.get('CSMS_ACTION_TIMEOUT', '30'))
 
@@ -317,7 +317,7 @@ async def connect_to_csms(station_id, headers=None, ssl_context=None, subprotoco
     return connection
 
 
-class TziChargePoint21:
+class TziChargePoint21(StopsWhenQuiet):
     """The simulated Charging Station of the Test System, speaking OCPP 2.1."""
 
     def __init__(self, id, connection, response_timeout=30):

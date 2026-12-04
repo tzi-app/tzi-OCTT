@@ -116,4 +116,4 @@ async def test_tc_q_108(connection):
                             'phase_to_use', 'custom_data'}
     assert not others, f"chargingSchedulePeriod[0] has fields that must be absent: {sorted(others)}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

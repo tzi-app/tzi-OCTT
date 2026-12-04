@@ -180,5 +180,5 @@ async def test_tc_k_19():
     assert start_period == 0, f"Expected startPeriod=0, got {start_period}"
 
     logging.info("TC_K_19 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

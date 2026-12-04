@@ -182,4 +182,4 @@ async def test_tc_i_01(connection):
             f"Expected CostUpdatedRequest.transactionId {transaction_id}, " \
             f"got {cost_updated.transaction_id}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

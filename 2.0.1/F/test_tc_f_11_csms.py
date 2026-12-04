@@ -121,5 +121,5 @@ async def test_tc_f_11():
     assert meter_response is not None
 
     logging.info("TC_F_11 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

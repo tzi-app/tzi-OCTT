@@ -145,4 +145,4 @@ async def test_tc_c_108(connection):
     #    vatNumber <invalidVatNumber>, evseId <omitted>, status Rejected
     await _validate_vat_number(cp, INVALID_VAT_NUMBER, None, 'Rejected')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

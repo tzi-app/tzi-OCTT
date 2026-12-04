@@ -112,4 +112,4 @@ async def test_tc_k_104(connection):
         assert schedule.duration is None, \
             f"chargingProfile.chargingSchedule.duration must be omitted, got {schedule.duration}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

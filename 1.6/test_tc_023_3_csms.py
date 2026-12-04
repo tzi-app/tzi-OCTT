@@ -63,4 +63,4 @@ async def test_tc_023_3(connection):
     auth_response = await cp.send_authorize(BLOCKED_ID_TAG)
     assert auth_response.id_tag_info['status'] == AuthorizationStatus.blocked
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

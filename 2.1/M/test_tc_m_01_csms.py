@@ -61,4 +61,4 @@ async def test_tc_m_01(connection):
     # 1. Execute Reusable State CertificateInstalled for certificateType CSMSRootCertificate
     await certificate_installed(cp, 'CSMSRootCertificate')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

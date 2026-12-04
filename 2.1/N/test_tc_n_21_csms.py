@@ -68,4 +68,4 @@ async def test_tc_n_21(connection):
     # NotifyEventResponse with empty body.
     assert response.payload == {}, f"Expected a NotifyEventResponse with empty body, got {response.payload}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -101,4 +101,4 @@ async def test_tc_k_118(connection):
     # 4. The CSMS responds with a NotifyPriorityChargingResponse
     await cp.call(call.NotifyPriorityCharging(transaction_id=transaction_id, activated=True))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

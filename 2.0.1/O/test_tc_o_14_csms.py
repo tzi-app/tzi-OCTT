@@ -111,5 +111,5 @@ async def test_tc_o_14():
     # CS responded with Accepted (handled by on_set_display_message handler)
 
     logging.info("TC_O_14 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

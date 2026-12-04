@@ -214,4 +214,4 @@ async def test_tc_l_13(connection):
     # 25. The CSMS responds with a FirmwareStatusNotificationResponse.
     await cp.send_firmware_status_notification_request('Installed', request_id=request.request_id)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

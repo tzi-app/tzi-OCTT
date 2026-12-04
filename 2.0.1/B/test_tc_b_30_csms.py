@@ -107,4 +107,4 @@ async def test_tc_b_30(connection):
     assert security_error_received, \
         "Expected CSMS to respond with SecurityError CALLERROR for unauthorized message(s)"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

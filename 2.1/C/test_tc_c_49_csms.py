@@ -158,4 +158,4 @@ async def test_tc_c_49(connection):
         validate_id_token_info('TransactionEventResponse', response.id_token_info,
                                status='Accepted', group_id=master_pass_group_id)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -97,4 +97,4 @@ async def test_tc_048_2(connection):
     await finish_manual_action(manual_action)
     assert cp._reserve_now_data is not None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

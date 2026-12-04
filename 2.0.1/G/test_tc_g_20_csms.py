@@ -98,5 +98,5 @@ async def test_tc_g_20():
     assert response is not None
 
     logging.info("TC_G_20 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

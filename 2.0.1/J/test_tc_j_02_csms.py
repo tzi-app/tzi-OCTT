@@ -173,4 +173,4 @@ async def test_tc_j_02(connection):
         if i < iterations - 1:
             await asyncio.sleep(CLOCK_ALIGNED_INTERVAL)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

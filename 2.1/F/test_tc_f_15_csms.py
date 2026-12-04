@@ -75,4 +75,4 @@ async def test_tc_f_15(connection):
     # 4. The CSMS responds with a LogStatusNotificationResponse
     await cp.send_log_status_notification_request(status='Idle')
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -75,4 +75,4 @@ async def test_tc_o_04(connection):
     assert request.id == message.id, \
         f"Expected ClearDisplayMessageRequest.id {message.id}, got {request.id}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

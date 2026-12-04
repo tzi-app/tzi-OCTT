@@ -245,5 +245,5 @@ async def test_tc_k_04():
             f"Expected recurrencyKind to be omitted when kind is not Recurring, got {recurrency1}"
 
     logging.info("TC_K_04 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

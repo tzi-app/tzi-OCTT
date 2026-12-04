@@ -429,4 +429,4 @@ async def test_tc_r_107(connection):
     # 24. The CSMS sends a ReportDERControlResponse
     await report_freq_watt_curve(cp, request.request_id, start_time)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

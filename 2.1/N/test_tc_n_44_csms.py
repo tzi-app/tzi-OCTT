@@ -64,4 +64,4 @@ async def test_tc_n_44(connection):
         'ClearVariableMonitoring',
         manual_action=send_call(BASIC_AUTH_CP, 'ClearVariableMonitoring', {'id': [1]}))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

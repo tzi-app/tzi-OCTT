@@ -121,4 +121,4 @@ async def test_tc_g_17(connection):
     #    been received for all connectors.
     await cp.send_status_notification(CONFIGURED_CONNECTOR_ID, 'Unavailable', evse_id=CONFIGURED_EVSE_ID)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

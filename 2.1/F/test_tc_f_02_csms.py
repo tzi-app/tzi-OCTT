@@ -184,4 +184,4 @@ async def test_tc_f_02(connection):
     #    false)
     await energy_transfer_started(cp)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -229,4 +229,4 @@ async def test_tc_c_126(connection):
     # 18.15 EUR. That happens between the CSMS and the Payment Kiosk or PSP, where this test
     # cannot see it.
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

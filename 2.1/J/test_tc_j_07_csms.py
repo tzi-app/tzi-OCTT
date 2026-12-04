@@ -68,4 +68,4 @@ async def test_tc_j_07(connection):
     #    - sampledValue.context is Transaction.Begin
     await ev_connected_pre_session(cp, meter_value=[EnergyMeter().meter_value('Transaction.Begin')])
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

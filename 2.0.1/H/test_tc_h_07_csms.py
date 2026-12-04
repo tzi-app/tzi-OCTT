@@ -213,5 +213,5 @@ async def test_tc_h_07():
     assert response is not None
 
     logging.info("TC_H_07 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

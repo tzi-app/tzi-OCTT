@@ -111,4 +111,4 @@ async def test_tc_n_104(connection):
             variable_monitoring(2, 'TargetDelta', 5, transaction=False),
         ])])
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

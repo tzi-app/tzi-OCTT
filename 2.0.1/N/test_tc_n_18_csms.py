@@ -125,5 +125,5 @@ async def test_tc_n_18():
         assert len(ids) <= items_per_message, \
             f"ClearVariableMonitoringRequest has {len(ids)} ids, exceeds ItemsPerMessage={items_per_message}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

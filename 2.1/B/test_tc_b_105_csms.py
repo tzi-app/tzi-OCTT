@@ -178,4 +178,4 @@ async def test_tc_b_105(connection):
     assert values.get('ApnAuthentication') in APN_AUTHENTICATIONS, \
         f"Expected ApnAuthentication one of {APN_AUTHENTICATIONS}, got: {values.get('ApnAuthentication')}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

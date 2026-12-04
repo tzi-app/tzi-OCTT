@@ -80,4 +80,4 @@ async def test_tc_o_12(connection):
     request = await request_display_message(cp, display_message(MESSAGE_ID))
     validate_message(request, message_id=MESSAGE_ID)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

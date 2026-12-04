@@ -95,4 +95,4 @@ async def test_tc_k_08(connection):
     assert request.charging_profile_id is None, \
         f"ClearChargingProfileRequest.chargingProfileId must be omitted, got {request.charging_profile_id}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -202,4 +202,4 @@ async def test_tc_c_119(connection):
         settlement_amount=18.15,
     ))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

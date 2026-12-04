@@ -99,5 +99,5 @@ async def test_tc_n_34():
     assert cp._get_log_data is not None
 
     logging.info("TC_N_34 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

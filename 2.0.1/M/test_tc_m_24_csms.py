@@ -126,7 +126,7 @@ async def test_tc_m_24():
         logging.info(f"ocspResult: OCSPResponse with responseStatus {ocsp_response.response_status.name}")
 
         logging.info("TC_M_24 completed successfully")
-        start_task.cancel()
+        await cp.stop_when_quiet(start_task)
         await ws.close()
     finally:
         ocsp_responder.stop()

@@ -91,4 +91,4 @@ async def test_tc_066(connection):
     assert data['duration'] is not None
     assert data['charging_rate_unit'] is not None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

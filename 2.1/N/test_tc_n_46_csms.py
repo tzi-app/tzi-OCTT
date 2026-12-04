@@ -150,4 +150,4 @@ async def test_tc_n_46(connection):
     assert entries[0].id_token_info is None, \
         f"localAuthorizationList[0].idTokenInfo must be omitted, got {entries[0].id_token_info}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

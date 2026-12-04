@@ -58,4 +58,4 @@ async def test_tc_g_03(connection):
     # 1. Execute Reusable State Unavailable for <Configured evseId>
     await unavailable(cp, evse_id=CONFIGURED_EVSE_ID)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

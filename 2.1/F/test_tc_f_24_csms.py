@@ -141,4 +141,4 @@ async def test_tc_f_24(connection):
     await cp.send_connector_status('Occupied', evse_id=CONFIGURED_EVSE_ID,
                                    connector_id=CONFIGURED_CONNECTOR_ID)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

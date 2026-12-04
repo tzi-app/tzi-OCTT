@@ -77,4 +77,4 @@ async def test_tc_b_25(connection):
     assert reset_request.evse_id == CONFIGURED_EVSE_ID, \
         f"Expected ResetRequest.evseId {CONFIGURED_EVSE_ID}, got: {reset_request.evse_id}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

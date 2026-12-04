@@ -92,4 +92,4 @@ async def test_tc_n_63(connection):
         data=f"Certificate {hash_data['serial_number']}: 1 authorization cache entry", seq_no=0,
         request_id=request.request_id)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

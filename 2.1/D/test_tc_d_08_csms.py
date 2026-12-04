@@ -65,4 +65,4 @@ async def test_tc_d_08(connection):
     await cp.wait_for_request(
         'GetLocalListVersion', manual_action=send_call(BASIC_AUTH_CP, 'GetLocalListVersion'))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

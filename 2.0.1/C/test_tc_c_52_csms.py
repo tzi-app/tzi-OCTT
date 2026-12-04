@@ -197,6 +197,6 @@ async def test_tc_c_52(connection):
         # 9. Execute Reusable State EnergyTransferStarted
         await energy_transfer_started(cp, evse_id=evse_id, connector_id=connector_id, transaction_id=transaction_id)
 
-        start_task.cancel()
+        await cp.stop_when_quiet(start_task)
     finally:
         ocsp_responder.stop()

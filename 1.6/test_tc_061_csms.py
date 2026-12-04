@@ -62,4 +62,4 @@ async def test_tc_061(connection):
     await finish_manual_action(manual_action)
     assert cp._received_clear_cache.is_set()
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

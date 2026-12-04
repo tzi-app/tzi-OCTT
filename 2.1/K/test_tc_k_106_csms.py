@@ -119,4 +119,4 @@ async def test_tc_k_106(connection):
         assert schedule.randomized_delay is not None and schedule.randomized_delay > 0, \
             f"Expected chargingProfile.chargingSchedule.randomizedDelay > 0, got {schedule.randomized_delay}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

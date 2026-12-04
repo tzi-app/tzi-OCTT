@@ -66,4 +66,4 @@ async def test_tc_h_22(connection):
         manual_action=send_call(BASIC_AUTH_CP, 'ReserveNow', reserve_now_payload(
             evse_id=CONFIGURED_EVSE_ID)))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

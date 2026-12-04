@@ -62,4 +62,4 @@ async def test_tc_042_2(connection):
     await asyncio.wait_for(cp._received_get_local_list_version.wait(), timeout=ACTION_TIMEOUT)
     await finish_manual_action(manual_action)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

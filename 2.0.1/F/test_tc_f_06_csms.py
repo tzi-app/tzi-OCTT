@@ -110,5 +110,5 @@ async def test_tc_f_06():
         f"Expected connectorId={CONNECTOR_ID}, got {cp._unlock_connector_data['connector_id']}"
 
     logging.info("TC_F_06 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

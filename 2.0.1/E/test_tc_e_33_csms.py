@@ -157,5 +157,5 @@ async def test_tc_e_33():
     except Exception as e:
         pytest.fail(f"Test failed: {e}")
     finally:
-        start_task.cancel()
+        await cp.stop_when_quiet(start_task)
         await ws.close()

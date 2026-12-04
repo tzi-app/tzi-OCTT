@@ -100,4 +100,4 @@ async def test_tc_j_09(connection):
         if times_sent == 3:
             break
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

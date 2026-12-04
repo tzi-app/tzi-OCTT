@@ -113,4 +113,4 @@ async def test_tc_c_133(connection):
     qr_url = qr_code_url(BASIC_AUTH_CP, CONFIGURED_EVSE_ID, invalid_totp, max_energy=MAX_ENERGY)
     await cp.expect_no_request('RequestStartTransaction', manual_action=qr_code_payment(qr_url))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

@@ -126,4 +126,4 @@ async def test_tc_057(connection):
     elif profile['charging_profile_kind'] == 'Relative':
         assert schedule.get('start_schedule') is None
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

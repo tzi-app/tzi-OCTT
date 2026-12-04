@@ -125,4 +125,4 @@ async def test_tc_n_01(connection):
     await cp.send_notify_monitoring_report(request.request_id, seq_no=0, monitor=THRESHOLD_MONITORS)
     # "Check that CSMS shows the Threshold monitors" is a check in the CSMS itself.
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

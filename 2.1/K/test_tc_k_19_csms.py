@@ -122,4 +122,4 @@ async def test_tc_k_19(connection):
         f"Expected chargingProfile.recurrencyKind {RECURRENCY_KIND}, " \
         f"got {request.charging_profile.recurrency_kind}"
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

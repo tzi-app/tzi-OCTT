@@ -79,4 +79,4 @@ async def test_tc_o_10(connection):
         "SetDisplayMessageRequest.message.transactionId must not be omitted"
     validate_message(request)
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)

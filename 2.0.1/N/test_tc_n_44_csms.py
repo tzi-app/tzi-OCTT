@@ -104,5 +104,5 @@ async def test_tc_n_44():
                  f"with ids={ids}, responded with Rejected")
 
     logging.info("TC_N_44 completed successfully")
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
     await ws.close()

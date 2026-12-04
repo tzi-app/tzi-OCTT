@@ -130,4 +130,4 @@ async def test_tc_k_31(connection):
             tbc=evse_id < CONFIGURED_NUMBER_OF_EVSES,
         ))
 
-    start_task.cancel()
+    await cp.stop_when_quiet(start_task)
