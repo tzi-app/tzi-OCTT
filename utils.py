@@ -656,21 +656,27 @@ async def connect_station(uri, attempts=None, **kwargs):
             return connection
 
 
+async def close_station_connection(connection):
+    """Closes a station's connection at the end of a test. A test that failed before its end has not ended the
+    transactions it started: they are ended first, while its station may still be answering, and the CSMS gets a
+    moment to go quiet. The fixtures that open a connection for a test close it with this; their teardown comes
+    before that of the autouse fixture that calls close_station_connections()."""
+    try:
+        if (isinstance(connection, StationConnection) and connection.open
+                and _open_transactions.get(connection.station_id)):
+            await connection.end_open_transactions(timeout=2)
+            await connection.wait_until_quiet(None, max_wait=2)
+        await connection.close()
+    except Exception as error:
+        logging.warning(f"Closing a station connection failed: {error!r}")
+
+
 async def close_station_connections():
-    """Closes the connections that connect_station() opened. An autouse fixture of each suite calls it at the end of
-    every test, so that a failed test does not leave its station connected for the next one. A test that failed
-    before its end has not ended the transactions it started: they are ended here first, while its station may still
-    be answering, and the CSMS gets a moment to go quiet."""
+    """Closes the connections that connect_station() opened (close_station_connection). An autouse fixture of each
+    suite calls it at the end of every test, so that a failed test does not leave its station connected, or its
+    transactions running, for the next one."""
     while _station_connections:
-        connection = _station_connections.pop()
-        try:
-            if (isinstance(connection, StationConnection) and connection.open
-                    and _open_transactions.get(connection.station_id)):
-                await connection.end_open_transactions(timeout=2)
-                await connection.wait_until_quiet(None, max_wait=2)
-            await connection.close()
-        except Exception as error:
-            logging.warning(f"Closing a station connection failed: {error!r}")
+        await close_station_connection(_station_connections.pop())
     _open_transactions.clear()
 
 

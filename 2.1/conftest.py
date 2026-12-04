@@ -14,7 +14,7 @@ for _path in (str(_VERSION_ROOT), str(_PROJECT_ROOT)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from utils import build_default_ssl_context, close_station_connections, connect_station
+from utils import build_default_ssl_context, close_station_connection, close_station_connections, connect_station
 from utils import station_url
 
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
@@ -62,7 +62,7 @@ async def connection(request):
     time.sleep(0.5)
     yield ws
 
-    await ws.close()
+    await close_station_connection(ws)
 
 
 @pytest_asyncio.fixture
@@ -84,4 +84,4 @@ async def reconnect():
     yield _reconnect
 
     for ws in connections:
-        await ws.close()
+        await close_station_connection(ws)
