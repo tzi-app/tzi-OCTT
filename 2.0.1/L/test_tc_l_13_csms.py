@@ -71,6 +71,8 @@ from ocpp.v201.datatypes import EventDataType, ComponentType, VariableType
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station, finish_manual_action
 from utils import station_url
+from utils import firmware_signature
+from utils import firmware_signing_certificate
 from trigger import send_call
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
@@ -132,8 +134,8 @@ async def test_tc_l_13():
             "firmware": {
                 "location": "https://example.com/firmware-v2.0.bin",
                 "retrieveDateTime": now_iso(),
-                "signingCertificate": "MIICaTCCAdKgAwIBAgIUXzo...",
-                "signature": "MEUCIQC7p...",
+                "signingCertificate": firmware_signing_certificate(),
+                "signature": firmware_signature(),
             },
         })
     trigger_task = asyncio.create_task(trigger_update_firmware())

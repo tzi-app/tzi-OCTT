@@ -44,6 +44,8 @@ from ocpp.v201.enums import (
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, build_default_ssl_context, connect_station, finish_manual_action
 from utils import station_url
+from utils import configured_certificate
+from utils import same_certificate
 from trigger import send_call
 
 logging.basicConfig(level=logging.INFO)
@@ -85,7 +87,7 @@ async def test_tc_m_04():
         await asyncio.sleep(1)
         await send_call(cp_id, "InstallCertificate", {
             "certificateType": "MORootCertificate",
-            "certificate": "MIICaTCCAdKgAwIBAgIUXzo...",
+            "certificate": configured_certificate("MORootCertificate"),
         })
     trigger_task = asyncio.create_task(trigger_install_cert())
     await asyncio.wait_for(
@@ -103,9 +105,9 @@ async def test_tc_m_04():
     assert cert_type == InstallCertificateUseEnumType.mo_root_certificate, \
         f"Expected certificateType=MORootCertificate, got {cert_type}"
 
-    # Tool validation: certificate must be present
-    assert certificate is not None and len(certificate) > 0, \
-        "certificate must be present in InstallCertificateRequest"
+    # Tool validation: certificate must be the configured certificate of the certificateType
+    assert same_certificate(certificate, configured_certificate("MORootCertificate")), \
+        "certificate must be the configured MORootCertificate certificate"
 
     logging.info("TC_M_04 completed successfully")
     await cp.stop_when_quiet(start_task)

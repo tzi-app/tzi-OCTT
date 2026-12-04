@@ -73,6 +73,21 @@ B01.FR.12), take this into account.
 | `contract_cert.pem` | Contract certificate (self-signed) | Legacy sample. Not referenced by any test, script or configuration; see `contract_leaf.pem`. |
 | `iso15118_cert_hash_data.json` | JSON fixture | Legacy sample certificate hash data. Not referenced anywhere; `contract_pki.py` computes this data from the chain. |
 
+## Certificates that tests have the CSMS send
+
+InstallCertificate, UpdateFirmware (2.0.1) and SignedUpdateFirmware (1.6) carry PEM encoded X.509 certificates, and
+the firmware updates a base64 encoded signature. The tests use real ones, from `utils.py`:
+
+- `configured_certificate(certificate_type)`, <The configured certificate of the specified certificateType>:
+  `ca.pem` for CSMSRootCertificate (1.6: CentralSystemRootCertificate), `v2g_root_ca.pem` for V2GRootCertificate,
+  and for ManufacturerRootCertificate, MORootCertificate and OEMRootCertificate a root certificate made for the run.
+- `firmware_signing_certificate()`: a code signing certificate made for the run, issued by that Manufacturer root.
+- `firmware_signature()`: an ECDSA signature made with its key; `firmware_signature(valid=False)` is made with
+  another key, for the InvalidSignature test cases.
+
+Your CSMS does not need these in advance: the tests hand them to it through the trigger API. The 2.1 suite has the
+same root certificates in `2.1/certificates.py`.
+
 ## Production Use
 
 For production systems, certificates should be issued and managed using a proper PKI process, not this local test script.

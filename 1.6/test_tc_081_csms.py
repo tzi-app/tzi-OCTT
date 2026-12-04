@@ -67,6 +67,8 @@ from ocpp.v16.enums import FirmwareStatus
 
 from charge_point import TziChargePoint16
 from utils import get_basic_auth_headers, now_iso, finish_manual_action
+from utils import firmware_signature
+from utils import firmware_signing_certificate
 from trigger import trigger_v16
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
@@ -89,8 +91,8 @@ async def test_tc_081(connection):
         'firmware': {
             'location': 'http://firmware.example.com/signed-fw.bin',
             'retrieveDateTime': now_iso(),
-            'signature': 'aW52YWxpZHNpZ25hdHVyZQ==',
-            'signingCertificate': '-----BEGIN CERTIFICATE-----\nMIIBkTCB+wIUEjRWeJQ=\n-----END CERTIFICATE-----',
+            'signature': firmware_signature(valid=False),
+            'signingCertificate': firmware_signing_certificate(),
         },
     }))
     await asyncio.wait_for(cp._received_signed_update_firmware.wait(), timeout=ACTION_TIMEOUT)

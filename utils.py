@@ -1,4 +1,5 @@
 import asyncio
+import functools
 import json
 import os
 import random
@@ -249,6 +250,113 @@ def save_cert_chain_to_temp(cert_chain_pem):
     f.write(cert_chain_pem)
     f.close()
     return f.name
+
+
+# The certificates that tests have the CSMS send, as the test cases name them: "<The configured certificate of the
+# specified certificateType>", and the configured signingCertificate and signature of a firmware update. OCPP requires
+# a PEM encoded X.509 certificate in all of them (OCPP 2.0.1 Part 2; the 1.6 security whitepaper). The CSMS root
+# certificate (OCPP 1.6: Central System root certificate) is certs/ca.pem, which issued the CSMS's server certificate,
+# and the V2G root certificate is certs/v2g_root_ca.pem. The other root certificates, and a firmware signing certificate
+# issued by the Manufacturer root certificate, are made for the test run.
+_ROOT_CERTIFICATE_FILES = {
+    'CSMSRootCertificate': 'certs/ca.pem',
+    'CentralSystemRootCertificate': 'certs/ca.pem',
+    'V2GRootCertificate': 'certs/v2g_root_ca.pem',
+}
+_GENERATED_ROOT_CERTIFICATES = {
+    'ManufacturerRootCertificate': 'TZI OCTT Manufacturer Root CA',
+    'MORootCertificate': 'TZI OCTT MO Root CA',
+    'OEMRootCertificate': 'TZI OCTT OEM Root CA',
+}
+# What the firmware signature is a signature of: the firmware locations of the tests are not real files.
+_TEST_FIRMWARE = b'tzi-OCTT test firmware'
+
+
+def _new_certificate(common_name, issuer=None, ca=True, extended_key_usage=None):
+    """A new certificate and its P-256 key: self-signed, or issued by `issuer`, a (certificate, key) pair."""
+    import datetime as dt
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.ORGANIZATION_NAME, 'TZI Test'),
+                      x509.NameAttribute(NameOID.COMMON_NAME, common_name)])
+    issuer_certificate, issuer_key = issuer if issuer else (None, key)
+    now = dt.datetime.now(dt.timezone.utc)
+    builder = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(issuer_certificate.subject if issuer_certificate else name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - dt.timedelta(days=1))
+        .not_valid_after(now + dt.timedelta(days=3650 if ca else 730))
+        .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
+        .add_extension(x509.KeyUsage(digital_signature=True, content_commitment=False, key_encipherment=False,
+                                     data_encipherment=False, key_agreement=False, key_cert_sign=ca, crl_sign=ca,
+                                     encipher_only=False, decipher_only=False), critical=True)
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+        .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(issuer_key.public_key()), critical=False)
+    )
+    if extended_key_usage:
+        builder = builder.add_extension(x509.ExtendedKeyUsage(extended_key_usage), critical=False)
+    return builder.sign(issuer_key, hashes.SHA256()), key
+
+
+@functools.lru_cache(maxsize=None)
+def _generated_root(certificate_type):
+    return _new_certificate(_GENERATED_ROOT_CERTIFICATES[certificate_type])
+
+
+@functools.lru_cache(maxsize=None)
+def _firmware_signing():
+    from cryptography.x509.oid import ExtendedKeyUsageOID
+    return _new_certificate('TZI OCTT Firmware Signing', issuer=_generated_root('ManufacturerRootCertificate'),
+                            ca=False, extended_key_usage=[ExtendedKeyUsageOID.CODE_SIGNING])
+
+
+def _pem(certificate):
+    from cryptography.hazmat.primitives.serialization import Encoding
+    return certificate.public_bytes(Encoding.PEM).decode('ascii')
+
+
+def configured_certificate(certificate_type):
+    """<The configured certificate of the specified certificateType>: a PEM encoded X.509 root certificate."""
+    if certificate_type in _ROOT_CERTIFICATE_FILES:
+        from cryptography import x509
+        with open(_resolve_path(_ROOT_CERTIFICATE_FILES[certificate_type]), 'rb') as f:
+            return _pem(x509.load_pem_x509_certificate(f.read()))
+    return _pem(_generated_root(certificate_type)[0])
+
+
+def firmware_signing_certificate():
+    """<Configured signingCertificate>: the PEM encoded X.509 certificate that the firmware is signed with, issued by
+    the Manufacturer root certificate (configured_certificate('ManufacturerRootCertificate'))."""
+    return _pem(_firmware_signing()[0])
+
+
+@functools.lru_cache(maxsize=None)
+def firmware_signature(valid=True):
+    """<Configured signature>: a base64 encoded ECDSA (SHA-256) firmware signature made with the key of
+    firmware_signing_certificate(). With valid=False it is made with another key, so that it does not match the
+    certificate (the InvalidSignature test cases). The same value for the whole test run."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    key = _firmware_signing()[1] if valid else ec.generate_private_key(ec.SECP256R1())
+    return base64.b64encode(key.sign(_TEST_FIRMWARE, ec.ECDSA(hashes.SHA256()))).decode('ascii')
+
+
+def same_certificate(pem, expected_pem):
+    """Whether `pem` holds the same X.509 certificate as `expected_pem`, however its PEM text is laid out."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives.serialization import Encoding
+    try:
+        return (x509.load_pem_x509_certificate(pem.encode()).public_bytes(Encoding.DER)
+                == x509.load_pem_x509_certificate(expected_pem.encode()).public_bytes(Encoding.DER))
+    except (ValueError, TypeError, AttributeError):
+        return False
 
 
 class LocalHTTPServer(HTTPServer):

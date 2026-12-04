@@ -117,6 +117,9 @@ from ocpp.v16.enums import ChargePointStatus, FirmwareStatus, RegistrationStatus
 
 from charge_point import TziChargePoint16
 from utils import get_basic_auth_headers, now_iso, finish_manual_action
+from utils import firmware_signature
+from utils import firmware_signing_certificate
+from utils import same_certificate
 from trigger import trigger_v16
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
@@ -139,14 +142,20 @@ async def test_tc_080(connection):
         'firmware': {
             'location': 'http://firmware.example.com/signed-fw.bin',
             'retrieveDateTime': now_iso(),
-            'signature': 'dGVzdHNpZ25hdHVyZQ==',
-            'signingCertificate': '-----BEGIN CERTIFICATE-----\nMIIBkTCB+wIUEjRWeJQ=\n-----END CERTIFICATE-----',
+            'signature': firmware_signature(),
+            'signingCertificate': firmware_signing_certificate(),
         },
     }))
     await asyncio.wait_for(cp._received_signed_update_firmware.wait(), timeout=ACTION_TIMEOUT)
     await finish_manual_action(manual_action)
     assert cp._signed_update_firmware_data is not None
     request_id = cp._signed_update_firmware_data['request_id']
+    firmware = cp._signed_update_firmware_data['firmware']
+    assert same_certificate(firmware.get('signing_certificate') or firmware.get('signingCertificate'),
+                            firmware_signing_certificate()), \
+        'firmware.signingCertificate must be the configured signing certificate'
+    assert firmware.get('signature') == firmware_signature(), \
+        'firmware.signature must be the configured signature'
 
     # Step 3-4: SignedFirmwareStatusNotification (Downloading)
     await cp.send_signed_firmware_status_notification(

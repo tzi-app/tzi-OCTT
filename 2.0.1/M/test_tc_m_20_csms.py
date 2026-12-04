@@ -64,6 +64,7 @@ from ocpp.v201.enums import (
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, build_default_ssl_context, connect_station, finish_manual_action
 from utils import station_url
+from utils import configured_certificate
 from trigger import send_call
 
 logging.basicConfig(level=logging.INFO)
@@ -130,7 +131,7 @@ async def test_tc_m_20():
             await asyncio.sleep(1)
             await send_call(cp_id, "InstallCertificate", {
                 "certificateType": "CSMSRootCertificate",
-                "certificate": "MIICaTCCAdKgAwIBAgIUXzo...",
+                "certificate": configured_certificate("CSMSRootCertificate"),
             })
         t1 = asyncio.create_task(trigger_install())
         await asyncio.wait_for(

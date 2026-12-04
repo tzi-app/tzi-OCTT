@@ -82,6 +82,7 @@ import pytest
 
 from charge_point import TziChargePoint16
 from utils import get_basic_auth_headers, finish_manual_action
+from utils import configured_certificate
 from trigger import trigger_v16
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
@@ -107,7 +108,7 @@ async def test_tc_076(connection):
             cp._received_install_certificate.clear()
         manual_action = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'install-certificate', {
             'certificateType': 'CentralSystemRootCertificate',
-            'certificate': '-----BEGIN CERTIFICATE-----\nMIIBkTCB+wIUEjRWeJQ=\n-----END CERTIFICATE-----',
+            'certificate': configured_certificate('CentralSystemRootCertificate'),
         }))
         await asyncio.wait_for(cp._received_install_certificate.wait(), timeout=ACTION_TIMEOUT)
         await finish_manual_action(manual_action)
