@@ -240,6 +240,18 @@ def station_csr(common_name):
     )
 
 
+def station_serial_number():
+    """The unique serial number of the Charging Station: the CN of its client certificate (TLS_CLIENT_CERT). The
+    certificates that the station has the CSMS sign for it carry it as their CN as well: "For the Charging Station
+    certificate, the subject field SHALL contain a CN (commonName) RDN which consists of the unique serial number of
+    the Charging Station" (A00.FR.511; the same in the 1.6 security whitepaper), which the CSMS checks (A00.FR.405)."""
+    from cryptography import x509
+    from cryptography.x509.oid import NameOID
+    with open(_resolve_path(os.environ['TLS_CLIENT_CERT']), 'rb') as f:
+        certificate = x509.load_pem_x509_certificate(f.read())
+    return certificate.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value
+
+
 def save_private_key_to_temp(private_key):
     """Save a private key to a temporary file, return the path."""
     import tempfile

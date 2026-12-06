@@ -48,8 +48,10 @@ secure WebSocket endpoint; the default is `wss://localhost:9000` (`CSMS_ADDRESS`
    (step 8). The tests verify the server certificate against `TLS_CA_CERT` (`certs/ca.pem`) and check that its
    CN is the host name. If you use your own certificates, point `TLS_CA_CERT` at their root.
 2. **Client certificates (security profile 3).** Trust `certs/ca.pem` as the issuer of client certificates.
-   - The test station presents `certs/client.pem`, with **CN=CP_1**. If your CSMS checks the CN against the station's
-     serial number (A00.FR.405, B01.FR.12), take this into account.
+   - The test station presents `certs/client.pem`, with **CN=CP_1**: CP_1 is the stations' serial number. The
+     Charging Station certificates that the tests have your CSMS sign carry it as their CN too (A00.FR.511). If your
+     CSMS checks the CN against the station's serial number (A00.FR.405, B01.FR.12), give the security profile 3
+     stations serial number CP_1.
    - The CSMS must refuse `certs/invalid_client.pem`, which is self-signed (TC_A_08).
 3. **TLS versions.** Accept TLS 1.2 and higher only, and terminate a handshake with a lower version (TC_A_06).
 

@@ -38,6 +38,7 @@ from ocpp.v21 import call
 
 from charge_point import TziChargePoint21
 from security import station_csr, validate_signed_certificate
+from utils import station_serial_number
 from trigger import trigger_v21
 
 TLS_CA_CERT = os.environ['TLS_CA_CERT']
@@ -63,7 +64,7 @@ async def renew_charging_station_certificate(cp: TziChargePoint21, with_request_
 
     # 3. The Test System sends a SignCertificateRequest
     # 4. The CSMS responds with a SignCertificateResponse with status Accepted
-    csr, private_key = station_csr(cp.id)
+    csr, private_key = station_csr(station_serial_number())
     request_id = random.randint(1, 2 ** 31 - 1) if with_request_id else None
     sign_response = await cp.call(call.SignCertificate(
         csr=csr,

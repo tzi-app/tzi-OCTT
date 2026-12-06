@@ -81,7 +81,7 @@ from ocpp.v16.enums import GenericStatus
 from charge_point import TziChargePoint16
 from trigger import trigger_v16
 from utils import (
-    create_ssl_context, generate_csr,
+    create_ssl_context, station_csr, station_serial_number,
     save_cert_chain_to_temp, save_private_key_to_temp, connect_station)
 from utils import finish_manual_action, _resolve_path
 from utils import station_url
@@ -118,7 +118,7 @@ async def test_tc_074():
     assert cp._extended_trigger_requested == 'SignChargePointCertificate'
 
     # Step 3-4: CP generates a CSR and sends SignCertificate.req
-    csr_pem, private_key = generate_csr(SP3_CP)
+    csr_pem, private_key = station_csr(station_serial_number())
     sign_response = await cp.send_sign_certificate(csr=csr_pem)
     assert sign_response.status == GenericStatus.accepted
 

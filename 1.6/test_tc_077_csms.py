@@ -71,7 +71,7 @@ from ocpp.v16.enums import CertificateSignedStatus, GenericStatus
 
 from charge_point import TziChargePoint16
 from trigger import trigger_v16
-from utils import generate_csr, get_basic_auth_headers, finish_manual_action
+from utils import get_basic_auth_headers, finish_manual_action, station_csr, station_serial_number
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -100,7 +100,7 @@ async def test_tc_077(connection):
     assert cp._extended_trigger_requested == 'SignChargePointCertificate'
 
     # Step 3-4: CP generates a CSR and sends SignCertificate.req
-    csr_pem, private_key = generate_csr(BASIC_AUTH_CP)
+    csr_pem, private_key = station_csr(station_serial_number())
     sign_response = await cp.send_sign_certificate(csr=csr_pem)
     assert sign_response.status == GenericStatus.accepted
 

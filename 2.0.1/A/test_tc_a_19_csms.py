@@ -100,7 +100,7 @@ from tzi_charge_point import TziChargePoint
 from trigger import trigger_v201, send_call, set_security_profile
 from utils import (
     get_basic_auth_headers, create_ssl_context,
-    station_csr, save_private_key_to_temp, save_cert_chain_to_temp, connect_station)
+    station_csr, station_serial_number, save_private_key_to_temp, save_cert_chain_to_temp, connect_station)
 from utils import station_url
 from utils import csms_address
 
@@ -184,7 +184,7 @@ async def renew_charging_station_certificate(cp_id, ws, timeout):
         f"Expected SignChargingStationCertificate, got: {cp._trigger_message_data}"
 
     # Generate a real CSR
-    csr_pem, private_key = station_csr(cp_id)
+    csr_pem, private_key = station_csr(station_serial_number())
 
     sign_response = await cp.send_sign_certificate_request(
         csr=csr_pem,

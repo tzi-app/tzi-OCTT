@@ -63,6 +63,7 @@ from ocpp.v21 import call
 
 from charge_point import TziChargePoint21
 from security import connect_with_profile, station_csr
+from utils import station_serial_number
 from trigger import trigger_v21
 
 SECURITY_PROFILE_3_CP = os.environ['CP21_SP3']
@@ -94,7 +95,7 @@ async def test_tc_a_14():
         #    - csr <Configured CSR>
         #    - certificateType ChargingStationCertificate
         # 4. The CSMS responds with a SignCertificateResponse
-        csr, _ = station_csr(cp_id)
+        csr, _ = station_csr(station_serial_number())
         sign_response = await cp.call(call.SignCertificate(
             csr=csr,
             certificate_type='ChargingStationCertificate',
