@@ -79,6 +79,18 @@ EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
 CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
+# chargingNeeds <Configured values from mock EV>. A NotifyEVChargingNeedsRequest SHALL contain either
+# ACChargingParameters or DCChargingParameters (K17.FR.06): the AC charging parameters of TC_K_53.
+MOCK_EV_CHARGING_NEEDS = {
+    'requested_energy_transfer': EnergyTransferModeEnumType.ac_three_phase,
+    'ac_charging_parameters': {
+        'energy_amount': 50000,
+        'ev_min_current': 6,
+        'ev_max_current': 32,
+        'ev_max_voltage': 230,
+    },
+}
+
 
 class SmartChargingMockCP(TziChargePoint):
     def __init__(self, *args, **kwargs):
@@ -107,7 +119,7 @@ async def _execute_iso15118_smart_charging(cp, transaction_id):
     """Execute reusable state ISO15118SmartCharging."""
     # Step 1: NotifyEVChargingNeedsRequest
     needs_payload = call.NotifyEVChargingNeeds(
-        charging_needs={'requested_energy_transfer': EnergyTransferModeEnumType.ac_three_phase},
+        charging_needs=MOCK_EV_CHARGING_NEEDS,
         evse_id=EVSE_ID, max_schedule_tuples=10,
     )
     needs_response = await cp.call(needs_payload)
@@ -171,7 +183,7 @@ async def test_tc_k_57():
 
     # Step 1: CS sends NotifyEVChargingNeedsRequest (new needs)
     needs_payload = call.NotifyEVChargingNeeds(
-        charging_needs={'requested_energy_transfer': EnergyTransferModeEnumType.ac_three_phase},
+        charging_needs=MOCK_EV_CHARGING_NEEDS,
         evse_id=EVSE_ID, max_schedule_tuples=10,
     )
     # Step 2: CSMS responds with NotifyEVChargingNeedsResponse
