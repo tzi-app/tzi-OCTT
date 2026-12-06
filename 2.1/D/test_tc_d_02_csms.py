@@ -61,7 +61,7 @@ import pytest
 from charge_point import TziChargePoint21
 from reusable_states.booted import booted
 from trigger import send_call
-from utils import get_basic_auth_headers
+from utils import get_basic_auth_headers, new_local_list_version
 
 BASIC_AUTH_CP = os.environ['CP21_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -93,7 +93,7 @@ async def test_tc_d_02(connection):
     request = await cp.wait_for_request(
         'SendLocalList',
         manual_action=send_call(BASIC_AUTH_CP, 'SendLocalList', {
-            'versionNumber': LOCAL_LIST_VERSION + 1,
+            'versionNumber': new_local_list_version(),  # higher than any before (D01.FR.19)
             'updateType': 'Differential',
             'localAuthorizationList': [
                 {
