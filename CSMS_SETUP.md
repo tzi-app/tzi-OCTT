@@ -250,8 +250,7 @@ If your CSMS serves the security profiles at different addresses, a port each fo
 connects at the address of the security profile it connects with: the one it is registered with (step 3), or
 the new one in a test that upgrades it (TC_A_19, 1.6 TC_083). The network profiles that these tests have your
 CSMS send carry that address as well. Security profile 1 has no TLS in OCPP, so its address can be a `ws://` one,
-where the stations connect without TLS. TC_A_09 and TC_A_10 of the 2.1 suite are the exception: they connect profile
-1 with TLS whatever its address, so they need a `wss://` one.
+where the stations connect without TLS.
 
 If your CSMS serves its RSA server certificate (step 2) at an address of its own, set `CSMS_ADDRESS_SP2_RSA` and
 `CSMS_ADDRESS_SP3_RSA` to it, for security profile 2 and 3; one that is not set is the address of the profile. Only

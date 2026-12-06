@@ -128,8 +128,8 @@ CONFIGURED_OCPP_INTERFACE = os.environ['CONFIGURED_OCPP_INTERFACE']
 
 @pytest.mark.asyncio
 async def test_tc_a_19():
-    # The upgrade from security profile 2 to 3. The upgrade from 1 to 2 cannot be told apart
-    # here, because this suite runs security profile 1 over TLS as well.
+    # The upgrade from security profile 2 to 3. The upgrade from 1 to 2 cannot always be told
+    # apart: security profile 1 runs over TLS too when its address is a wss:// one, as by default.
     cp_id = SECURITY_PROFILE_2_CP
     security_profile = 2
     new_security_profile = security_profile + 1
