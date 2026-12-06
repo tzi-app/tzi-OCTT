@@ -18,7 +18,8 @@ Test sequence:
 2. CS reconnects to CSMS
 3. CS sends StatusNotificationRequest (Available)
 4. CS sends TransactionEventRequest Ended (offline=true, seqNo skips 2 values)
-5. CSMS sends GetTransactionStatusRequest with transactionId
+5. CSMS sends GetTransactionStatusRequest with transactionId (asked for through the trigger API, as in
+   TC_E_29, TC_E_30 and TC_E_33: OCPP has the CSMS send it when it wants to know, E14)
 6. CS responds with ongoingIndicator=false, messagesInQueue=true
 7-8. CS sends 2 queued TransactionEventRequest Updated (offline=true, with skipped seqNo values)
 
@@ -52,8 +53,9 @@ from ocpp.v201.enums import (
 )
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station
+from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station, finish_manual_action
 from utils import station_url
+from trigger import send_call
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
 
@@ -152,11 +154,14 @@ async def test_tc_e_31():
         response = await cp.send_transaction_event_request(ended_event)
         assert response is not None
 
-        # Step 7: Wait for CSMS to send GetTransactionStatusRequest
+        # Step 7: Trigger CSMS to send GetTransactionStatusRequest
+        trigger_task = asyncio.create_task(
+            send_call(BASIC_AUTH_CP, "GetTransactionStatus", {"transactionId": transaction_id}))
         await asyncio.wait_for(
             cp._received_get_transaction_status.wait(),
             timeout=CSMS_ACTION_TIMEOUT,
         )
+        await finish_manual_action(trigger_task)
 
         # Validate transactionId in request
         assert cp._get_transaction_status_data is not None
