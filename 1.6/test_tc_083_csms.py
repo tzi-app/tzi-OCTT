@@ -112,6 +112,12 @@ Implementation notes:
     - Step 12 passes when the Central System rejects the TLS handshake or the HTTP request, as described in
       its validation. If the attempt fails in the test's own TLS setup (for example, the server certificate
       is not trusted), it never reached the Central System, so the test fails instead.
+    - Step 12 passes only when the refusal lasts. Right after the profile 3 connection closed, a Central System
+      may refuse the Charge Point because it still holds that connection, which is no security profile check.
+      So the Charge Point tries again, as it reconnects (OCPP-J 1.6, 5.4: CSMS_CONNECT_ATTEMPTS,
+      CSMS_CONNECT_BACKOFF), and the Central System has to refuse every attempt (A05.FR.09: it "SHALL NOT allow
+      the Charge Point to connect with a lower security profile anymore"). A rejected TLS handshake is not
+      retried: it does not depend on a connection the Central System holds.
     - Step 9 assumes a single physical connector (connectorId=0 and connectorId=1).
 """
 
@@ -139,8 +145,8 @@ CONFIGURED_SECURITY_PROFILE = 2
 
 
 async def connect_with_security_profile_2(attempts=None):
-    """TLS with the server certificate only; the HTTP request carries the username/password.
-    attempts=1 when the Central System is to refuse the connection."""
+    """TLS with the server certificate only; the HTTP request carries the username/password. A refused
+    connection is tried again, `attempts` times in all (connect_station)."""
     return await connect_station(
         uri=station_url(SP2_CP, security_profile=2),
         attempts=attempts,
@@ -211,9 +217,10 @@ async def test_tc_083(connection):
     await ws.close()
 
     # Step 11-12: Reconnect with security profile 2; the Central System rejects the TLS handshake
-    # or the HTTP request
+    # or the HTTP request, on every attempt: a refusal because it still holds the profile 3
+    # connection does not last
     try:
-        old_ws = await connect_with_security_profile_2(attempts=1)
+        old_ws = await connect_with_security_profile_2()
     except InvalidStatusCode as exc:
         logging.info(f"Central System rejected the HTTP request: {exc}")
     except ssl.SSLCertVerificationError as exc:
@@ -223,7 +230,8 @@ async def test_tc_083(connection):
         logging.info(f"Central System rejected the TLS handshake: {exc}")
     else:
         await old_ws.close()
-        pytest.fail("Central System accepted a connection with security profile 2 after the upgrade to 3")
+        pytest.fail("Central System accepted a connection with security profile 2 after the upgrade to 3 "
+                    "(A05.FR.09); any refusal before it did not last")
 
     # Step 13-14: Reconnect with security profile 3 to restore the connection
     ws2 = await connect_with_security_profile_3()
