@@ -30,6 +30,10 @@ Configuration
         BASIC_AUTH_CP_PASSWORD  - Password for Basic Auth
         CSMS_ACTION_TIMEOUT     - Seconds to wait for CSMS to send SendLocalListRequest (default: 30)
         LOCAL_LIST_VERSION      - Version number the CS reports for GetLocalListVersion (default: 1)
+        VALID_ID_TOKEN, VALID_ID_TOKEN_TYPE
+                                - idToken in the list, one that the CSMS knows
+        VALID_ID_TOKEN_2, VALID_ID_TOKEN_TYPE_2
+                                - second idToken in the list, one that the CSMS knows
 
 Test Scenario
     1. CS connects and sends BootNotificationRequest
@@ -61,7 +65,7 @@ from ocpp.v201.enums import (
 from tzi_charge_point import TziChargePoint
 from trigger import send_call
 from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
-from utils import station_url
+from utils import station_url, new_local_list_version
 
 logging.basicConfig(level=logging.INFO)
 
@@ -70,6 +74,9 @@ BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 LOCAL_LIST_VERSION = int(os.environ['LOCAL_LIST_VERSION'])
+# idTokens that the CSMS knows: a Local Authorization List holds idTokens "as managed by the CSMS" (C13)
+VALID_ID_TOKEN = {"idToken": os.environ['VALID_ID_TOKEN'], "type": os.environ['VALID_ID_TOKEN_TYPE']}
+VALID_ID_TOKEN_2 = {"idToken": os.environ['VALID_ID_TOKEN_2'], "type": os.environ['VALID_ID_TOKEN_TYPE_2']}
 
 
 @pytest.mark.asyncio
@@ -100,15 +107,15 @@ async def test_tc_d_01():
 
     # Trigger CSMS to send SendLocalListRequest with updateType=Full
     trigger_task = asyncio.create_task(send_call(cp_id, "SendLocalList", {
-        "versionNumber": LOCAL_LIST_VERSION + 1,
+        "versionNumber": new_local_list_version(),  # higher than any before (D01.FR.19)
         "updateType": "Full",
         "localAuthorizationList": [
             {
-                "idToken": {"idToken": "D001001", "type": "Central"},
+                "idToken": VALID_ID_TOKEN,
                 "idTokenInfo": {"status": "Accepted"}
             },
             {
-                "idToken": {"idToken": "D001002", "type": "Central"},
+                "idToken": VALID_ID_TOKEN_2,
                 "idTokenInfo": {"status": "Accepted"}
             },
         ]

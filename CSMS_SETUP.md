@@ -78,9 +78,9 @@ Register these six stations in your CSMS. The login of a Basic Auth station is i
 
 | Token | Type | Status in your CSMS | Group | Set by variables | Used by |
 |---|---|---|---|---|---|
-| `AABBCC01` | ISO14443 | Accepted | GROUP001 | `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | B, C, E–L, N; 1.6 |
+| `AABBCC01` | ISO14443 | Accepted | GROUP001 | `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | B–L, N; 1.6 |
 | `100000C01` | Central | Accepted | GROUP001 | `VALID_IDTOKEN_IDTOKEN`, `VALID_IDTOKEN_TYPE` | O |
-| `100000C39B` | Central | Accepted | GROUP001 | `VALID_ID_TOKEN_2`, `VALID_ID_TOKEN_TYPE_2` | C |
+| `100000C39B` | Central | Accepted | GROUP001 | `VALID_ID_TOKEN_2`, `VALID_ID_TOKEN_TYPE_2` | C, D |
 | `AABBCC02` | ISO14443 | Invalid (or unknown) | – | `INVALID_ID_TOKEN`, `INVALID_ID_TOKEN_TYPE` | C, E; 1.6 |
 | `100000C06` | Central | Blocked | – | `BLOCKED_ID_TOKEN`, `BLOCKED_ID_TOKEN_TYPE` | C; 1.6 |
 | `100000C07` | Central | Expired | – | `EXPIRED_ID_TOKEN`, `EXPIRED_ID_TOKEN_TYPE` | C; 1.6 |
@@ -93,8 +93,6 @@ Register these six stations in your CSMS. The login of a Basic Auth station is i
 - **The eMAID is an ISO 15118 eMAID** (Part 2, IdTokenEnumType): country code, provider ID, `C`, an 8-character
   instance and an optional check digit, so 14 or 15 characters. It is also the CN of the contract certificate: to use
   another one, regenerate the chain with `CONTRACT_EMAID=<eMAID> ./generate_contract_certs.sh`.
-- **Block D's local-list tokens** (`D001001`, `D001002`) are sent by the tests themselves, inside the SendLocalList
-  payload (step 7). You do not need to add them.
 - **Some 1.6 tests create** Blocked and Expired tokens at run time through `create-token` (step 7).
 
 ## Step 5 — Configure a tariff (block I)
@@ -327,8 +325,8 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 
 | Variable | Default | Used by |
 |---|---|---|
-| `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | `AABBCC01`, `ISO14443` | B, C, E–L, N; 1.6 |
-| `VALID_ID_TOKEN_2`, `VALID_ID_TOKEN_TYPE_2` | `100000C39B`, `Central` | C |
+| `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | `AABBCC01`, `ISO14443` | B–L, N; 1.6 |
+| `VALID_ID_TOKEN_2`, `VALID_ID_TOKEN_TYPE_2` | `100000C39B`, `Central` | C, D |
 | `VALID_IDTOKEN_IDTOKEN`, `VALID_IDTOKEN_TYPE` | `100000C01`, `Central` | O |
 | `INVALID_ID_TOKEN`, `INVALID_ID_TOKEN_TYPE` | `AABBCC02`, `ISO14443` | C, E; 1.6 |
 | `BLOCKED_ID_TOKEN`, `BLOCKED_ID_TOKEN_TYPE` | `100000C06`, `Central` | C; 1.6 |

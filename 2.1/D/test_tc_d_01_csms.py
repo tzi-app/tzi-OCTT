@@ -67,6 +67,9 @@ from utils import get_basic_auth_headers
 BASIC_AUTH_CP = os.environ['CP21_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 LOCAL_LIST_VERSION = int(os.environ['LOCAL_LIST_VERSION'])
+# idTokens that the CSMS knows: a Local Authorization List holds idTokens "as managed by the CSMS" (C13)
+VALID_ID_TOKEN = {'idToken': os.environ['VALID_ID_TOKEN'], 'type': os.environ['VALID_ID_TOKEN_TYPE']}
+VALID_ID_TOKEN_2 = {'idToken': os.environ['VALID_ID_TOKEN_2'], 'type': os.environ['VALID_ID_TOKEN_TYPE_2']}
 
 
 @pytest.mark.asyncio
@@ -92,11 +95,11 @@ async def test_tc_d_01(connection):
             'updateType': 'Full',
             'localAuthorizationList': [
                 {
-                    'idToken': {'idToken': 'D001001', 'type': 'Central'},
+                    'idToken': VALID_ID_TOKEN,
                     'idTokenInfo': {'status': 'Accepted'},
                 },
                 {
-                    'idToken': {'idToken': 'D001002', 'type': 'Central'},
+                    'idToken': VALID_ID_TOKEN_2,
                     'idTokenInfo': {'status': 'Accepted'},
                 },
             ],

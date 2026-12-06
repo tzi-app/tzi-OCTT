@@ -753,3 +753,14 @@ def now_iso(offset=timedelta()):
 
 def generate_transaction_id():
     return str(uuid.uuid4())
+
+_last_local_list_version = 0
+
+def new_local_list_version():
+    """A local authorization list version higher than any this function gave before, in this run or an earlier
+    one: the seconds since 1970, which fit a 32-bit integer until 2038. The test cases leave the version to the CSMS
+    ("versionNumber <Bigger than 0>"), and a CSMS may refuse to send a list whose version is not higher than that
+    of the station's list: the Charging Station would reject it as a Differential update (D01.FR.19)."""
+    global _last_local_list_version
+    _last_local_list_version = max(int(datetime.now(timezone.utc).timestamp()), _last_local_list_version + 1)
+    return _last_local_list_version

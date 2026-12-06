@@ -141,13 +141,6 @@ The CSMS must recognize these tokens:
 | `100000C07` | `EXPIRED_ID_TOKEN` | Expired |
 | `MASTERC47` | `MASTERPASS_ID_TOKEN` | Accepted (group=GROUP001) |
 
-### Local Authorization List Tokens
-
-| Token | Env Variable |
-|---|---|
-| `D001001` | `LOCAL_AUTH_LIST_ID_TOKEN` |
-| `D001002` | `LOCAL_AUTH_LIST_ID_TOKEN_2` |
-
 ## Environment Variables
 
 All variables are configured in `pytest.ini` with the `D:` prefix (defaults, overridable from shell).

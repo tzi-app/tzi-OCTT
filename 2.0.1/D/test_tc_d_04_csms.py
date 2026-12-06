@@ -61,7 +61,7 @@ from ocpp.v201.enums import (
 from tzi_charge_point import TziChargePoint
 from trigger import send_call
 from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
-from utils import station_url
+from utils import station_url, new_local_list_version
 
 logging.basicConfig(level=logging.INFO)
 
@@ -101,7 +101,7 @@ async def test_tc_d_04():
     # Trigger CSMS to send SendLocalListRequest with Full update and no list
     # (omit localAuthorizationList entirely — empty array violates OCPP schema minItems:1)
     trigger_task = asyncio.create_task(send_call(cp_id, "SendLocalList", {
-        "versionNumber": LOCAL_LIST_VERSION + 1,
+        "versionNumber": new_local_list_version(),  # higher than any before (D01.FR.19)
         "updateType": "Full",
     }))
 
