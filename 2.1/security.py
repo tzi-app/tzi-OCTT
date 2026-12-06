@@ -10,7 +10,6 @@ from urllib.parse import urlparse
 import pytest
 
 from charge_point import connect_to_csms
-from contract_pki import CERTS_DIR, ROOT_CA, SUB_CA
 from utils import (
     REQUIRED_TLS12_CIPHERS,
     _resolve_path,
@@ -31,9 +30,10 @@ TLS_CLIENT_CERT = os.environ['TLS_CLIENT_CERT']
 TLS_CLIENT_KEY = os.environ['TLS_CLIENT_KEY']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 
-# The configured V2G certificate chain of the Test System (contract_pki.py)
-V2G_ROOT_CERT = CERTS_DIR / f'{ROOT_CA}.pem'
-V2G_SUB_CA_CERT = CERTS_DIR / f'{SUB_CA}.pem'
+# The configured V2G certificate chain (TC_A_12, TC_A_112): the root certificate, and the sub-CA certificates, of
+# the chain that the V2G certificates of the CSMS are signed by. By default the Test System's own (contract_pki.py).
+V2G_ROOT_CERT = os.environ['CONFIGURED_V2G_ROOT_CERT']
+V2G_SUB_CA_CERTS = [path for path in os.environ['CONFIGURED_V2G_SUB_CA_CERTS'].split(',') if path]
 
 ACCEPTABLE_TLS_VERSIONS = {'TLSv1.2', 'TLSv1.3'}
 

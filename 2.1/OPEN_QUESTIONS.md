@@ -133,6 +133,7 @@ All are defaults in `pytest.ini`; an environment variable of the same name overr
 | `CONFIGURED_EV_CONNECTION_TIMEOUT` | `5` | TC_E_39 waits this long |
 | `CONFIGURED_NON_ACTIVE_CONFIGURATION_SLOT`, `CONFIGURED_APN`, `CONFIGURED_APN_USERNAME`, `CONFIGURED_APN_PASSWORD` | `2`, `internet.example.com`, `apn-user`, `apn-password` | TC_B_105 |
 | `CONFIGURED_CSR_COUNTRY`, `CONFIGURED_CSR_ORGANIZATION`, `CONFIGURED_CSR_ORGANIZATIONAL_UNIT` | `NL`, `TZI Test`, `OCTT` | Certificate signing requests (A) |
+| `CONFIGURED_V2G_ROOT_CERT`, `CONFIGURED_V2G_SUB_CA_CERTS` | `certs/v2g_root_ca.pem`, `certs/contract_sub_ca.pem` | TC_A_12, TC_A_112: "the configured V2G certificate chain" that the CSMS's V2G certificates are signed by |
 | `CONFIGURED_EVCCID` | `EVCC00112233AABB` | ISO 15118-20 (K, Q) |
 | `CONFIGURED_CHARGING_PROFILE_ID`, `CONFIGURED_STACK_LEVEL`, `CONFIGURED_CHARGING_PROFILE_PURPOSE`, `CONFIGURED_CHARGING_RATE_UNIT`, `CONFIGURED_CHARGING_SCHEDULE_DURATION`, `CONFIGURED_RECURRENCY_KIND`, `CONFIGURED_CHARGING_LIMIT_SOURCE` | `1`, `0`, `TxDefaultProfile`, `A`, `300`, `Daily`, `CSO` | Smart charging (K, Q) |
 | `CONFIGURED_DYNAMIC_PROFILE_UPDATE_INTERVAL` | `5` | TC_Q_109 |

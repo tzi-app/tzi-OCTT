@@ -154,6 +154,11 @@ v2g_root_ca.pem  ->  contract_sub_ca.pem  ->  contract_leaf.pem  (CN = NLTZIC000
    chain, TC_M_26 and TC_M_28 send them as they are and warn that they carry or name the earlier certificates, and so
    does TC_M_100 with another `CONFIGURED_PRIORITIZED_EMAIDS`. The OEM certificates and `v2g_root_ca_20.pem` are
    sample files that no script here regenerates.
+6. **TC_A_12 and TC_A_112 (2.1) check the chain of the V2G certificate that your CSMS has signed for the station:**
+   it has to lead to "the configured V2G certificate chain", by default `v2g_root_ca.pem` and `contract_sub_ca.pem`.
+   If your CSMS has its V2G certificates signed by another PKI, set `CONFIGURED_V2G_ROOT_CERT` to that PKI's root
+   certificate, and `CONFIGURED_V2G_SUB_CA_CERTS` to its sub-CA certificates that your CSMS does not send in the
+   chain (comma separated; empty when it sends them all).
 
 ## Step 7 — Implement the trigger API
 
@@ -395,3 +400,4 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 | `TLS_CA_CERT` | `certs/ca.pem` | A, 1.6, and every `wss://` connection |
 | `TLS_CLIENT_CERT`, `TLS_CLIENT_KEY` | `certs/client.pem`, `certs/client.key` | A, 1.6 (security profile 3) |
 | `TLS_INVALID_CLIENT_CERT`, `TLS_INVALID_CLIENT_KEY` | `certs/invalid_client.pem`, `certs/invalid_client.key` | A (TC_A_08) |
+| `CONFIGURED_V2G_ROOT_CERT`, `CONFIGURED_V2G_SUB_CA_CERTS` | `certs/v2g_root_ca.pem`, `certs/contract_sub_ca.pem` | 2.1 TC_A_12, TC_A_112: the chain that your CSMS's V2G certificates are signed by (step 6) |

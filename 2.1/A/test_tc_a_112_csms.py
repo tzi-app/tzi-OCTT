@@ -77,7 +77,7 @@ from ocpp.v21 import call
 from charge_point import TziChargePoint21
 from security import (
     V2G_ROOT_CERT,
-    V2G_SUB_CA_CERT,
+    V2G_SUB_CA_CERTS,
     connect_with_profile,
     report_certificate_properties,
     station_csr,
@@ -138,7 +138,7 @@ async def test_tc_a_112():
         # signed by the V2G Root or SubCA certificate from the configured V2G certificate chain
         certificates = validate_signed_certificate(
             certificate_signed.certificate_chain, private_key, V2G_ROOT_CERT,
-            sub_ca_certificate_paths=[V2G_SUB_CA_CERT])
+            sub_ca_certificate_paths=V2G_SUB_CA_CERTS)
 
         # The key length and the X.509 PEM format are validated as well, but they do NOT
         # fail the test case.
