@@ -57,7 +57,6 @@ from utils import station_url
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
 
-CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 VALID_ID_TOKEN = os.environ['VALID_ID_TOKEN']
@@ -79,7 +78,7 @@ async def test_tc_e_31():
     # This test manages its own WebSocket because it disconnects and reconnects
     # mid-test to simulate offline queued messages. The conftest fixture cannot handle this.
     headers = get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD)
-    ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
+    ssl_ctx = build_default_ssl_context() if station_url(BASIC_AUTH_CP).startswith('wss://') else None
     ws = await connect_station(
         uri=station_url(BASIC_AUTH_CP),
         subprotocols=['ocpp2.0.1'],
@@ -110,7 +109,7 @@ async def test_tc_e_31():
         await asyncio.sleep(TRANSACTION_DURATION)
 
         # Step 2: Reconnect to CSMS
-        ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
+        ssl_ctx = build_default_ssl_context() if station_url(BASIC_AUTH_CP).startswith('wss://') else None
         ws = await connect_station(
             uri=station_url(BASIC_AUTH_CP),
             subprotocols=['ocpp2.0.1'],

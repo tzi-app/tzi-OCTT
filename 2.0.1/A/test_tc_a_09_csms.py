@@ -88,7 +88,7 @@ async def test_tc_a_09():
     uri = station_url(cp_id)
 
     # Connect with current password
-    ssl_ctx = create_ssl_context(ca_cert=TLS_CA_CERT)
+    ssl_ctx = create_ssl_context(ca_cert=TLS_CA_CERT) if uri.startswith('wss://') else None
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
     ws = await connect_station(
         uri=uri,

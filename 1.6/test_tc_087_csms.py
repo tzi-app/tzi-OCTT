@@ -61,7 +61,9 @@ Implementation notes:
     - Cipher suites: a handshake negotiates one suite, so each required TLS 1.2 suite gets a TLS handshake of its
       own that offers only that suite and sends the client certificate. Each one is steps 1-4 with the step 3
       validations, and the connection is terminated before any HTTP upgrade. These handshakes run before the
-      connection that goes through steps 1-10.
+      connection that goes through steps 1-10. The TLS_RSA suites need the Central System's RSA certificate: a
+      Central System that serves it at an address of its own has it in CSMS_ADDRESS_SP3_RSA, and their handshakes
+      go there.
     - Step 9 "[Send per connector and connectorId=0]": Ambiguous on how many connectors.
       Implemented as connectorId=0 (CP itself) + connectorId=1 (assumes 1 physical connector).
     - The docstring does not specify the expected BootNotification.conf status; test asserts 'Accepted'
@@ -72,36 +74,27 @@ import asyncio
 import contextlib
 import os
 import ssl
-from urllib.parse import urlparse
 
 import pytest
 
 from ocpp.v16.enums import RegistrationStatus
 
 from charge_point import TziChargePoint16
-from utils import create_ssl_context, connect_station
+from utils import REQUIRED_TLS12_CIPHERS, cipher_suite_endpoint, create_ssl_context, connect_station
 from utils import station_url
 
 SP3_CP = os.environ['CP16_SP3']
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 
-# Step 3: the required TLS 1.2 cipher suites, by their OpenSSL names
-REQUIRED_TLS12_CIPHERS = (
-    'ECDHE-ECDSA-AES128-GCM-SHA256',  # TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
-    'ECDHE-ECDSA-AES256-GCM-SHA384',  # TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
-    'AES128-GCM-SHA256',              # TLS_RSA_WITH_AES_128_GCM_SHA256
-    'AES256-GCM-SHA384',              # TLS_RSA_WITH_AES_256_GCM_SHA384
-)
 
-
-async def assert_tls12_cipher_suites_supported(uri):
+async def assert_tls12_cipher_suites_supported(security_profile):
     """Step 3: the Central System supports each required cipher suite, checked with a TLS 1.2 handshake per
     suite that offers only that suite and sends the client certificate. Each handshake is closed without an
     HTTP upgrade. That makes it a check of the TLS layer, and the Central System does not see it as a
-    connection of the Charge Point."""
-    endpoint = urlparse(uri)
-    host, port = endpoint.hostname, endpoint.port or 443
+    connection of the Charge Point. A TLS_RSA suite's handshake goes to the address of the RSA certificate
+    (cipher_suite_endpoint)."""
     for cipher in REQUIRED_TLS12_CIPHERS:
+        host, port = cipher_suite_endpoint(security_profile, cipher)
         ssl_ctx = create_ssl_context(
             ca_cert=os.environ.get('TLS_CA_CERT'),
             client_cert=os.environ.get('TLS_CLIENT_CERT'),
@@ -131,7 +124,7 @@ async def test_tc_087():
     # Step 3 validation, cipher suites. A handshake negotiates one suite, so each required suite gets a TLS
     # handshake of its own (steps 1-4), terminated before any HTTP upgrade. These run before the connection
     # that goes through steps 1-10.
-    await assert_tls12_cipher_suites_supported(station_url(SP3_CP))
+    await assert_tls12_cipher_suites_supported(security_profile=3)
 
     # Create SSL context for mTLS connection (SP3: server + client cert)
     ssl_ctx = create_ssl_context(

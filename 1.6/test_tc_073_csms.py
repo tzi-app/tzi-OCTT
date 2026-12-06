@@ -51,18 +51,16 @@ Expected result(s) / behaviour: n/a
 
 import asyncio
 import os
-import ssl
 import pytest
 
 from charge_point import TziChargePoint16
 from trigger import set_basic_auth_password, trigger_v16
-from utils import get_basic_auth_headers, connect_station
+from utils import build_default_ssl_context, get_basic_auth_headers, connect_station
 from utils import station_url
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 ACTION_TIMEOUT = int(os.environ.get('CSMS_ACTION_TIMEOUT', '30'))
-CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 
 
 @pytest.mark.asyncio
@@ -98,21 +96,14 @@ async def test_tc_073(connection):
     start_task.cancel()
     await connection.close()
 
-    # Step 3: CP disconnects and reconnects with the new password
-    ssl_ctx = None
-    if CSMS_ADDRESS.startswith('wss://'):
-        ssl_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        ca_cert = os.environ.get('TLS_CA_CERT')
-        if ca_cert:
-            ssl_ctx.load_verify_locations(ca_cert)
-        else:
-            ssl_ctx.check_hostname = False
-            ssl_ctx.verify_mode = ssl.CERT_NONE
+    # Step 3: CP disconnects and reconnects with the new password, at the address of its first connection and
+    # over TLS when that address is a wss:// one
+    uri = station_url(BASIC_AUTH_CP)
     ws = await connect_station(
-        uri=station_url(BASIC_AUTH_CP),
+        uri=uri,
         subprotocols=['ocpp1.6'],
         extra_headers=get_basic_auth_headers(BASIC_AUTH_CP, new_password),
-        ssl=ssl_ctx,
+        ssl=build_default_ssl_context() if uri.startswith('wss://') else None,
     )
     assert ws.open
     await ws.close()

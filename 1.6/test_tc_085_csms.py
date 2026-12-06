@@ -60,19 +60,19 @@ from utils import station_url
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 
 
 @pytest.mark.asyncio
 async def test_tc_085_no_auth_rejected():
     """Step 1-2: Connection without Authorization header is rejected."""
+    uri = station_url(BASIC_AUTH_CP)
     ssl_ctx = create_ssl_context(
         ca_cert=os.environ.get('TLS_CA_CERT'),
         check_hostname=False,
-    ) if CSMS_ADDRESS.startswith('wss://') else None
+    ) if uri.startswith('wss://') else None
     with pytest.raises(InvalidStatusCode) as exc:
         await connect_station(
-            uri=station_url(BASIC_AUTH_CP),
+            uri=uri,
             attempts=1,
             subprotocols=['ocpp1.6'],
             extra_headers={},

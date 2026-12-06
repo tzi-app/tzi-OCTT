@@ -33,8 +33,9 @@ Run pytest from the repository root, because the certificate paths in `pytest.in
 
 ## Step 2 — Set up TLS on your CSMS
 
-Every test connects over TLS, security profile 1 included. Your CSMS needs a secure WebSocket endpoint; the default is
-`wss://localhost:9000` (`CSMS_ADDRESS`). The certificates are in `certs/`. To make new ones, run
+Security profiles 2 and 3 connect over TLS. Profile 1 has no TLS in OCPP (Part 2, A, Table 13), so a station uses TLS
+for it only at a `wss://` address; by default every profile has the same `wss://` address (step 8). Your CSMS needs a
+secure WebSocket endpoint; the default is `wss://localhost:9000` (`CSMS_ADDRESS`). The certificates are in `certs/`. To make new ones, run
 `./generate_certs.sh`, which regenerates all of them.
 
 1. **Server certificates.** Serve **both** of these. Each is for `localhost` and is issued by `certs/ca.pem`:
@@ -42,7 +43,9 @@ Every test connects over TLS, security profile 1 included. Your CSMS needs a sec
    - `certs/server_rsa.pem` + `certs/server_rsa.key` (RSA)
 
    TC_A_04 and TC_A_07 (and 1.6 TC_086 and TC_087) check all four TLS 1.2 cipher suites of A00.FR.318. Two of them need
-   an EC certificate and two an RSA certificate. The tests verify the server certificate against `TLS_CA_CERT` (`certs/ca.pem`) and check that its
+   an EC certificate and two an RSA certificate. Serve both certificates at the same address, or serve the RSA one at
+   an address of its own for security profiles 2 and 3 and set `CSMS_ADDRESS_SP2_RSA` and `CSMS_ADDRESS_SP3_RSA`
+   (step 8). The tests verify the server certificate against `TLS_CA_CERT` (`certs/ca.pem`) and check that its
    CN is the host name. If you use your own certificates, point `TLS_CA_CERT` at their root.
 2. **Client certificates (security profile 3).** Trust `certs/ca.pem` as the issuer of client certificates.
    - The test station presents `certs/client.pem`, with **CN=CP_1**. If your CSMS checks the CN against the station's
@@ -57,10 +60,10 @@ Register these six stations in your CSMS. The login of a Basic Auth station is i
 
 | Station ID | Set by variable | OCPP | Security profile | Authenticates with | Used by |
 |---|---|---|---|---|---|
-| `CP201_SP1` | `CP201_SP1` | 2.0.1 | 1: Basic Auth (over TLS) | `CP201_SP1` / `test1234test1234` | All 2.0.1 blocks (A–P) |
+| `CP201_SP1` | `CP201_SP1` | 2.0.1 | 1: Basic Auth | `CP201_SP1` / `test1234test1234` | All 2.0.1 blocks (A–P) |
 | `CP202_SP2` | `CP201_SP2` | 2.0.1 | 2: TLS + Basic Auth | `CP202_SP2` / `test1234test1234` | Block A |
 | `CP202_SP3` | `CP201_SP3` | 2.0.1 | 3: TLS client certificate | `certs/client.pem` | Block A |
-| `CP16_SP1` | `CP16_SP1` | 1.6 | 1: Basic Auth (over TLS) | `CP16_SP1` / `test1234test1234` | Most 1.6 tests |
+| `CP16_SP1` | `CP16_SP1` | 1.6 | 1: Basic Auth | `CP16_SP1` / `test1234test1234` | Most 1.6 tests |
 | `CP16_SP2` | `CP16_SP2` | 1.6 | 2: TLS + Basic Auth | `CP16_SP2` / `test1234test1234` | 1.6 TC_083, which upgrades it to profile 3 |
 | `CP16_SP3` | `CP16_SP3` | 1.6 | 3: TLS client certificate | `certs/client.pem` | 1.6 TLS / certificate tests |
 
@@ -226,7 +229,14 @@ If your CSMS serves the security profiles at different addresses, a port each fo
 `CSMS_ADDRESS_SP1`, `CSMS_ADDRESS_SP2` and `CSMS_ADDRESS_SP3`; one that is not set is `CSMS_ADDRESS`. A station
 connects at the address of the security profile it connects with: the one it is registered with (step 3), or
 the new one in a test that upgrades it (TC_A_19, 1.6 TC_083). The network profiles that these tests have your
-CSMS send carry that address as well. Security profile 1 also runs over TLS, so its address is a `wss://` one.
+CSMS send carry that address as well. Security profile 1 has no TLS in OCPP, so its address can be a `ws://` one,
+where the stations connect without TLS. TC_A_09 and TC_A_10 of the 2.1 suite are the exception: they connect profile
+1 with TLS whatever its address, so they need a `wss://` one.
+
+If your CSMS serves its RSA server certificate (step 2) at an address of its own, set `CSMS_ADDRESS_SP2_RSA` and
+`CSMS_ADDRESS_SP3_RSA` to it, for security profile 2 and 3; one that is not set is the address of the profile. Only
+the TLS handshakes with the two TLS_RSA cipher suites connect there (TC_A_04, TC_A_07, 1.6 TC_086 and TC_087).
+Every other connection, and the handshakes with the two ECDHE_ECDSA suites, use the address of the profile.
 
 If the CSMS does not run on `localhost`, it still has to reach the mock services of step 6 on this machine's
 `localhost` ports 19080–19082. Its server certificate must also match the host name in `CSMS_ADDRESS`. All settings are
@@ -293,6 +303,7 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 |---|---|---|
 | `CSMS_ADDRESS` | `wss://localhost:9000` | All tests |
 | `CSMS_ADDRESS_SP1`, `CSMS_ADDRESS_SP2`, `CSMS_ADDRESS_SP3` | empty: `CSMS_ADDRESS` | The address of each security profile, for a CSMS that serves them at different addresses (step 8) |
+| `CSMS_ADDRESS_SP2_RSA`, `CSMS_ADDRESS_SP3_RSA` | empty: the address of the profile | The address of the RSA server certificate for security profile 2 and 3, for a CSMS that serves it at an address of its own: the TLS_RSA cipher suite handshakes of TC_A_04, TC_A_07, 1.6 TC_086 and TC_087 (step 8) |
 | `CSMS_TRIGGER_ADDRESS` | `http://localhost:5001` | All tests that use the trigger API (step 7) |
 | `CSMS_ACTION_TIMEOUT` | `30` | Seconds to wait for a CSMS-initiated action: A–I, K–O; 1.6 |
 | `CSMS_CONNECT_ATTEMPTS` | `4` | How often a station tries to connect when the CSMS refuses the WebSocket handshake (OCPP-J 5.4): all tests, except those that check a refusal, which try once |

@@ -130,9 +130,11 @@ One of them, TC_Q_102, is skipped: the 2026-09 errata removed the test case.
 
 The [setup guide](CSMS_SETUP.md) walks through each step. In short, your CSMS needs:
 
-1. **TLS on its WebSocket endpoint.** Every test connects over `wss://`, security profile 1 included. The CSMS needs an
-   EC and an RSA server certificate for `localhost` issued by `certs/ca.pem`, and must trust `certs/ca.pem` for client
-   certificates.
+1. **TLS on its WebSocket endpoint.** Security profiles 2 and 3 connect over `wss://`, and by default profile 1 too,
+   which can also have a `ws://` address of its own (`CSMS_ADDRESS_SP1`). The CSMS needs an EC and an RSA server
+   certificate for `localhost` issued by `certs/ca.pem`, and must trust `certs/ca.pem` for client certificates. It can
+   serve both certificates at one address, or the RSA one at an address of its own (`CSMS_ADDRESS_SP2_RSA`,
+   `CSMS_ADDRESS_SP3_RSA`).
 2. **Six registered charging stations.** For OCPP 2.0.1: `CP201_SP1` (security profile 1), `CP202_SP2` (profile 2) and
    `CP202_SP3` (profile 3). For OCPP 1.6J: `CP16_SP1` (profile 1), `CP16_SP2` (profile 2) and `CP16_SP3` (profile 3).
    The Basic Auth password is `test1234test1234`.

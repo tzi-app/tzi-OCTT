@@ -72,7 +72,6 @@ import os
 import time
 import logging
 import ssl
-from urllib.parse import urlparse
 
 import pytest
 
@@ -80,6 +79,7 @@ from ocpp.v201.enums import RegistrationStatusEnumType, ConnectorStatusEnumType
 
 from tzi_charge_point import TziChargePoint
 from utils import create_ssl_context, get_tls_info, connect_station
+from utils import REQUIRED_TLS12_CIPHERS, cipher_suite_endpoint
 from utils import station_url
 
 logging.basicConfig(level=logging.INFO)
@@ -91,15 +91,9 @@ TLS_CLIENT_KEY = os.environ['TLS_CLIENT_KEY']
 SECURITY_PROFILE_3_CP = os.environ['CP201_SP3']
 
 ACCEPTABLE_TLS_VERSIONS = {'TLSv1.2', 'TLSv1.3'}
-REQUIRED_TLS12_CIPHERS = (
-    'ECDHE-ECDSA-AES128-GCM-SHA256',
-    'ECDHE-ECDSA-AES256-GCM-SHA384',
-    'AES128-GCM-SHA256',
-    'AES256-GCM-SHA384',
-)
 
 
-async def assert_tls12_cipher_supported(uri):
+async def assert_tls12_cipher_supported(security_profile):
     """A00.FR.421: the CSMS completes a TLS 1.2 handshake with each required cipher suite.
 
     Each suite gets a TLS handshake of its own, with the client certificate. The handshake is
@@ -107,10 +101,13 @@ async def assert_tls12_cipher_supported(uri):
     the CSMS does not see it as a connection of the station. A completed WebSocket connection
     with the station's identity would replace the connection the scenario continues on,
     because a station has one connection at a time.
+
+    The TLS_RSA suites need the CSMS's RSA certificate (A00.FR.421 note): their handshakes go
+    to CSMS_ADDRESS_SP3_RSA when the CSMS serves it at an address of its own
+    (cipher_suite_endpoint).
     """
-    endpoint = urlparse(uri)
-    host, port = endpoint.hostname, endpoint.port or 443
     for cipher in REQUIRED_TLS12_CIPHERS:
+        host, port = cipher_suite_endpoint(security_profile, cipher)
         ssl_ctx = create_ssl_context(
             ca_cert=TLS_CA_CERT,
             client_cert=TLS_CLIENT_CERT,
@@ -152,7 +149,7 @@ async def test_tc_a_07():
     # each required TLS 1.2 suite gets a TLS handshake of its own: steps 1-4, after which the
     # connection is terminated before any HTTP upgrade. These handshakes run before the
     # connection that goes through steps 1-10.
-    await assert_tls12_cipher_supported(uri)
+    await assert_tls12_cipher_supported(security_profile=3)
 
     ws = await connect_station(
         uri=uri,

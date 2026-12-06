@@ -121,9 +121,9 @@ async def connect_with_profile(cp_id, security_profile, client_cert=None, client
     """Connect to CSMS using the specified security profile. attempts=1 when the CSMS is to refuse the
     connection."""
     if security_profile == 1:
-        # SP1: Basic Auth over WSS (TLS server cert only, no client cert)
+        # SP1: Basic Auth; TLS (server cert only) only at a wss:// address, as OCPP's profile 1 has none
         uri = station_url(cp_id, security_profile)
-        ssl_ctx = create_ssl_context(ca_cert=TLS_CA_CERT)
+        ssl_ctx = create_ssl_context(ca_cert=TLS_CA_CERT) if uri.startswith('wss://') else None
         headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
         return await connect_station(
             uri=uri,

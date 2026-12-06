@@ -55,7 +55,6 @@ from trigger import send_call
 
 logging.basicConfig(level=logging.INFO)
 
-CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 VALID_ID_TOKEN = os.environ['VALID_ID_TOKEN']
@@ -92,7 +91,7 @@ async def test_tc_k_29():
     uri = station_url(cp_id)
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
-    ssl_ctx = build_default_ssl_context() if CSMS_ADDRESS.startswith('wss://') else None
+    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
     ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],

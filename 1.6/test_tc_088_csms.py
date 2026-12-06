@@ -66,7 +66,6 @@ from utils import station_url
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 # How long the Central System may take to close a connection that it upgraded without a subprotocol (OCPP-J 1.6
 # 3.2: "immediately").
 CLOSE_TIMEOUT = 5
@@ -74,16 +73,17 @@ CLOSE_TIMEOUT = 5
 
 @pytest.mark.asyncio
 async def test_tc_088():
+    uri = station_url(BASIC_AUTH_CP)
     ssl_ctx = create_ssl_context(
         ca_cert=os.environ.get('TLS_CA_CERT'),
         check_hostname=False,
-    ) if CSMS_ADDRESS.startswith('wss://') else None
+    ) if uri.startswith('wss://') else None
 
     # Step 1-2: only an unsupported subprotocol. The Central System completes the handshake without a
     # Sec-WebSocket-Protocol header and then closes the connection right away (OCPP-J 1.6, 3.2).
     try:
         ws = await connect_station(
-            uri=station_url(BASIC_AUTH_CP),
+            uri=uri,
             subprotocols=['ocpp0.1'],
             extra_headers=get_basic_auth_headers(BASIC_AUTH_CP, TEST_USER_PASSWORD),
             ssl=ssl_ctx,
@@ -103,7 +103,7 @@ async def test_tc_088():
 
     # Step 3-4: Unsupported + supported subprotocol -> accepted, selects ocpp1.6
     ws = await connect_station(
-        uri=station_url(BASIC_AUTH_CP),
+        uri=uri,
         subprotocols=['ocpp0.1', 'ocpp1.6'],
         extra_headers=get_basic_auth_headers(BASIC_AUTH_CP, TEST_USER_PASSWORD),
         ssl=ssl_ctx,

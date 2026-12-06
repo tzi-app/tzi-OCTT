@@ -79,16 +79,18 @@ Implementation Notes:
     - The expected BootNotification.conf status is not specified in the test case document. Test assumes Accepted.
     - Covers security profile 2: TLS with the server certificate, with the username/password in the HTTP request.
       TC_087 covers security profile 3 (client certificates).
-    - The Charge Point is CP16_SP1. Every connection of this suite runs over TLS, so its connection is the one
-      described for security profile 2. CP16_SP2 is not used: TC_083 upgrades it to security profile 3, and the
-      1.6 tests run in one pytest session.
+    - The Charge Point is CP16_SP1, which connects with security profile 2: at the Central System's address for
+      that profile (CSMS_ADDRESS_SP2, or CSMS_ADDRESS when that one is not set), over TLS. CP16_SP2 is not used:
+      TC_083 upgrades it to security profile 3, and the 1.6 tests run in one pytest session.
     - Cipher suites: a handshake negotiates one suite, so each required TLS 1.2 suite gets a TLS handshake of its
       own that offers only that suite. Each one is steps 1-4 with the step 2 validations, and the connection is
       terminated before any HTTP upgrade. These handshakes run before the connection that goes through steps 1-10.
     - The step 2 certificate validations run on every certificate the Central System serves: the one of the
       connection of steps 1-10, and the one of each cipher suite handshake. The ECDHE_ECDSA suites are served an EC
-      certificate, and the TLS_RSA suites an RSA certificate.
-    - The commonName is compared with the host of CSMS_ADDRESS, the endpoint of the server.
+      certificate, and the TLS_RSA suites an RSA certificate. A Central System that serves its RSA certificate at an
+      address of its own has it in CSMS_ADDRESS_SP2_RSA, and the TLS_RSA handshakes go there.
+    - The commonName is compared with the host of the address each handshake connects to, the endpoint of the
+      server.
 
 Ambiguities in the test case document:
     - Step 9: "[Send per connector and connectorId=0.]" — unclear whether this means "for each connector
@@ -110,21 +112,12 @@ from cryptography.x509.oid import NameOID
 from ocpp.v16.enums import RegistrationStatus
 
 from charge_point import TziChargePoint16
-from utils import (create_ssl_context, get_basic_auth_headers, get_tls_info,
-                    validate_cert_key_size, validate_cert_x509_pem, connect_station)
+from utils import (REQUIRED_TLS12_CIPHERS, cipher_suite_endpoint, create_ssl_context, get_basic_auth_headers,
+                   get_tls_info, validate_cert_key_size, validate_cert_x509_pem, connect_station)
 from utils import station_url
 
 BASIC_AUTH_CP = os.environ['CP16_SP1']
 TEST_USER_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
-
-# Step 2: the required TLS 1.2 cipher suites, by their OpenSSL names
-REQUIRED_TLS12_CIPHERS = (
-    'ECDHE-ECDSA-AES128-GCM-SHA256',  # TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
-    'ECDHE-ECDSA-AES256-GCM-SHA384',  # TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
-    'AES128-GCM-SHA256',              # TLS_RSA_WITH_AES_128_GCM_SHA256
-    'AES256-GCM-SHA384',              # TLS_RSA_WITH_AES_256_GCM_SHA384
-)
 
 
 def validate_server_certificate(der_cert, server_host):
@@ -143,13 +136,13 @@ def validate_server_certificate(der_cert, server_host):
         f"The commonName must consist of the FQDN of the endpoint ({server_host}), got {common_names}"
 
 
-async def assert_tls12_cipher_suites_supported(uri):
+async def assert_tls12_cipher_suites_supported(security_profile):
     """Step 2: the Central System supports each required cipher suite, checked with a TLS 1.2 handshake per
     suite that offers only that suite. Each handshake is closed without an HTTP upgrade. That makes it a check
-    of the TLS layer, and the Central System does not see it as a connection of the Charge Point."""
-    endpoint = urlparse(uri)
-    host, port = endpoint.hostname, endpoint.port or 443
+    of the TLS layer, and the Central System does not see it as a connection of the Charge Point. A TLS_RSA
+    suite's handshake goes to the address of the RSA certificate (cipher_suite_endpoint)."""
     for cipher in REQUIRED_TLS12_CIPHERS:
+        host, port = cipher_suite_endpoint(security_profile, cipher)
         ssl_ctx = create_ssl_context(ca_cert=os.environ.get('TLS_CA_CERT'), check_hostname=False)
         ssl_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ssl_ctx.maximum_version = ssl.TLSVersion.TLSv1_2
@@ -173,13 +166,14 @@ async def assert_tls12_cipher_suites_supported(uri):
 
 @pytest.mark.asyncio
 async def test_tc_086():
-    uri = station_url(BASIC_AUTH_CP)
+    # Security profile 2, at the Central System's address for that profile
+    uri = station_url(BASIC_AUTH_CP, security_profile=2)
     server_host = urlparse(uri).hostname
 
     # Step 2 validation, cipher suites. A handshake negotiates one suite, so each required suite gets a TLS
     # handshake of its own (steps 1-4), terminated before any HTTP upgrade. These run before the connection
     # that goes through steps 1-10.
-    await assert_tls12_cipher_suites_supported(uri)
+    await assert_tls12_cipher_suites_supported(security_profile=2)
 
     # Step 1-6 (security profile 2): TLS handshake with the server certificate only, then the WebSocket
     # upgrade with the username/password

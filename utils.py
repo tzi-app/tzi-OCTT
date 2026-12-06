@@ -9,6 +9,7 @@ from http.server import HTTPServer
 import jsonschema
 import base64
 from pathlib import Path
+from urllib.parse import urlparse
 from dataclasses import asdict
 import humps
 import logging
@@ -626,6 +627,36 @@ def station_url(station, security_profile=None):
     if security_profile is None:
         security_profile = station_security_profile(station)
     return f'{csms_address(security_profile)}/{station}'
+
+
+# The TLS 1.2 cipher suites that a CSMS supports at least for security profiles 2 and 3 (OCPP 2.0.1 A00.FR.318 and
+# A00.FR.421, the 1.6 security whitepaper A00.FR.317 and A00.FR.421), by their OpenSSL names. The two ECDHE_ECDSA
+# suites need an EC server certificate, the two TLS_RSA suites an RSA one: "The CSMS will have to provide 2
+# different certificates to support both cipher suites."
+REQUIRED_TLS12_CIPHERS = (
+    'ECDHE-ECDSA-AES128-GCM-SHA256',  # TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+    'ECDHE-ECDSA-AES256-GCM-SHA384',  # TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+    'AES128-GCM-SHA256',              # TLS_RSA_WITH_AES_128_GCM_SHA256
+    'AES256-GCM-SHA384',              # TLS_RSA_WITH_AES_256_GCM_SHA384
+)
+RSA_CIPHER_SUITES = ('AES128-GCM-SHA256', 'AES256-GCM-SHA384')
+
+
+def csms_rsa_address(security_profile):
+    """The WebSocket URL at which the CSMS serves its RSA server certificate for security profile 2 or 3:
+    CSMS_ADDRESS_SP2_RSA or CSMS_ADDRESS_SP3_RSA, or the address of the profile (csms_address) when that one is not
+    set. A CSMS that serves its EC and RSA certificates at one address leaves them unset; one that serves each at an
+    address of its own, a port each for example, sets them."""
+    return os.environ.get(f'CSMS_ADDRESS_SP{security_profile}_RSA') or csms_address(security_profile)
+
+
+def cipher_suite_endpoint(security_profile, cipher):
+    """The host and port at which a TLS handshake with one of the REQUIRED_TLS12_CIPHERS reaches the CSMS, for
+    security profile 2 or 3: those of csms_rsa_address for a TLS_RSA suite, and of csms_address for an ECDHE_ECDSA
+    suite."""
+    address = csms_rsa_address(security_profile) if cipher in RSA_CIPHER_SUITES else csms_address(security_profile)
+    endpoint = urlparse(address)
+    return endpoint.hostname, endpoint.port or 443
 
 
 async def connect_station(uri, attempts=None, **kwargs):

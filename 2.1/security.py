@@ -12,9 +12,10 @@ import pytest
 from charge_point import connect_to_csms
 from contract_pki import CERTS_DIR, ROOT_CA, SUB_CA
 from utils import (
+    REQUIRED_TLS12_CIPHERS,
     _resolve_path,
+    cipher_suite_endpoint,
     create_ssl_context,
-    csms_address,
     generate_csr,
     get_basic_auth_headers,
     save_cert_chain_to_temp,
@@ -34,16 +35,6 @@ V2G_ROOT_CERT = CERTS_DIR / f'{ROOT_CA}.pem'
 V2G_SUB_CA_CERT = CERTS_DIR / f'{SUB_CA}.pem'
 
 ACCEPTABLE_TLS_VERSIONS = {'TLSv1.2', 'TLSv1.3'}
-
-# The cipher suites a CSMS has to support at least (A00.FR.318), by their OpenSSL names:
-# TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-# TLS_RSA_WITH_AES_128_GCM_SHA256, TLS_RSA_WITH_AES_256_GCM_SHA384
-REQUIRED_TLS12_CIPHERS = (
-    'ECDHE-ECDSA-AES128-GCM-SHA256',
-    'ECDHE-ECDSA-AES256-GCM-SHA384',
-    'AES128-GCM-SHA256',
-    'AES256-GCM-SHA384',
-)
 
 
 def csms_host():
@@ -223,11 +214,11 @@ async def assert_tls12_ciphers_supported(security_profile, validate_certificate=
 
     With validate_certificate, the certificate served for each suite is validated as well.
     The ECDHE_ECDSA suites are served the CSMS's EC certificate, and the TLS_RSA suites its
-    RSA certificate (A00.FR.318 note).
+    RSA certificate (A00.FR.318 note): at CSMS_ADDRESS_SP2_RSA or CSMS_ADDRESS_SP3_RSA when
+    the CSMS serves it at an address of its own (cipher_suite_endpoint).
     """
-    endpoint = urlparse(csms_address(security_profile))
-    host, port = endpoint.hostname, endpoint.port or 443
     for cipher in REQUIRED_TLS12_CIPHERS:
+        host, port = cipher_suite_endpoint(security_profile, cipher)
         ssl_ctx = ssl_context_for(security_profile)
         ssl_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ssl_ctx.maximum_version = ssl.TLSVersion.TLSv1_2
