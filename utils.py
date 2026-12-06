@@ -362,6 +362,45 @@ def firmware_signature(valid=True):
     return base64.b64encode(key.sign(_TEST_FIRMWARE, ec.ECDSA(hashes.SHA256()))).decode('ascii')
 
 
+# Sample EXI requests of the EV, made once from certificates in certs/.
+_EV_CERTIFICATE_REQUESTS = 'certs/ev_certificate_requests.json'
+
+
+def ev_certificate_request(message, schema='urn:iso:15118:2:2013:MsgDef', **contents):
+    """The exiRequest of a Get15118EVCertificateRequest: "Raw CertificateInstallationReq request from EV, Base64
+    encoded" (OCPP 2.0.1 Part 2), or the EV's CertificateUpdateReq for an update (M02). `message` is
+    'CertificateInstallationReq' or 'CertificateUpdateReq', `schema` the iso15118SchemaVersion of the request.
+    `contents` are values of the request that the test also sends in fields of its own, by their ISO 15118 names, such
+    as MaximumContractCertificateChains (M01.FR.03): the request should carry the same.
+
+    The requests in certs/ev_certificate_requests.json are samples, EXI encoded and signed. They carry or name
+    certificates of certs/, whose fingerprints the file records. When one of those certificates has changed since, or
+    the test sends other values than the sample carries, the sample is still sent, with a warning: the CSMS passes the
+    request on as it is, and only a certificate provisioning service behind it may refuse it. To send other requests,
+    replace the samples."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    with open(_resolve_path(_EV_CERTIFICATE_REQUESTS)) as f:
+        request = json.load(f)[schema][message]
+    for path, fingerprint in request['certificates'].items():
+        try:
+            with open(_resolve_path(path), 'rb') as f:
+                current = x509.load_pem_x509_certificate(f.read()).fingerprint(hashes.SHA256()).hex()
+        except FileNotFoundError:
+            logging.warning(f"The sample {message} ({_EV_CERTIFICATE_REQUESTS}) carries or names {path}, which is "
+                            f"missing: it is sent as it is")
+            continue
+        if current != fingerprint:
+            logging.warning(f"The sample {message} ({_EV_CERTIFICATE_REQUESTS}) carries or names an earlier {path} "
+                            f"than the one in certs/: it is sent as it is")
+    for name, value in contents.items():
+        carried = request.get('contents', {}).get(name)
+        if carried != value:
+            logging.warning(f"The sample {message} ({_EV_CERTIFICATE_REQUESTS}) carries {name} {carried}, the test "
+                            f"sends {value}")
+    return request['exiRequest']
+
+
 def same_certificate(pem, expected_pem):
     """Whether `pem` holds the same X.509 certificate as `expected_pem`, however its PEM text is laid out."""
     from cryptography import x509

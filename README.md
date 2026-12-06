@@ -48,7 +48,7 @@ Based on:
 ├── utils.py                      # Shared helpers (TLS, auth, ids, timestamps, schemas)
 ├── contract_pki.py               # ISO 15118 test certificate chain helpers
 ├── mock_ocsp_responder.py        # Mock OCSP responder (the Test System's OCSP service)
-├── mock_cps_proxy.py             # Mock CPS proxy (TC_M_26, TC_M_28)
+├── mock_cps_proxy.py             # Mock CPS proxy (TC_M_26, TC_M_28, TC_M_100)
 ├── generate_certs.sh             # Regenerates all test certificates
 ├── generate_contract_certs.sh    # Regenerates the ISO 15118 certificate chain
 ├── requirements_definitions.json # OCPP 2.0.1 requirement definitions (reference data)

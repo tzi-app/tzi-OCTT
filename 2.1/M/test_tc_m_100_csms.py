@@ -95,12 +95,13 @@ import pytest
 from charge_point import TziChargePoint21
 from mock_cps_proxy import MockCpsProxy
 from reusable_states.booted import booted
-from utils import get_basic_auth_headers
+from utils import get_basic_auth_headers, ev_certificate_request
 
 BASIC_AUTH_CP = os.environ['CP21_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 # <Configured list EMA IDs>
 CONFIGURED_PRIORITIZED_EMAIDS = os.environ['CONFIGURED_PRIORITIZED_EMAIDS'].split(',')
+MAXIMUM_CONTRACT_CERTIFICATE_CHAINS = 10
 
 # The certificate provisioning service of the Test System, which the CSMS forwards to
 CPS_PROXY_PORT = 19081
@@ -132,12 +133,17 @@ async def test_tc_m_100(connection):
         # 4. The CSMS responds with a Get15118EVCertificateResponse - remainingContracts must be 1
         # 5. The Test System sends the same Get15118EVCertificateRequest
         # 6. The CSMS responds with a Get15118EVCertificateResponse - remainingContracts must be 0
+        # The EV's CertificateInstallationReq, EXI and base64. maximumContractCertificateChains is its
+        # MaximumContractCertificateChains (M01.FR.03), prioritizedEMAIDs its PrioritizedEMAIDs.
+        exi_request = ev_certificate_request('CertificateInstallationReq', ISO15118_20_SCHEMA_VERSION,
+                                             MaximumContractCertificateChains=MAXIMUM_CONTRACT_CERTIFICATE_CHAINS,
+                                             PrioritizedEMAIDs=CONFIGURED_PRIORITIZED_EMAIDS)
         for remaining_contracts in (2, 1, 0):
             response = await cp.send_get_15118_ev_certificate_request(
                 iso15118_schema_version=ISO15118_20_SCHEMA_VERSION,
                 action='Install',
-                exi_request='dGVzdEVYSVJlcXVlc3REYXRh',
-                maximum_contract_certificate_chains=10,
+                exi_request=exi_request,
+                maximum_contract_certificate_chains=MAXIMUM_CONTRACT_CERTIFICATE_CHAINS,
                 prioritized_emaids=CONFIGURED_PRIORITIZED_EMAIDS,
             )
             assert response.status == 'Accepted', \

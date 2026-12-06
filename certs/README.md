@@ -14,9 +14,11 @@ OCPP 2.0.1 and OCPP 1.6J, and by the bundled simulator `2.0.1/csms.py`.
 |---|---|---|
 | `server.pem`, `server_rsa.pem`, `client.pem`, `invalid_client.pem` | **2027-02-14** | 365 days |
 | `contract_leaf.pem` | 2028-12-03 | 2 years |
+| `oem_provisioning.pem`, `oem_sub_ca.pem`, `oem_provisioning_20.pem`, `oem_sub_ca_20.pem` | 2030-12-05 | 4 years |
 | `contract_sub_ca.pem` | 2031-12-03 | 5 years |
 | `ca.pem` | 2036-02-12 | 10 years |
 | `v2g_root_ca.pem` | 2036-12-01 | 10 years |
+| `oem_root_ca.pem`, `oem_root_ca_20.pem`, `v2g_root_ca_20.pem` | 2036-12-03 | 10 years |
 
 Once the server and client certificates have expired, every TLS connection fails certificate verification, and almost
 every test fails. Renew them before then: see [Generation](#generation).
@@ -34,6 +36,15 @@ this folder:
 At the end it runs `./generate_contract_certs.sh`, which can also be run on its own. That script creates the ISO 15118
 (V2G) certificate chain of the Test System for TC_C_50, TC_C_51, TC_C_52 and TC_M_24: `v2g_root_ca` ->
 `contract_sub_ca` -> `contract_leaf`.
+
+**The EV's sample certificate requests.** TC_M_26 and TC_M_28 send real ISO 15118-2 requests of an EV, and TC_M_100
+(2.1) a real ISO 15118-20 request: samples, in `ev_certificate_requests.json`, made once from certificates in this
+directory. The certificates that only those requests use are sample files as well, which no script regenerates: the
+EV's OEM provisioning certificate chains, `oem_root_ca` -> `oem_sub_ca` -> `oem_provisioning` for ISO 15118-2 (ECDSA
+P-256, SHA-256) and the same with `_20` for ISO 15118-20 (ECDSA secp521r1, SHA-512), and `v2g_root_ca_20`, a V2G root
+of ISO 15118-20 (ECDSA secp521r1, SHA-512), which has V2G roots of its own. The requests also carry or name
+`v2g_root_ca` and the contract chain: after `./generate_contract_certs.sh`, TC_M_26 and TC_M_28 still send them, and
+warn that they carry or name the earlier certificates. To send your own requests, replace the samples.
 
 **Each run also replaces the roots.** `generate_certs.sh` creates a new CA and a new V2G root every time, so afterwards
 your CSMS has to:
@@ -69,6 +80,14 @@ B01.FR.12), take this into account.
 | `v2g_root_ca.pem` / `.key` | Root CA (ECDSA P-256) | Root of the Test System's (V2G) certificate chain. The CSMS is configured to trust it. `mock_ocsp_responder.py` signs answers about the sub-CA with its key. |
 | `contract_sub_ca.pem` / `.key` | Sub-CA (ECDSA P-256) | Issued by `v2g_root_ca`, with an OCSP URL (AIA). TC_M_24 asks about this certificate. `mock_ocsp_responder.py` signs answers about the contract certificate with its key. |
 | `contract_leaf.pem` / `.key` | Contract certificate (ECDSA P-256) | Issued by `contract_sub_ca`, with CN = the configured eMAID (`NLTZIC00000001`) and an OCSP URL (AIA). Used by TC_C_50/51/52 (`contract_pki.py`). |
+| `v2g_root_ca_20.pem` / `.key` | Root CA (ECDSA secp521r1) | V2G root of ISO 15118-20 (DC=V2G, signature ecdsa-with-SHA512). The EV's ISO 15118-20 CertificateInstallationReq names it as the root certificate that the EV trusts. |
+| `oem_root_ca.pem` / `.key` | Root CA (ECDSA P-256) | Root of the EV's OEM provisioning certificate chain (DC=OEM). A certificate provisioning service that checks the EV's CertificateInstallationReq has to trust it. |
+| `oem_sub_ca.pem` / `.key` | Sub-CA (ECDSA P-256) | Issued by `oem_root_ca`. |
+| `oem_provisioning.pem` / `.key` | OEM provisioning certificate (ECDSA P-256) | Issued by `oem_sub_ca`, with CN = the EV's PCID (`TZIOCTTPCID000001`). The EV's ISO 15118-2 CertificateInstallationReq carries it and is signed with its key. |
+| `oem_root_ca_20.pem` / `.key` | Root CA (ECDSA secp521r1) | Root of the EV's ISO 15118-20 OEM provisioning certificate chain (DC=OEM, signatures ecdsa-with-SHA512). A certificate provisioning service that checks the EV's ISO 15118-20 CertificateInstallationReq has to trust it. |
+| `oem_sub_ca_20.pem` / `.key` | Sub-CA (ECDSA secp521r1) | Issued by `oem_root_ca_20`. The EV's ISO 15118-20 CertificateInstallationReq carries it with the provisioning certificate. |
+| `oem_provisioning_20.pem` / `.key` | OEM provisioning certificate (ECDSA secp521r1) | Issued by `oem_sub_ca_20`, with the same CN. The EV's ISO 15118-20 CertificateInstallationReq carries it and is signed with its key. |
+| `ev_certificate_requests.json` | JSON fixture | The EV's ISO 15118-2 CertificateInstallationReq and CertificateUpdateReq and its ISO 15118-20 CertificateInstallationReq, EXI and base64 encoded, with the fingerprints of the certificates they carry or name, and the values of the ISO 15118-20 request that TC_M_100 also sends in its own fields. TC_M_26, TC_M_28 and TC_M_100 send them as exiRequest (`utils.ev_certificate_request`). Samples, made once with EVerest's EXI codec; replace them to send your own. |
 | `iso15118_revoked_cert_hash_data.json` | JSON fixture | Serial numbers that the simulator `2.0.1/csms.py` treats as revoked (`2.0.1/config.json`). No test uses it. |
 | `contract_cert.pem` | Contract certificate (self-signed) | Legacy sample. Not referenced by any test, script or configuration; see `contract_leaf.pem`. |
 | `iso15118_cert_hash_data.json` | JSON fixture | Legacy sample certificate hash data. Not referenced anywhere; `contract_pki.py` computes this data from the chain. |

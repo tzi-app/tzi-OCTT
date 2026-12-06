@@ -12,6 +12,11 @@
 # (mock_ocsp_responder.py) in their Authority Information Access extension. contract_pki.py
 # loads the chain; mock_ocsp_responder.py signs its answers with these keys.
 #
+# The sample EV requests of TC_M_26 and TC_M_28 (certs/ev_certificate_requests.json) name
+# v2g_root_ca, and TC_M_28's carries the contract chain. They keep the certificates they were
+# made from: after a new chain, those two tests warn that they send requests made from the
+# earlier ones.
+#
 # Usage, from the repository root: ./generate_contract_certs.sh
 #   CONTRACT_EMAID     CN of the contract certificate: an ISO 15118 eMAID (default NLTZIC00000001,
 #                      pytest.ini EMAID_ID_TOKEN)

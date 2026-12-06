@@ -69,7 +69,7 @@ import pytest
 from charge_point import TziChargePoint21
 from mock_cps_proxy import MockCpsProxy
 from reusable_states.booted import booted
-from utils import get_basic_auth_headers
+from utils import get_basic_auth_headers, ev_certificate_request
 
 BASIC_AUTH_CP = os.environ['CP21_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -99,7 +99,7 @@ async def test_tc_m_28(connection):
         response = await cp.send_get_15118_ev_certificate_request(
             iso15118_schema_version='urn:iso:15118:2:2013:MsgDef',
             action='Update',
-            exi_request='dGVzdEVYSVJlcXVlc3REYXRh',
+            exi_request=ev_certificate_request('CertificateUpdateReq'),  # the EV's CertificateUpdateReq, EXI and base64
         )
         assert response.status == 'Accepted', \
             f"Expected Get15118EVCertificateResponse.status Accepted, got {response.status}"

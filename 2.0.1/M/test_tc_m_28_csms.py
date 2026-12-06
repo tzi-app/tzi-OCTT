@@ -46,7 +46,7 @@ from ocpp.v201.enums import (
 
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
-from utils import station_url
+from utils import station_url, ev_certificate_request
 from mock_cps_proxy import MockCpsProxy
 
 logging.basicConfig(level=logging.INFO)
@@ -91,7 +91,7 @@ async def test_tc_m_28():
         response = await cp.send_get_15118_ev_certificate_request(
             iso15118_schema_version='urn:iso:15118:2:2013:MsgDef',
             action=CertificateActionEnumType.update,
-            exi_request='dGVzdEVYSVJlcXVlc3REYXRh',  # Base64 encoded test data
+            exi_request=ev_certificate_request('CertificateUpdateReq'),  # the EV's CertificateUpdateReq, EXI and base64
         )
 
         # Tool validation Step 2: status must be Accepted

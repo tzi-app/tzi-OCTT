@@ -124,14 +124,36 @@ v2g_root_ca.pem  ->  contract_sub_ca.pem  ->  contract_leaf.pem  (CN = NLTZIC000
    | Mock OCSP responder (`mock_ocsp_responder.py`) | 19080 | TC_C_50, TC_M_24 | POSTs RFC 6960 OCSP requests to the `responderURL` it was given |
    | | 19081 | TC_C_51 | |
    | | 19082 | TC_C_52 | Same, at the URL the certificates name in their AIA extension (`http://localhost:19082/ocsp`) |
-   | Mock CPS proxy (`mock_cps_proxy.py`) | 19081 | TC_M_26, TC_M_28 | Forwards Get15118EVCertificate: POST JSON `{stationId, chargePointId, request: {action, iso15118SchemaVersion, exiRequest}}`, answer `{status, exiResponse}` |
+   | Mock CPS proxy (`mock_cps_proxy.py`) | 19081 | TC_M_26, TC_M_28; 2.1: TC_M_100 | Forwards Get15118EVCertificate: POST JSON `{stationId, chargePointId, request: {action, iso15118SchemaVersion, exiRequest}}`, answer `{status, exiResponse}`. For ISO 15118-20 the request also has `maximumContractCertificateChains` and `prioritizedEMAIDs`, the answer `remainingContracts` |
 
    - The OCSP responder answers like a CA's responder: about the requested certificate, signed by the CA that issued it.
      A sub-CA answer carries the sub-CA certificate.
    - The CPS proxy interface is the one tzi-csms uses (`CPS_PROXY_URL`). If your CSMS reaches its certificate
      provisioning service differently, TC_M_26 and TC_M_28 need an adapter.
-4. **To regenerate the chain**, run `./generate_contract_certs.sh`. `CONTRACT_EMAID` sets the CN and
-   `CONTRACT_OCSP_URL` sets the AIA URL.
+4. **The EV's requests in TC_M_26, TC_M_28 and TC_M_100 (2.1) are real ISO 15118 messages**, EXI encoded and
+   signed, as OCPP defines exiRequest ("Raw CertificateInstallationReq request from EV, Base64 encoded"):
+   - TC_M_26: the ISO 15118-2 CertificateInstallationReq carries the EV's OEM provisioning certificate,
+     `certs/oem_provisioning.pem` (`oem_root_ca.pem` -> `oem_sub_ca.pem` -> `oem_provisioning.pem`, ECDSA P-256),
+     and is signed with its key;
+   - TC_M_28: the ISO 15118-2 CertificateUpdateReq carries the contract certificate chain above and its eMAID, and
+     is signed with the contract key;
+   - TC_M_100: the ISO 15118-20 CertificateInstallationReq carries the EV's ISO 15118-20 OEM provisioning certificate
+     chain, `certs/oem_provisioning_20.pem` and `oem_sub_ca_20.pem` (under `oem_root_ca_20.pem`, ECDSA secp521r1),
+     and is signed with its key. It asks for 10 contract certificate chains, with `CONFIGURED_PRIORITIZED_EMAIDS`
+     first, as the test's own fields do.
+
+   The ISO 15118-2 requests name `v2g_root_ca.pem` as the root certificate that the EV trusts. ISO 15118-20 has V2G
+   roots of its own, so the ISO 15118-20 request names `v2g_root_ca_20.pem` (ECDSA secp521r1). Your CSMS passes the
+   requests on to its certificate provisioning service as they are. A provisioning service that checks them has to
+   trust `oem_root_ca.pem` and `oem_root_ca_20.pem`, and know `v2g_root_ca.pem` and `v2g_root_ca_20.pem`.
+
+   The requests are samples, in `certs/ev_certificate_requests.json`, made once from those certificates. To send your
+   own, replace them there, with the fingerprints of the certificates they carry or name.
+5. **To regenerate the chain**, run `./generate_contract_certs.sh`. `CONTRACT_EMAID` sets the CN and
+   `CONTRACT_OCSP_URL` sets the AIA URL. The sample requests keep the certificates they were made from: after a new
+   chain, TC_M_26 and TC_M_28 send them as they are and warn that they carry or name the earlier certificates, and so
+   does TC_M_100 with another `CONFIGURED_PRIORITIZED_EMAIDS`. The OEM certificates and `v2g_root_ca_20.pem` are
+   sample files that no script here regenerates.
 
 ## Step 7 — Implement the trigger API
 
