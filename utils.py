@@ -227,6 +227,19 @@ def generate_csr(common_name, country=None, organization=None, organizational_un
     return csr_pem, private_key
 
 
+def station_csr(common_name):
+    """A CSR as the station generates it: for a new key pair, based on the configured Country, Organization and
+    OrganizationalUnit (CONFIGURED_CSR_COUNTRY, CONFIGURED_CSR_ORGANIZATION, CONFIGURED_CSR_ORGANIZATIONAL_UNIT).
+    "The subject field of the certificate SHALL contain the organization name of the certificate owner in the O
+    (organizationName) RDN" (A00.FR.509). Returns (csr in PEM, private key)."""
+    return generate_csr(
+        common_name,
+        country=os.environ['CONFIGURED_CSR_COUNTRY'],
+        organization=os.environ['CONFIGURED_CSR_ORGANIZATION'],
+        organizational_unit=os.environ['CONFIGURED_CSR_ORGANIZATIONAL_UNIT'],
+    )
+
+
 def save_private_key_to_temp(private_key):
     """Save a private key to a temporary file, return the path."""
     import tempfile

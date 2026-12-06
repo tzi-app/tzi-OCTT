@@ -56,7 +56,7 @@ from ocpp.v201.enums import (
 
 from tzi_charge_point import TziChargePoint
 from trigger import trigger_v201
-from utils import create_ssl_context, generate_csr, now_iso, connect_station
+from utils import create_ssl_context, station_csr, now_iso, connect_station
 from utils import station_url
 
 logging.basicConfig(level=logging.INFO)
@@ -106,7 +106,7 @@ async def test_tc_a_14():
         f"Expected SignChargingStationCertificate, got: {cp._trigger_message_data}"
 
     # Step 3-4: Send SignCertificateRequest
-    csr_pem, _ = generate_csr(cp_id)
+    csr_pem, _ = station_csr(cp_id)
     sign_response = await cp.send_sign_certificate_request(
         csr=csr_pem,
         certificate_type=CertificateSigningUseEnumType.charging_station_certificate,
