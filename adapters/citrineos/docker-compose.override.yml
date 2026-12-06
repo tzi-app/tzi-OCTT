@@ -1,0 +1,44 @@
+# CitrineOS set up for the tzi-OCTT tests. stack.sh merges this file over the docker-compose.yml of a
+# citrineos-core checkout; it sets TZI_OCTT_ADAPTER_DIR and prepares .runtime/certs first.
+services:
+  citrine:
+    # The release the bridge was built against, instead of `latest` pulled on every start.
+    image: ghcr.io/citrineos/citrineos-server:v2.1.0
+    pull_policy: missing
+    environment:
+      # The REST API without tokens. The bridge and provision.py are its only clients here.
+      CITRINEOS_AUTH_MODE: 'localBypass'
+      # TC_I_01: the running cost after every periodic meter value, not every 60 s. This replaces the
+      # default costUpdatedInterval: CitrineOS allows exactly one of the two.
+      CITRINEOS_TRANSACTIONS_SENDCOSTUPDATEDONMETERVALUE: 'true'
+    ports:
+      # Security profiles 2 and 3 with the RSA server certificate (websocket-servers.json): CitrineOS takes one
+      # certificate per port, and 8443 and 8444 have the EC one.
+      - 8445:8445
+      - 8446:8446
+    volumes:
+      # WebSocket servers for security profiles 1-3, and 2 and 3 again with the RSA certificate, with the
+      # certificates of tzi-OCTT (certs/).
+      - ${TZI_OCTT_ADAPTER_DIR}/websocket-servers.json:/usr/local/apps/citrineos/apps/ocpp-server/dist/assets/websocket-servers.json:ro
+      - ${TZI_OCTT_ADAPTER_DIR}/.runtime/certs:/usr/local/apps/citrineos/apps/ocpp-server/dist/assets/tzi-octt:ro
+    extra_hosts:
+      # The bridge's callback URL. Docker Desktop resolves this name itself; plain Linux needs the mapping.
+      - 'host.docker.internal:host-gateway'
+
+  # The tests' mock services (the OCSP responder, the CPS proxy) listen on this machine's localhost, ports 19080 -
+  # 19082, and the tests and the contract certificates name them by localhost. In the citrine container, localhost
+  # is the container itself. This container shares citrine's network and passes those ports on to this machine.
+  test-system-ports:
+    image: alpine/socat:1.8.1.1
+    pull_policy: missing
+    network_mode: 'service:citrine'
+    depends_on:
+      - citrine
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        for port in 19080 19081 19082; do
+          socat TCP4-LISTEN:$$port,bind=127.0.0.1,fork,reuseaddr TCP:host.docker.internal:$$port &
+        done
+        wait
+    restart: unless-stopped
