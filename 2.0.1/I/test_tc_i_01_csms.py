@@ -1,279 +1,227 @@
 """
-TC_I_01 - Show EV Driver running total cost during charging - costUpdatedRequest
-Use case: I02 | Requirements: I02.FR.01
-I02.FR.01: The CSMS SHALL send either a CostUpdatedRequest at a relevant interval/moment or return the running cost in a TransactionEventResponse. This might depend on the charging speed, running cost, etc.
-System under test: CSMS
+Test case name      Show EV Driver running total cost during charging - costUpdatedRequest
+Test case Id        TC_I_01_CSMS
+Use case Id(s)      I02
+Requirement(s)      I02.FR.01
+System under test   CSMS
 
-Description:
-    The CSMS sends CostUpdatedRequest messages to the Charging Station during an ongoing
-    charging session to communicate the running total cost to the EV Driver.
+Requirement Details:
+    I02.FR.01: The CSMS SHALL send either a CostUpdatedRequest at a relevant interval/moment or return the running cost in a TransactionEventResponse. This might depend on the charging speed, running cost, etc.
 
-Purpose:
-    To verify if the CSMS sends CostUpdatedRequest messages with the running total cost
-    after receiving TransactionEventRequests with periodic meter values, when the
-    TransactionEventResponse does not include a totalCost.
+Description         While a transaction is ongoing, the driver wants to know how much the running total cost is, updated
+                    at a relevant interval.
+Purpose             To verify if the CSMS is able to correctly send the running total cost as described in the OCPP
+                    specification.
+Prerequisite(s)     N/a
 
-Main:
-    1. CS sends AuthorizeRequest with idToken
-    2. CSMS responds AuthorizeResponse (status Accepted)
-    3. CS sends TransactionEventRequest (triggerReason Authorized, eventType Updated)
-    4. CSMS responds TransactionEventResponse (status Accepted)
-    5. Execute Reusable State EVConnectedPreSession
-    6. Execute Reusable State EnergyTransferStarted (Part 2 only - charging state changed)
-    7. CS sends TransactionEventRequest (triggerReason MeterValuePeriodic, eventType Updated,
-       sampledValue.context Sample.Periodic)
-    8. CSMS responds TransactionEventResponse
-    9. If no totalCost in TransactionEventResponse, CSMS sends CostUpdatedRequest (transactionId)
-   10. CS responds CostUpdatedResponse
-   11. Steps 7-10 repeated (2 MeterValue iterations total)
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Tool validations:
-    * Step 2: AuthorizeResponse - idTokenInfo.status must be Accepted
-    * Step 4: TransactionEventResponse - idTokenInfo.status must be Accepted
-    * Step 9: CostUpdatedRequest - transactionId must match the transaction
+Main (Test scenario)
+1. The Test System sends an AuthorizeRequest with idToken.idToken <Configured valid_idtoken_idtoken>
+   idToken.type <Configured valid_idtoken_type>
+2. The CSMS responds with an AuthorizeResponse
+3. The Test System sends a TransactionEventRequest with
+   - triggerReason Authorized
+   - idToken.idToken <Configured valid_idtoken_idtoken>
+   - idToken.type <Configured valid_idtoken_type>
+   - eventType Updated
+4. The CSMS responds with a TransactionEventResponse
+5. Execute Reusable State EVConnectedPreSession
+6. Execute Reusable State EnergyTransferStarted
+7. The Test System sends a TransactionEventRequest
+   With triggerReason is MeterValuePeriodic
+   eventType is Updated
+   timestamp <The intervals between the timestamps of the received Meter Value messages equals the configured
+   sampled Meter Values interval>.
+   sampledValue.context is Sample.Periodic
+   Note(s):
+   - This step will be executed every <Configured sampled Meter Values interval>
+   - The Test System will end the testcase after two MeterValues.
+8. The CSMS responds with a TransactionEventResponse
+9. The CSMS sends a CostUpdatedRequest
+   Note(s):
+   - This step will be executed after every TransactionEventResponse, if the message did not contain a totalCost.
+10. The Test System responds with a CostUpdatedResponse
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
-    VALID_ID_TOKEN            - Valid idToken value
-    VALID_ID_TOKEN_TYPE       - Valid idToken type
+Tool validations
+* Step 2:
+    Message AuthorizeResponse
+    - idTokenInfo.status Accepted
+* Step 4:
+    Message TransactionEventResponse
+    - idTokenInfo.status Accepted
+    - totalCost <Optional>
+* Step 7:
+    Message (Optional) CostUpdatedRequest
+    - transactionId <Generated TransactionId>
+
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Following the specification: step 3 is sent with eventType Started, not Updated. It is the first TransactionEventRequest
+of the transaction, and the first TransactionEvent of a transaction SHALL contain "Started" (TransactionEventRequest
+eventType); with TxStartPoint "EVConnected,Authorized" the authorization starts the transaction (E01.FR.03).
+EVConnectedPreSession (step 5) then sends Updated, as it does in State Authorized.
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                   - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1               - the address of the CSMS for security profile 1, the station's profile
+                                     (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                    - the CA certificate that the station verifies the CSMS's server certificate with, at
+                                     a wss:// address (default certs/ca.pem)
+    CP201_SP1                      - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD         - the station's Basic Auth password (default test1234test1234)
+    VALID_ID_TOKEN                 - <Configured valid_idtoken_idtoken> (default AABBCC01)
+    VALID_ID_TOKEN_TYPE            - <Configured valid_idtoken_type> (default ISO14443)
+    CONFIGURED_EVSE_ID             - <Configured evseId> (default 1)
+    CONFIGURED_CONNECTOR_ID        - <Configured connectorId> (default 1)
+    SAMPLED_METER_VALUES_INTERVAL  - <Configured sampled Meter Values interval>, in seconds (default 1)
 """
 import asyncio
-import logging
 import os
-import sys
-import time
+from datetime import datetime, timedelta, timezone
 
 import pytest
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
+from ocpp.routing import on
 from ocpp.v201.call import TransactionEvent
-from ocpp.v201.datatypes import EventDataType, ComponentType, VariableType, EVSEType
 from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    AuthorizationStatusEnumType,
+    Action,
+    ChargingStateEnumType as ChargingStateType,
     TransactionEventEnumType as TransactionEventType,
     TriggerReasonEnumType as TriggerReasonType,
-    ChargingStateEnumType as ChargingStateType,
-    EventTriggerEnumType as EventTriggerType,
-    EventNotificationEnumType as EventNotificationType,
 )
 
+from reusable_states.authorized import authorized
+from reusable_states.energy_transfer_started import energy_transfer_started
+from reusable_states.ev_connected_pre_session import ev_connected_pre_session
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station
-from utils import station_url
-
-logging.basicConfig(level=logging.INFO)
+from utils import get_basic_auth_headers, iso_timestamp
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 SAMPLED_METER_VALUES_INTERVAL = float(os.environ['SAMPLED_METER_VALUES_INTERVAL'])
 VALID_ID_TOKEN = os.environ['VALID_ID_TOKEN']
 VALID_ID_TOKEN_TYPE = os.environ['VALID_ID_TOKEN_TYPE']
 
+# "The Test System will end the testcase after two MeterValues."
+METER_VALUES = 2
+
+
+class CostStation(TziChargePoint):
+    """The station, keeping every CostUpdatedRequest of the CSMS with the moment it arrived."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.cost_updated_requests = []  # (event loop time, transactionId, totalCost)
+
+    @on(Action.cost_updated)
+    async def on_cost_updated(self, total_cost, transaction_id, **kwargs):
+        self.cost_updated_requests.append((asyncio.get_running_loop().time(), transaction_id, total_cost))
+        return await super().on_cost_updated(total_cost, transaction_id, **kwargs)
+
+
+def meter_values_without_cost_update(meter_values, cost_updated_requests):
+    """The numbers of the MeterValues that no CostUpdatedRequest followed. meter_values: (number, moment sent) of the
+    MeterValues whose TransactionEventResponse had no totalCost, in the order sent. Each takes the first
+    CostUpdatedRequest that arrived after it was sent and that no earlier one took."""
+    arrivals = sorted(arrived for arrived, _, _ in cost_updated_requests)
+    missing, taken = [], 0
+    for number, sent in meter_values:
+        while taken < len(arrivals) and arrivals[taken] <= sent:
+            taken += 1
+        if taken < len(arrivals):
+            taken += 1
+        else:
+            missing.append(number)
+    return missing
+
 
 @pytest.mark.asyncio
-async def test_tc_i_01():
+@pytest.mark.parametrize("connection", [
+    (BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))
+], indirect=True)
+async def test_tc_i_01(connection):
     """Show EV Driver running total cost during charging - costUpdatedRequest."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
+    assert connection.open
+    cp = CostStation(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
+    loop = asyncio.get_running_loop()
 
-    transaction_id = generate_transaction_id()
+    # 1. The Test System sends an AuthorizeRequest with idToken.idToken <Configured valid_idtoken_idtoken>
+    #    idToken.type <Configured valid_idtoken_type>
+    # 2. The CSMS responds with an AuthorizeResponse
+    # 3. The Test System sends a TransactionEventRequest with triggerReason Authorized, idToken.idToken <Configured
+    #    valid_idtoken_idtoken>, idToken.type <Configured valid_idtoken_type>, eventType Updated: Started, the first
+    #    event of the transaction (see the docstring)
+    # 4. The CSMS responds with a TransactionEventResponse
+    # These are the messages of the Authorized reusable state, which validates them as the tool validations do:
+    # step 2 idTokenInfo.status Accepted, step 4 idTokenInfo.status Accepted (totalCost <Optional>).
+    transaction_id = await authorized(cp, VALID_ID_TOKEN, VALID_ID_TOKEN_TYPE)
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 5. Execute Reusable State EVConnectedPreSession (State is Authorized: eventType Updated)
+    await ev_connected_pre_session(cp, transaction_id=transaction_id)
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
+    # 6. Execute Reusable State EnergyTransferStarted (EVConnected is true: part 2)
+    await energy_transfer_started(cp, transaction_id, ev_connected=True)
+    charging_since, charging_since_time = datetime.now(timezone.utc), loop.time()
 
-    # Step 1-2: Authorize
-    authorize_response = await cp.send_authorization_request(
-        id_token=VALID_ID_TOKEN, token_type=VALID_ID_TOKEN_TYPE
-    )
-    assert authorize_response is not None
-    assert authorize_response.id_token_info.status == AuthorizationStatusEnumType.accepted
-
-    # Step 3-4: TransactionEvent Updated (triggerReason Authorized)
-    started_event = TransactionEvent(
-        event_type=TransactionEventType.updated,
-        timestamp=now_iso(),
-        trigger_reason=TriggerReasonType.authorized,
-        seq_no=cp.next_seq_no(),
-        transaction_info={
-            'transaction_id': transaction_id,
-        },
-        id_token={
-            'id_token': VALID_ID_TOKEN,
-            'type': VALID_ID_TOKEN_TYPE,
-        },
-        evse={
-            'id': EVSE_ID,
-            'connector_id': CONNECTOR_ID,
-        },
-    )
-    started_response = await cp.send_transaction_event_request(started_event)
-    assert started_response is not None
-    if started_response.id_token_info is not None:
-        assert started_response.id_token_info.status == AuthorizationStatusEnumType.accepted
-
-    # Step 5: Reusable State EVConnectedPreSession
-    # StatusNotification - Occupied
-    await cp.send_status_notification(
-        connector_id=CONNECTOR_ID,
-        status=ConnectorStatusEnumType.occupied,
-    )
-
-    # NotifyEvent - Occupied
-    event_data = [
-        EventDataType(
-            trigger=EventTriggerType.delta,
-            actual_value='Occupied',
-            # EVConnectedPreSession step 1 validates evse.id and connector.id of the event.
-            component=ComponentType(name='Connector', evse=EVSEType(id=EVSE_ID, connector_id=CONNECTOR_ID)),
-            variable=VariableType(name='AvailabilityState'),
-            timestamp=now_iso(),
-            event_id=EVSE_ID,
-            event_notification_type=EventNotificationType.custom_monitor,
-        )
-    ]
-    await cp.send_notify_event(data=event_data)
-
-    # TransactionEvent Updated - CablePluggedIn / EVConnected
-    cable_plugged_event = TransactionEvent(
-        event_type=TransactionEventType.updated,
-        timestamp=now_iso(),
-        trigger_reason=TriggerReasonType.cable_plugged_in,
-        seq_no=cp.next_seq_no(),
-        transaction_info={
-            'transaction_id': transaction_id,
-            'charging_state': ChargingStateType.ev_connected,
-        },
-        evse={
-            'id': EVSE_ID,
-            'connector_id': CONNECTOR_ID,
-        },
-    )
-    cable_response = await cp.send_transaction_event_request(cable_plugged_event)
-    assert cable_response is not None
-
-    # Step 6: Reusable State EnergyTransferStarted (Part 2 - already connected)
-    # TransactionEvent Updated - ChargingStateChanged / Charging
-    charging_event = TransactionEvent(
-        event_type=TransactionEventType.updated,
-        timestamp=now_iso(),
-        trigger_reason=TriggerReasonType.charging_state_changed,
-        seq_no=cp.next_seq_no(),
-        transaction_info={
-            'transaction_id': transaction_id,
-            'charging_state': ChargingStateType.charging,
-        },
-        evse={
-            'id': EVSE_ID,
-            'connector_id': CONNECTOR_ID,
-        },
-    )
-    charging_response = await cp.send_transaction_event_request(charging_event)
-    assert charging_response is not None
-
-    # Steps 7-10: Send MeterValue periodic updates (2 iterations)
-    # After each TransactionEventResponse, if no totalCost, expect CostUpdatedRequest from CSMS
-    #
-    # Energy is calculated as MAX(meter) - MIN(meter). The first meter reading
-    # alone yields delta=0 (only one data point), so cost won't change from the
-    # session fee. The initial CostUpdated (sent at transaction start) satisfies
-    # iteration 0. Iteration 1 adds a second reading, producing a real energy
-    # delta and a genuine cost change that triggers a fresh CostUpdated.
-    for i in range(2):
-        if i > 0:
-            await asyncio.sleep(SAMPLED_METER_VALUES_INTERVAL)
-            cp._received_cost_updated.clear()
-
-        meter_event = TransactionEvent(
+    # 7. The Test System sends a TransactionEventRequest With triggerReason is MeterValuePeriodic, eventType is
+    #    Updated, timestamp <The intervals between the timestamps of the received Meter Value messages equals the
+    #    configured sampled Meter Values interval>, sampledValue.context is Sample.Periodic
+    #    Note(s): - This step will be executed every <Configured sampled Meter Values interval>
+    #             - The Test System will end the testcase after two MeterValues.
+    # 8. The CSMS responds with a TransactionEventResponse
+    # 9. The CSMS sends a CostUpdatedRequest
+    #    Note(s): - This step will be executed after every TransactionEventResponse, if the message did not contain a
+    #               totalCost.
+    # 10. The Test System responds with a CostUpdatedResponse
+    # The MeterValues go on their schedule, every interval from the start of charging; the CostUpdatedRequests may
+    # arrive in between.
+    without_total_cost = []  # (number, moment sent) of the MeterValues whose response had no totalCost
+    first_sent = None
+    for number in range(1, METER_VALUES + 1):
+        offset = number * SAMPLED_METER_VALUES_INTERVAL
+        await asyncio.sleep(max(0.0, charging_since_time + offset - loop.time()))
+        timestamp = iso_timestamp(charging_since + timedelta(seconds=offset))
+        sent = loop.time()
+        first_sent = sent if first_sent is None else first_sent
+        response = await cp.send_transaction_event_request(TransactionEvent(
             event_type=TransactionEventType.updated,
-            timestamp=now_iso(),
+            timestamp=timestamp,
             trigger_reason=TriggerReasonType.meter_value_periodic,
             seq_no=cp.next_seq_no(),
-            transaction_info={
-                'transaction_id': transaction_id,
-                'charging_state': ChargingStateType.charging,
-            },
+            transaction_info={'transaction_id': transaction_id, 'charging_state': ChargingStateType.charging},
             meter_value=[{
-                'timestamp': now_iso(),
-                'sampled_value': [{
-                    'value': float((i + 1) * 1000),
-                    'context': 'Sample.Periodic',
-                }],
+                'timestamp': timestamp,
+                'sampled_value': [{'value': float(number * 1000), 'context': 'Sample.Periodic'}],
             }],
-        )
-        meter_response = await cp.send_transaction_event_request(meter_event)
-        assert meter_response is not None
+        ))
+        assert response is not None, "No TransactionEventResponse"
+        if response.total_cost is None:
+            without_total_cost.append((number, sent))
 
-        # If the TransactionEventResponse does not include totalCost,
-        # the CSMS should send a CostUpdatedRequest
-        if meter_response.total_cost is None:
-            # Wait for a CostUpdated matching THIS transaction (the CSMS periodic
-            # sweep may deliver CostUpdated for stale transactions from prior runs).
-            deadline = asyncio.get_event_loop().time() + CSMS_ACTION_TIMEOUT
-            matched = False
-            while asyncio.get_event_loop().time() < deadline:
-                remaining = deadline - asyncio.get_event_loop().time()
-                if remaining <= 0:
-                    break
-                try:
-                    await asyncio.wait_for(
-                        cp._received_cost_updated.wait(),
-                        timeout=remaining,
-                    )
-                except asyncio.TimeoutError:
-                    break
-                if cp._cost_updated_data and cp._cost_updated_data['transaction_id'] == transaction_id:
-                    matched = True
-                    break
-                # Wrong transaction — clear and keep waiting
-                logging.info(
-                    f"Ignoring CostUpdated for stale transaction "
-                    f"{cp._cost_updated_data.get('transaction_id')}"
-                )
-                cp._received_cost_updated.clear()
+    # Step 9 follows every TransactionEventResponse without totalCost (I02.FR.01: the CSMS sends the running cost in
+    # a CostUpdatedRequest or in the TransactionEventResponse)
+    deadline = loop.time() + CSMS_ACTION_TIMEOUT
+    missing = meter_values_without_cost_update(without_total_cost, cp.cost_updated_requests)
+    while missing and loop.time() < deadline:
+        await asyncio.sleep(0.1)
+        missing = meter_values_without_cost_update(without_total_cost, cp.cost_updated_requests)
+    assert not missing, \
+        f"The CSMS sent no CostUpdatedRequest after the TransactionEventResponse of MeterValue(s) {missing}, which " \
+        f"had no totalCost, within {CSMS_ACTION_TIMEOUT} s (I02.FR.01)"
 
-            if not matched:
-                pytest.fail(
-                    f"CSMS did not send CostUpdatedRequest within {CSMS_ACTION_TIMEOUT}s "
-                    f"after MeterValue iteration {i + 1} (and TransactionEventResponse had no totalCost)"
-                )
-            logging.info(
-                f"Received CostUpdatedRequest (iteration {i + 1}): "
-                f"totalCost={cp._cost_updated_data['total_cost']}, "
-                f"transactionId={cp._cost_updated_data['transaction_id']}"
-            )
-        else:
-            logging.info(
-                f"TransactionEventResponse included totalCost={meter_response.total_cost} "
-                f"(iteration {i + 1}), CostUpdatedRequest not required"
-            )
+    # Tool validations "Step 7" (the CostUpdatedRequests of step 9): transactionId <Generated TransactionId>
+    for arrived, cost_transaction_id, total_cost in cp.cost_updated_requests:
+        if arrived > first_sent:
+            assert cost_transaction_id == transaction_id, \
+                f"Expected CostUpdatedRequest.transactionId {transaction_id}, got {cost_transaction_id} " \
+                f"(totalCost {total_cost})"
 
-    logging.info("TC_I_01 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()

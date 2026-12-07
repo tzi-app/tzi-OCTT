@@ -1,34 +1,28 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_I_01_CSMS
-    Note over CS,CSMS: Show EV Driver running total cost during charging - costUpdatedRequest
-
-    CS->>CSMS: AuthorizeRequest [idToken.idToken=<valid>, idToken.type=<valid>]
-    CSMS-->>CS: AuthorizeResponse [idTokenInfo.status=Accepted]
-
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=Authorized]
-    CSMS-->>CS: TransactionEventResponse [idTokenInfo.status=Accepted]
-
-    Note over CS,CSMS: [Reusable State: EVConnectedPreSession]
-    CS->>CSMS: StatusNotificationRequest [connectorStatus=Occupied]
-    CSMS-->>CS: StatusNotificationResponse
-    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Occupied]
-    CSMS-->>CS: NotifyEventResponse
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=CablePluggedIn, chargingState=EVConnected]
-    CSMS-->>CS: TransactionEventResponse
-
-    Note over CS,CSMS: [Reusable State: EnergyTransferStarted]
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=Charging]
-    CSMS-->>CS: TransactionEventResponse
-
-    loop Repeated every sampled interval (2 iterations)
-        CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=MeterValuePeriodic, sampledValue.context=Sample.Periodic]
-        CSMS-->>CS: TransactionEventResponse [totalCost optional]
-
-        alt If no totalCost in TransactionEventResponse
-            CSMS->>CS: CostUpdatedRequest [totalCost, transactionId]
-            CS-->>CSMS: CostUpdatedResponse
+    Note over CS,CSMS: TC_I_01 - Show EV Driver running total cost during charging - costUpdatedRequest
+    Note over CS,CSMS: Use case: I02 | Requirements: I02.FR.01
+    Note over CS,CSMS: Before: N/a
+    CS->>CSMS: 1. AuthorizeRequest [idToken.idToken=VALID_ID_TOKEN, idToken.type=VALID_ID_TOKEN_TYPE]
+    CSMS-->>CS: 2. AuthorizeResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Started, triggerReason=Authorized, idToken=VALID_ID_TOKEN, chargingState=Idle]
+    Note over CS,CSMS: Following the specification: eventType Started, the first event of the transaction
+    CSMS-->>CS: 4. TransactionEventResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted, totalCost optional
+    Note over CS,CSMS: 5. Reusable State EVConnectedPreSession (State is Authorized: eventType Updated)
+    Note over CS,CSMS: 6. Reusable State EnergyTransferStarted (EVConnected is true: part 2)
+    loop Two MeterValues, every SAMPLED_METER_VALUES_INTERVAL seconds from the start of charging
+        CS->>CSMS: 7. TransactionEventRequest [eventType=Updated, triggerReason=MeterValuePeriodic, sampledValue.context=Sample.Periodic]
+        Note over CS,CSMS: 7. chargingState Charging, sampledValue 1000 Wh, then 2000 Wh
+        CSMS-->>CS: 8. TransactionEventResponse
+        opt The response has no totalCost
+            CSMS->>CS: 9. CostUpdatedRequest [totalCost, transactionId]
+            CS-->>CSMS: 10. CostUpdatedResponse
         end
     end
+    Note over CS,CSMS: The timestamps of the MeterValues are SAMPLED_METER_VALUES_INTERVAL seconds apart
+    Note over CS,CSMS: Validation: a CostUpdatedRequest after each TransactionEventResponse without totalCost (I02.FR.01)
+    Note over CS,CSMS: Validation: each CostUpdatedRequest has the transactionId of the transaction

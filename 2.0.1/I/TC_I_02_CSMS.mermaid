@@ -1,41 +1,27 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_I_02_CSMS
-    Note over CS,CSMS: Show EV Driver Final Total Cost After Charging
-    Note over CS,CSMS: Memory State: CSMS tariff configured based on energy consumed
-
-    Note over CS,CSMS: [Reusable State: EVConnectedPreSession]
-    CS->>CSMS: StatusNotificationRequest [connectorStatus=Occupied]
+    Note over CS,CSMS: TC_I_02 - Show EV Driver Final Total Cost After Charging
+    Note over CS,CSMS: Use case: I03 | Requirements: I03.FR.02
+    Note over CS,CSMS: Before: Memory State: CSMS is configured with a tariff which is based on energy consumed
+    Note over CS,CSMS: 1. Reusable State EVConnectedPreSession, with the MeterValue field
+    CS->>CSMS: 1. StatusNotificationRequest [evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID, connectorStatus=Occupied]
     CSMS-->>CS: StatusNotificationResponse
-    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Occupied, component.name=Connector, variable.name=AvailabilityState]
+    CS->>CSMS: 1. NotifyEventRequest [trigger=Delta, actualValue=Occupied, component.name=Connector, variable.name=AvailabilityState]
     CSMS-->>CS: NotifyEventResponse
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=CablePluggedIn, chargingState=EVConnected, meterValue=1000, context=Transaction.Begin]
+    CS->>CSMS: 1. TransactionEventRequest [eventType=Started, triggerReason=CablePluggedIn, chargingState=EVConnected, meterValue]
+    Note over CS,CSMS: 1. meterValue[0].sampledValue[0]: value 1000, context Transaction.Begin
     CSMS-->>CS: TransactionEventResponse
-
-    Note over CS,CSMS: [Reusable State: Authorized]
-    CS->>CSMS: AuthorizeRequest [idToken.idToken=<valid>, idToken.type=<valid>]
-    CSMS-->>CS: AuthorizeResponse [idTokenInfo.status=Accepted]
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=Authorized]
-    CSMS-->>CS: TransactionEventResponse [idTokenInfo.status=Accepted]
-
-    Note over CS,CSMS: [Reusable State: EnergyTransferStarted]
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=Charging]
-    CSMS-->>CS: TransactionEventResponse
-
-    Note over CS,CSMS: [Reusable State: StopAuthorized]
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=StopAuthorized]
-    CSMS-->>CS: TransactionEventResponse
-
-    Note over CS,CSMS: [Reusable State: EVConnectedPostSession]
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=EVConnected]
-    CSMS-->>CS: TransactionEventResponse
-
-    CS->>CSMS: StatusNotificationRequest [connectorStatus=Available]
-    CSMS-->>CS: StatusNotificationResponse
-    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
-    CSMS-->>CS: NotifyEventResponse
-
-    CS->>CSMS: TransactionEventRequest [eventType=Ended, triggerReason=EVCommunicationLost, chargingState=Idle, stoppedReason=EVDisconnected, meterValue=6000, context=Transaction.End]
-    CSMS-->>CS: TransactionEventResponse [totalCost must NOT be omitted]
+    Note over CS,CSMS: 2. Reusable State Authorized (State is EVConnectedPreSession: eventType Updated)
+    Note over CS,CSMS: 3. Reusable State EnergyTransferStarted (EVConnected is true: part 2)
+    Note over CS,CSMS: 4. Reusable State StopAuthorized (it waits TRANSACTION_DURATION seconds first)
+    Note over CS,CSMS: 5. Reusable State EVConnectedPostSession
+    CS->>CSMS: 6. StatusNotificationRequest [evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID, connectorStatus=Available]
+    CSMS-->>CS: 7. StatusNotificationResponse
+    CS->>CSMS: 6. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+    CSMS-->>CS: 7. NotifyEventResponse
+    CS->>CSMS: 8. TransactionEventRequest [eventType=Ended, triggerReason=EVCommunicationLost, chargingState=Idle, stoppedReason=EVDisconnected]
+    Note over CS,CSMS: 8. meterValue[0].sampledValue[0]: value 6000, context Transaction.End
+    CSMS-->>CS: 9. TransactionEventResponse
+    Note over CS,CSMS: Validation: totalCost not omitted (I03.FR.02)
