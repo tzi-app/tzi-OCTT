@@ -1,8 +1,8 @@
 # tzi-OCTT against CitrineOS: an example run
 
-This run tests [CitrineOS](https://github.com/citrineos/citrineos-core) v2.1.0, an open-source CSMS for OCPP 1.6, 2.0.1 and 2.1.
+This run tests [CitrineOS](https://github.com/citrineos/citrineos-core) v2.1.0, an open-source CSMS for OCPP 1.6, 2.0.1 and 2.1.\
 The Open Charge Alliance certified CitrineOS 1.5.1 for OCPP 2.0.1 (Core and Advanced Security profiles,
-December 2024).
+December 2024).\
 The run shows how to test a CSMS that has no trigger API, and what the tests found.
 
 ## Result
