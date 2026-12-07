@@ -1,144 +1,72 @@
 """
-TC_G_03 - Change Availability EVSE - Operative to inoperative
-Use case: G03 | Requirements: N/a
-System under test: CSMS
+Test case name      Change Availability EVSE - Operative to inoperative
+Test case Id        TC_G_03_CSMS
+Use case Id(s)      G03
+Requirement(s)      N/a
+System under test   CSMS
 
-Description:
-    This test case covers how the CSMS requests the Charging Station to change the availability of one
-    of the EVSEs from Operative to Inoperative. An EVSE is considered Operative in any status other than
-    Faulted and Unavailable.
+Description         This test case covers how the CSMS requests the Charging Station to change the availability of one
+                    of the EVSEs from Operative to Inoperative. An EVSE is considered Operative in any status other than
+                    Faulted and Unavailable.
+Purpose             To verify if the CSMS is able to perform the change availability mechanism as described at the OCPP
+                    specification.
+Prerequisite(s)     n/a
 
-Purpose:
-    To verify if the CSMS is able to perform the change availability mechanism as described at the OCPP
-    specification.
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Main:
-    1. Execute Reusable State Unavailable for <Configured evseId>
+Main (Test scenario)
+1. Execute Reusable State Unavailable for <Configured evseId>
 
-Tool validations:
-    N/a
+Tool validations
+N/a
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS             - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1         - the address of the station's security profile (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT              - the CA certificate that verifies the CSMS's server certificate, at a wss:// address
+                               (default certs/ca.pem)
+    CP201_SP1                - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD   - the station's Basic Auth password (default test1234test1234)
+    CONFIGURED_EVSE_ID       - <Configured evseId>: the EVSE of the Reusable State Unavailable, whose Manual Action
+                               (trigger API: call/ChangeAvailability) asks the CSMS to set it Inoperative (default 1)
+    CONFIGURED_CONNECTOR_ID  - the connector of the EVSE, which the state reports Unavailable (default 1)
 """
+
 import asyncio
 import logging
 import os
-import sys
-import time
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    OperationalStatusEnumType,
-)
-from ocpp.v201.datatypes import EventDataType, ComponentType, VariableType
-from ocpp.v201.enums import EventTriggerEnumType, EventNotificationEnumType
-
-from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station, finish_manual_action
-from utils import station_url
-from trigger import send_call
+from reusable_states.unavailable import unavailable
+from tzi_charge_point import CONFIGURED_EVSE_ID, TziChargePoint
+from utils import get_basic_auth_headers
 
 logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
 
 @pytest.mark.asyncio
-async def test_tc_g_03():
+@pytest.mark.parametrize("connection", [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))],
+                         indirect=True)
+async def test_tc_g_03(connection):
     """Change Availability EVSE - Operative to inoperative."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. Execute Reusable State Unavailable for <Configured evseId>: the Manual Action, the ChangeAvailabilityRequest
+    #    (its tool validations: operationalStatus Inoperative, evse <Configured evseId>, connectorId omitted), the
+    #    ChangeAvailabilityResponse Accepted and the Unavailable notifications of the EVSE's connector
+    await unavailable(cp, evse_id=CONFIGURED_EVSE_ID)
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available, evse_id=EVSE_ID)
-
-    # Step 1: Execute Reusable State Unavailable for configured evseId
-    # Trigger CSMS to send ChangeAvailabilityRequest
-    async def trigger_change_availability():
-        await asyncio.sleep(1)
-        await send_call(BASIC_AUTH_CP, "ChangeAvailability", {
-            "operationalStatus": "Inoperative",
-            "evse": {"id": EVSE_ID},
-        })
-
-    trigger_task = asyncio.create_task(trigger_change_availability())
-
-    await asyncio.wait_for(
-        cp._received_change_availability.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-
-    # Validate ChangeAvailabilityRequest content
-    assert cp._change_availability_data is not None
-    req_data = cp._change_availability_data
-    assert req_data['operational_status'] == OperationalStatusEnumType.inoperative or \
-           req_data['operational_status'] == 'Inoperative', \
-        f"Expected operationalStatus=Inoperative, got {req_data['operational_status']}"
-
-    # Validate evse.id per Unavailable reusable state tool validations
-    evse = req_data.get('evse')
-    assert evse is not None, "Expected evse to be present for EVSE-level change"
-    if isinstance(evse, dict):
-        assert evse.get('id') == EVSE_ID, \
-            f"Expected evse.id={EVSE_ID}, got {evse.get('id')}"
-        assert evse.get('connector_id') is None and evse.get('connectorId') is None, \
-            f"Expected evse.connectorId to be omitted, got {evse}"
-
-    # CS responds with Accepted (handled by on_change_availability handler)
-
-    # CS notifies CSMS about the current state - StatusNotificationRequest
-    await cp.send_status_notification(
-        connector_id=CONNECTOR_ID,
-        status=ConnectorStatusEnumType.unavailable,
-        evse_id=EVSE_ID,
-    )
-
-    # CS sends NotifyEventRequest
-    event_data = [
-        EventDataType(
-            trigger=EventTriggerEnumType.delta,
-            actual_value='Unavailable',
-            component=ComponentType(name='Connector', evse={"id": EVSE_ID}),
-            variable=VariableType(name='AvailabilityState'),
-            timestamp=now_iso(),
-            event_id=EVSE_ID,
-            event_notification_type=EventNotificationEnumType.custom_monitor,
-        )
-    ]
-    await cp.send_notify_event(data=event_data)
-
-    logging.info("TC_G_03 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()

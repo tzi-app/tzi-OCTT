@@ -1,22 +1,16 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_G_07_CSMS
-    Note over CS,CSMS: Change Availability Connector - Operative to inoperative
+    Note over CS,CSMS: TC_G_07 - Change Availability Connector - Operative to inoperative
+    Note over CS,CSMS: Use case: G03 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
-    Note over CS,CSMS: Manual Action: Request CSMS to change Connector availability to Inoperative
-
+    Note over CSMS: Manual Action (trigger API: call/ChangeAvailability)
     CSMS->>CS: 1. ChangeAvailabilityRequest
-    Note left of CSMS: operationalStatus = Inoperative<br/>evse.id = <Configured evseId><br/>evse.connectorId = <Configured connectorId>
-
-    CS-->>CSMS: 2. ChangeAvailabilityResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. StatusNotificationRequest
-    Note right of CS: connectorStatus = Unavailable<br/>evseId = <Configured evseId><br/>connectorId = <Configured connectorId>
-
-    CS->>CSMS: 3. NotifyEventRequest
-    Note right of CS: trigger = Delta<br/>actualValue = "Unavailable"<br/>component.name = "Connector"<br/>component.evse.id = <Configured evseId><br/>component.evse.connectorId = <Configured connectorId><br/>variable.name = "AvailabilityState"
-
-    CSMS-->>CS: 4. Responds accordingly
+    Note over CS,CSMS: Validation: operationalStatus Inoperative, evse.id CONFIGURED_EVSE_ID, evse.connectorId CONFIGURED_CONNECTOR_ID
+    CS-->>CSMS: 2. ChangeAvailabilityResponse [status=Accepted]
+    CS->>CSMS: 3. StatusNotificationRequest [connectorStatus=Unavailable, evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID]
+    CSMS-->>CS: 4. StatusNotificationResponse
+    CS->>CSMS: 3. NotifyEventRequest [trigger=Delta, actualValue=Unavailable, component=Connector (evse.id CONFIGURED_EVSE_ID, connectorId CONFIGURED_CONNECTOR_ID), variable=AvailabilityState]
+    CSMS-->>CS: 4. NotifyEventResponse

@@ -1,32 +1,36 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_G_14_CSMS
-    Note over CS,CSMS: Change Availability Charging Station - With ongoing transaction
+    Note over CS,CSMS: TC_G_14 - Change Availability Charging Station - With ongoing transaction
+    Note over CS,CSMS: Use case: G04 | Requirements: N/a
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted, after Authorized, on CONFIGURED_EVSE_ID
 
-    Note over CS,CSMS: Before: State is EnergyTransferStarted
-
-    Note over CS,CSMS: Note: Request CSMS to change CS availability to Inoperative
-
+    Note over CSMS: Request the CSMS to change the availability of the station to Inoperative (trigger API: call/ChangeAvailability)
     CSMS->>CS: 1. ChangeAvailabilityRequest
-    Note left of CSMS: operationalStatus = Inoperative<br/>evseId = omit<br/>connectorId = omit
+    Note over CS,CSMS: Validation: operationalStatus Inoperative, evse omitted: no evseId, no connectorId
+    CS-->>CSMS: 2. ChangeAvailabilityResponse [status=Scheduled]
+    loop For every unoccupied connector: those of the other EVSEs, none with one EVSE
+        CS->>CSMS: 3. StatusNotificationRequest [connectorStatus=Unavailable, evseId=the EVSE, connectorId=CONFIGURED_CONNECTOR_ID]
+        CSMS-->>CS: 4. StatusNotificationResponse
+    end
 
-    CS-->>CSMS: 2. ChangeAvailabilityResponse
-    Note right of CS: status = Scheduled
+    Note over CS,CSMS: 5. Reusable State StopAuthorized, after TRANSACTION_DURATION seconds
+    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=StopAuthorized, idToken=VALID_ID_TOKEN (type VALID_ID_TOKEN_TYPE)]
+    CSMS-->>CS: TransactionEventResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted
+    Note over CS,CSMS: 6. Reusable State EVConnectedPostSession
+    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=EVConnected]
+    CSMS-->>CS: TransactionEventResponse
+    Note over CS,CSMS: 7. Reusable State EVDisconnected
+    Note over CS,CSMS: Following the specification: the connector is reported Unavailable, as it is scheduled to become Unavailable (G01.FR.05)
+    CS->>CSMS: StatusNotificationRequest [connectorStatus=Unavailable, evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID]
+    CSMS-->>CS: StatusNotificationResponse
+    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Unavailable, component=Connector, variable=AvailabilityState]
+    CSMS-->>CS: NotifyEventResponse
+    CS->>CSMS: TransactionEventRequest [eventType=Ended, triggerReason=EVCommunicationLost, chargingState=Idle, stoppedReason=EVDisconnected]
+    CSMS-->>CS: TransactionEventResponse
 
-    CS->>CSMS: 3. StatusNotificationRequest
-    Note right of CS: connectorStatus = Unavailable (unoccupied connectors)
-
-    CSMS-->>CS: 4. Responds accordingly
-
-    Note over CS,CSMS: Note: Wait for configured Transaction Duration
-
-    Note over CS,CSMS: 5. Execute Reusable State StopAuthorized
-    Note over CS,CSMS: 6. Execute Reusable State EVConnectedPostSession
-    Note over CS,CSMS: 7. Execute Reusable State EVDisconnected
-
-    CS->>CSMS: 8. StatusNotificationRequest
-    Note right of CS: connectorStatus = Unavailable
-
-    CSMS-->>CS: 9. Responds accordingly
+    CS->>CSMS: 8. StatusNotificationRequest [connectorStatus=Unavailable, evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID]
+    CSMS-->>CS: 9. StatusNotificationResponse
+    Note over CS,CSMS: Post scenario validation: the CSMS responded to the report of every connector

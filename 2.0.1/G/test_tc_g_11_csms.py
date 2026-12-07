@@ -1,197 +1,175 @@
 """
-TC_G_11 - Change Availability EVSE - With ongoing transaction
-Use case: G03 | Requirements: N/a
-System under test: CSMS
+Test case name      Change Availability EVSE - With ongoing transaction
+Test case Id        TC_G_11_CSMS
+Use case Id(s)      G03
+Requirement(s)      N/a
+System under test   CSMS
 
-Description:
-    This test case covers how the CSMS requests the Charging Station to change the availability of one
-    of the EVSEs from Operative to Inoperative. An EVSE is considered Operative in any status other than
-    Faulted and Unavailable.
+Description         This test case covers how the CSMS requests the Charging Station to change the availability of one
+                    of the EVSEs from Operative to Inoperative. An EVSE is considered Operative in any status other than
+                    Faulted and Unavailable.
+Purpose             To verify if the CSMS is able to send a change availability request during a transaction according
+                    to the mechanism as described at the OCPP specification.
+Prerequisite(s)     n/a
 
-Purpose:
-    To verify if the CSMS is able to send a change availability request during a transaction according
-    to the mechanism as described at the OCPP specification.
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State:        State is EnergyTransferStarted
 
-Before:
-    State is EnergyTransferStarted
+Main (Test scenario)
+Note(s): Request the CSMS to change the availablitiy to inoperative
+1. The CSMS sends a ChangeAvailabilityRequest
+2. The Test System responds with a ChangeAvailabilityResponse with
+   status Scheduled
+Note(s): Wait for <Configured Transaction Duration>
+3. Execute Reusable State StopAuthorized
+4. Execute Reusable State EVConnectedPostSession
+5. Execute Reusable State EVDisconnected
+6. The Test System notifies the CSMS about the current state of all connectors with
+   Message: StatusNotificationRequest
+   - connectorStatus Unavailable
+   - evseId <Configured evseId>
+   OR
+   Message: NotifyEventRequest
+   - trigger Delta
+   - actualValue "Unavailable"
+   - component.name "Connector"
+   - component.evse.id <Configured evseId>
+   - variable.name "AvailabilityState"
+7. The CSMS responds accordingly.
 
-Main:
-    Note: Request the CSMS to change the availability to inoperative
-    1. The CSMS sends a ChangeAvailabilityRequest
-    2. CS responds with ChangeAvailabilityResponse (status=Scheduled)
-    Note: Wait for <Configured Transaction Duration>
-    3. Execute Reusable State StopAuthorized
-    4. Execute Reusable State EVConnectedPostSession
-    5. Execute Reusable State EVDisconnected
-    6. CS notifies CSMS (StatusNotificationRequest connectorStatus=Unavailable)
-    7. The CSMS responds accordingly.
-
-Tool validations:
-    * Step 1: ChangeAvailabilityRequest
-      - operationalStatus = Inoperative
-      - evse.id = <Configured evseId>
-      - connectorId = omit
+Tool validations
+* Step 1:
+    Message ChangeAvailabilityRequest
+    - operationalStatus Inoperative
+    - evse.id <Configured evseId>
+    - connectorId omit
 
 Post scenario validations:
-    - A respond to report the state of a connector has been received for all connectors.
+- A respond to report the state of a connector has been received for all connectors.
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
-    VALID_ID_TOKEN            - Valid idToken value
-    VALID_ID_TOKEN_TYPE       - Valid idToken type
-    TRANSACTION_DURATION      - Duration of simulated transaction in seconds (default 5)
+--- Not part of the official test case ---
+
+Following the specification: in step 5 (EVDisconnected) the station reports the connector Unavailable, not Available
+as the state has it: the connector is scheduled to become Unavailable, and then the Charging Station reports
+actualValue "Unavailable" when the EV is disconnected (G01.FR.05). Step 6 then reports that state again, with the
+StatusNotificationRequest of its two alternatives.
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS             - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1         - the address of the station's security profile (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT              - the CA certificate that verifies the CSMS's server certificate, at a wss:// address
+                               (default certs/ca.pem)
+    CP201_SP1                - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD   - the station's Basic Auth password (default test1234test1234)
+    VALID_ID_TOKEN           - <Configured valid_idtoken_idtoken>: the idToken of the Authorized and StopAuthorized
+                               states (default AABBCC01)
+    VALID_ID_TOKEN_TYPE      - <Configured valid_idtoken_type> (default ISO14443)
+    CONFIGURED_EVSE_ID       - <Configured evseId>: the EVSE of the transaction, and the evse.id of the
+                               ChangeAvailabilityRequest that the test asks for (trigger API: call/ChangeAvailability,
+                               Inoperative), which step 1 checks (default 1)
+    CONFIGURED_CONNECTOR_ID  - <Configured connectorId>: the connector of the transaction (default 1)
+    TRANSACTION_DURATION     - <Configured Transaction Duration>, which StopAuthorized waits (default 5)
 """
+
 import asyncio
 import logging
 import os
-import sys
-import time
 
 import pytest
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
+from ocpp.v201.call import TransactionEvent
 from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    OperationalStatusEnumType,
     ChangeAvailabilityStatusEnumType,
-    EventTriggerEnumType,
-    EventNotificationEnumType,
+    ChargingStateEnumType,
+    ConnectorStatusEnumType,
+    ReasonEnumType,
+    TransactionEventEnumType,
+    TriggerReasonEnumType,
 )
-from ocpp.v201.datatypes import EventDataType, ComponentType, VariableType
 
-from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station, finish_manual_action
-from utils import station_url
-from trigger import send_call
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
-from reusable_states.stop_authorized import stop_authorized
 from reusable_states.ev_connected_post_session import ev_connected_post_session
-from reusable_states.ev_disconnected import ev_disconnected
+from reusable_states.stop_authorized import stop_authorized
+from tzi_charge_point import CONFIGURED_CONNECTOR_ID, CONFIGURED_EVSE_ID, TziChargePoint
+from trigger import send_call
+from utils import get_basic_auth_headers, now_iso
 
 logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 VALID_ID_TOKEN = os.environ['VALID_ID_TOKEN']
 VALID_ID_TOKEN_TYPE = os.environ['VALID_ID_TOKEN_TYPE']
-TRANSACTION_DURATION = int(os.environ['TRANSACTION_DURATION'])
+
+
+async def ev_disconnected_unavailable(cp, transaction_id):
+    """Reusable State EVDisconnected, with the connector reported Unavailable: it is scheduled to become Unavailable
+    (G01.FR.05)."""
+    # 1. The Test System notifies the CSMS about the status change of the connector: StatusNotificationRequest and
+    #    NotifyEventRequest (trigger Delta, component Connector, variable AvailabilityState), Unavailable
+    # 2. The CSMS responds accordingly.
+    await cp.send_connector_status(ConnectorStatusEnumType.unavailable, evse_id=CONFIGURED_EVSE_ID,
+                                   connector_id=CONFIGURED_CONNECTOR_ID)
+    # 3. The Test System sends a TransactionEventRequest With triggerReason is EVCommunicationLost,
+    #    transactionInfo.chargingState is Idle, transactionInfo.stoppedReason is EVDisconnected, eventType is Ended
+    # 4. The CSMS responds with a TransactionEventResponse
+    response = await cp.send_transaction_event_request(TransactionEvent(
+        event_type=TransactionEventEnumType.ended,
+        timestamp=now_iso(),
+        trigger_reason=TriggerReasonEnumType.ev_communication_lost,
+        seq_no=cp.next_seq_no(),
+        transaction_info={'transaction_id': transaction_id, 'charging_state': ChargingStateEnumType.idle,
+                          'stopped_reason': ReasonEnumType.ev_disconnected},
+        evse={'id': CONFIGURED_EVSE_ID, 'connector_id': CONFIGURED_CONNECTOR_ID},
+    ))
+    assert response is not None, "No TransactionEventResponse"
 
 
 @pytest.mark.asyncio
-async def test_tc_g_11():
+@pytest.mark.parametrize("connection", [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))],
+                         indirect=True)
+async def test_tc_g_11(connection):
     """Change Availability EVSE - With ongoing transaction."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
-    cp._change_availability_response_status = ChangeAvailabilityStatusEnumType.scheduled
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
-    transaction_id = generate_transaction_id()
+    # Before: State is EnergyTransferStarted (State is not Authorized: Authorized first)
+    transaction_id = await authorized(cp, VALID_ID_TOKEN, VALID_ID_TOKEN_TYPE)
+    await energy_transfer_started(cp, transaction_id)
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # Note(s): Request the CSMS to change the availability to inoperative
+    # 1. The CSMS sends a ChangeAvailabilityRequest
+    # 2. The Test System responds with a ChangeAvailabilityResponse with status Scheduled
+    cp._change_availability_response_status = ChangeAvailabilityStatusEnumType.scheduled
+    await cp.wait_for_request(cp._received_change_availability, send_call(BASIC_AUTH_CP, "ChangeAvailability", {
+        "operationalStatus": "Inoperative", "evse": {"id": CONFIGURED_EVSE_ID}}))
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available, evse_id=EVSE_ID)
+    # Tool validations step 1: operationalStatus Inoperative, evse.id <Configured evseId>, connectorId omit
+    request = cp._change_availability_data
+    assert request['operational_status'] == 'Inoperative', \
+        f"Expected ChangeAvailabilityRequest.operationalStatus Inoperative, got {request['operational_status']}"
+    evse = request['evse']
+    assert evse is not None and evse.get('id') == CONFIGURED_EVSE_ID, \
+        f"Expected ChangeAvailabilityRequest.evse.id {CONFIGURED_EVSE_ID}, got {evse}"
+    assert evse.get('connector_id') is None, \
+        f"Expected ChangeAvailabilityRequest.evse.connectorId omitted, got {evse.get('connector_id')}"
 
-    # Before: Execute Reusable State EnergyTransferStarted
-    await authorized(cp, id_token_id=VALID_ID_TOKEN, id_token_type=VALID_ID_TOKEN_TYPE,
-                     transaction_id=transaction_id, evse_id=EVSE_ID, connector_id=CONNECTOR_ID)
-    await energy_transfer_started(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                                  transaction_id=transaction_id)
+    # Note(s): Wait for <Configured Transaction Duration> (StopAuthorized waits it)
+    # 3. Execute Reusable State StopAuthorized
+    await stop_authorized(cp, transaction_id, VALID_ID_TOKEN, VALID_ID_TOKEN_TYPE)
+    # 4. Execute Reusable State EVConnectedPostSession
+    await ev_connected_post_session(cp, transaction_id)
+    # 5. Execute Reusable State EVDisconnected, the connector reported Unavailable (G01.FR.05)
+    await ev_disconnected_unavailable(cp, transaction_id)
 
-    # Step 1-2: Trigger CSMS to send ChangeAvailabilityRequest (EVSE-level Inoperative)
-    async def trigger_change_availability():
-        await asyncio.sleep(1)
-        await send_call(BASIC_AUTH_CP, "ChangeAvailability", {
-            "operationalStatus": "Inoperative",
-            "evse": {"id": EVSE_ID},
-        })
+    # 6. The Test System notifies the CSMS about the current state of all connectors with StatusNotificationRequest:
+    #    connectorStatus Unavailable, evseId <Configured evseId>
+    # 7. The CSMS responds accordingly. Post scenario validation: the CSMS responded to the report of every connector
+    #    (each request of the station above has its response).
+    response = await cp.send_status_notification(CONFIGURED_CONNECTOR_ID, ConnectorStatusEnumType.unavailable,
+                                                 evse_id=CONFIGURED_EVSE_ID)
+    assert response is not None, "No StatusNotificationResponse"
 
-    trigger_task = asyncio.create_task(trigger_change_availability())
-
-    await asyncio.wait_for(
-        cp._received_change_availability.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-
-    # Validate ChangeAvailabilityRequest content
-    assert cp._change_availability_data is not None
-    req_data = cp._change_availability_data
-    assert req_data['operational_status'] == OperationalStatusEnumType.inoperative or \
-           req_data['operational_status'] == 'Inoperative', \
-        f"Expected operationalStatus=Inoperative, got {req_data['operational_status']}"
-
-    # Validate evse.id per tool validations
-    evse = req_data.get('evse')
-    assert evse is not None, "Expected evse to be present for EVSE-level change"
-    if isinstance(evse, dict):
-        assert evse.get('id') == EVSE_ID, \
-            f"Expected evse.id={EVSE_ID}, got {evse.get('id')}"
-        assert evse.get('connector_id') is None and evse.get('connectorId') is None, \
-            f"Expected evse.connectorId to be omitted, got {evse}"
-
-    # CS responded with Scheduled (set before start)
-
-    # Note: Wait for <Configured Transaction Duration>
-    await asyncio.sleep(TRANSACTION_DURATION)
-
-    # Step 3: Execute Reusable State StopAuthorized
-    await stop_authorized(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                          transaction_id=transaction_id)
-
-    # Step 4: Execute Reusable State EVConnectedPostSession
-    await ev_connected_post_session(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                                    transaction_id=transaction_id)
-
-    # Step 5: Execute Reusable State EVDisconnected
-    await ev_disconnected(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                          transaction_id=transaction_id)
-
-    # Step 6: CS notifies CSMS about the current state - Unavailable
-    await cp.send_status_notification(
-        connector_id=CONNECTOR_ID,
-        status=ConnectorStatusEnumType.unavailable,
-        evse_id=EVSE_ID,
-    )
-
-    # NotifyEventRequest
-    event_data = [
-        EventDataType(
-            trigger=EventTriggerEnumType.delta,
-            actual_value='Unavailable',
-            component=ComponentType(name='Connector', evse={"id": EVSE_ID}),
-            variable=VariableType(name='AvailabilityState'),
-            timestamp=now_iso(),
-            event_id=EVSE_ID,
-            event_notification_type=EventNotificationEnumType.custom_monitor,
-        )
-    ]
-    await cp.send_notify_event(data=event_data)
-
-    logging.info("TC_G_11 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()

@@ -1,24 +1,17 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_G_03_CSMS
-    Note over CS,CSMS: Change Availability EVSE - Operative to inoperative
+    Note over CS,CSMS: TC_G_03 - Change Availability EVSE - Operative to inoperative
+    Note over CS,CSMS: Use case: G03 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
-    Note over CS,CSMS: 1. Execute Reusable State Unavailable for configured evseId
-
-    CSMS->>CS: 1.1 ChangeAvailabilityRequest
-    Note left of CSMS: operationalStatus = Inoperative<br/>evse.id = <Configured evseId>
-
-    CS-->>CSMS: 1.2 ChangeAvailabilityResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 1.3 StatusNotificationRequest
-    Note right of CS: connectorStatus = Unavailable<br/>evseId = <Configured evseId>
-
-    CSMS-->>CS: 1.4 StatusNotificationResponse
-
-    CS->>CSMS: 1.5 NotifyEventRequest
-    Note right of CS: trigger = Delta<br/>actualValue = "Unavailable"<br/>component.name = "Connector"<br/>variable.name = "AvailabilityState"
-
-    CSMS-->>CS: 1.6 NotifyEventResponse
+    Note over CS,CSMS: 1. Reusable State Unavailable for CONFIGURED_EVSE_ID
+    Note over CSMS: Manual Action (trigger API: call/ChangeAvailability)
+    CSMS->>CS: ChangeAvailabilityRequest
+    Note over CS,CSMS: Validation: operationalStatus Inoperative, evse.id CONFIGURED_EVSE_ID, connectorId omitted
+    CS-->>CSMS: ChangeAvailabilityResponse [status=Accepted]
+    CS->>CSMS: StatusNotificationRequest [connectorStatus=Unavailable, evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID]
+    CSMS-->>CS: StatusNotificationResponse
+    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Unavailable, component=Connector, variable=AvailabilityState]
+    CSMS-->>CS: NotifyEventResponse

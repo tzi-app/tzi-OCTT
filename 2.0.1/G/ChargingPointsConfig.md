@@ -1,165 +1,80 @@
-# Charging Points Configuration - G (Availability) Test Suite
-
-## Overview
+# Charging Points Configuration - G (Availability)
 
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-All tests in the G test suite validate **CSMS** (Charging Station Management System) behavior for OCPP 2.0.1 Availability use cases (Change Availability and Connector Status Notifications). The tests simulate a mock Charging Point that connects to the CSMS under test.
+The 10 tests of block G play a Charging Station against your CSMS: change availability of an EVSE, a connector or the
+whole station (G03, G04), and a connector status notification (G05). [CSMS_SETUP.md](../../CSMS_SETUP.md) describes the
+setup of your CSMS, and [docs/csms_setup.yaml](../../docs/csms_setup.yaml) has it as data. This page lists what the
+tests of block G use of it. Each test's docstring lists its settings, and the `.mermaid` file next to it shows its
+messages.
 
----
+## Station
 
-## Charging Point Identity & Connection
+Every test connects as one station, registered as step 3 of the setup describes:
 
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **Charging Point ID** | `BASIC_AUTH_CP` | `CP_1` | The identity used to connect to the CSMS |
-| **Password** | `BASIC_AUTH_CP_PASSWORD` | `0123456789123456` | Basic Auth password for CP_1 |
-| **CSMS Address** | `CSMS_ADDRESS` | `ws://localhost:9000` | WebSocket endpoint of the CSMS |
-| **Security Profile** | - | **1 (Basic Authentication)** | All G tests use HTTP Basic Auth over ws:// |
-| **WebSocket Subprotocol** | - | `ocpp2.0.1` | OCPP 2.0.1 protocol |
+| Setting | Default | What it is |
+|---|---|---|
+| `CP201_SP1` | `CP201_SP1` | The station ID. Security profile 1: Basic Auth, with the station ID as username |
+| `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` | The station's Basic Auth password |
+| `CSMS_ADDRESS` | `wss://localhost:9000` | The address of the CSMS |
+| `CSMS_ADDRESS_SP1` | empty: `CSMS_ADDRESS` | The address of security profile 1. The station connects at `<address>/<station ID>` |
+| `TLS_CA_CERT` | `certs/ca.pem` | At a `wss://` address, the CA certificate that verifies the CSMS's server certificate |
 
-### Boot Notification Parameters
+- The WebSocket subprotocol is `ocpp2.0.1`.
+- The station has no client certificate: security profile 1 does not use one. At a `ws://` address it connects
+  without TLS.
 
-| Field | Value |
-|---|---|
-| `chargingStation.model` | `CP Model 1.0` |
-| `chargingStation.vendorName` | `tzi.app` |
-| `reason` | `PowerUp` |
+## EVSE and connector
 
----
+The station has `CONFIGURED_NUMBER_OF_EVSES` EVSEs (default 1), each with connector `CONFIGURED_CONNECTOR_ID`
+(default 1). The tests use EVSE `CONFIGURED_EVSE_ID` (default 1). TC_G_05 and TC_G_06 report the connector of every
+EVSE; in TC_G_14 the connectors of the other EVSEs are the unoccupied ones.
 
-## EVSE & Connector Configuration
+## ID tokens
 
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **EVSE ID** | `CONFIGURED_EVSE_ID` | `1` | The EVSE used for EVSE-level and connector-level tests |
-| **Connector ID** | `CONFIGURED_CONNECTOR_ID` | `1` | The connector within the EVSE |
-
----
-
-## Authorization / IdToken Configuration
-
-Required for tests that involve transactions (G11, G14, G17).
-
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **Valid IdToken** | `VALID_ID_TOKEN` | `100000C01` | A token the CSMS must accept as Authorized |
-| **Valid IdToken Type** | `VALID_ID_TOKEN_TYPE` | `Central` | Token type (Central, ISO14443, ISO15693, etc.) |
-
-> **CSMS Requirement:** The CSMS must have this idToken pre-configured and respond with `AuthorizationStatus: Accepted` when it receives an `AuthorizeRequest` with this token.
-
----
-
-## Timeout Configuration
-
-| Parameter | Env Variable | Default Value | Used By |
-|---|---|---|---|
-| **CSMS Action Timeout** | `CSMS_ACTION_TIMEOUT` | `30` (seconds) | G03, G04, G05, G06, G07, G08, G11, G14, G17 |
-| **Transaction Duration** | `TRANSACTION_DURATION` | `5` (seconds) | G11, G14, G17 |
-
----
-
-## CSMS Configuration Requirements Per Test
-
-### Change Availability Tests
-
-| Test | Use Case | Target Level | CSMS Must Send | operationalStatus | evse.id | evse.connectorId | Expected Response |
-|---|---|---|---|---|---|---|---|
-| **TC_G_03** | G03 | EVSE | `ChangeAvailabilityRequest` | Inoperative | Configured (1) | omit | Accepted |
-| **TC_G_04** | G03 | EVSE | `ChangeAvailabilityRequest` | Operative | Configured (1) | omit | Accepted |
-| **TC_G_05** | G04 | Charging Station | `ChangeAvailabilityRequest` | Inoperative | omit | omit | Accepted |
-| **TC_G_06** | G04 | Charging Station | `ChangeAvailabilityRequest` | Operative | omit | omit | Accepted |
-| **TC_G_07** | G03 | Connector | `ChangeAvailabilityRequest` | Inoperative | Configured (1) | Configured (1) | Accepted |
-| **TC_G_08** | G03 | Connector | `ChangeAvailabilityRequest` | Operative | Configured (1) | Configured (1) | Accepted |
-
-### Change Availability During Ongoing Transaction
-
-| Test | Use Case | Target Level | CSMS Must Send | operationalStatus | evse.id | evse.connectorId | Expected Response |
-|---|---|---|---|---|---|---|---|
-| **TC_G_11** | G03 | EVSE | `ChangeAvailabilityRequest` | Inoperative | Configured (1) | omit | **Scheduled** |
-| **TC_G_14** | G04 | Charging Station | `ChangeAvailabilityRequest` | Inoperative | omit | omit | **Scheduled** |
-| **TC_G_17** | G03 | Connector | `ChangeAvailabilityRequest` | Inoperative | Configured (1) | Configured (1) | **Scheduled** |
-
-### Connector Status Notification Tests
-
-| Test | Use Case | Requirement | Direction | Message |
-|---|---|---|---|---|
-| **TC_G_20** | G05 | G05.FR.03 | CP -> CSMS | `NotifyEventRequest` (ConnectorPlugRetentionLock Problem=true) -> CSMS responds `NotifyEventResponse` |
-
----
-
-## Pre-Requisite States Per Test
-
-| Test | Boot | Available | Unavailable (Before) | Authorized | EnergyTransferStarted |
+| Token | Type | Status at the CSMS | Group | Settings | Tests |
 |---|---|---|---|---|---|
-| TC_G_03 | Yes | Yes | - | - | - |
-| TC_G_04 | Yes | - | Yes | - | - |
-| TC_G_05 | Yes | Yes | - | - | - |
-| TC_G_06 | Yes | - | Yes | - | - |
-| TC_G_07 | Yes | Yes | - | - | - |
-| TC_G_08 | Yes | - | Yes | - | - |
-| TC_G_11 | Yes | Yes | - | Yes | Yes |
-| TC_G_14 | Yes | Yes | - | Yes | Yes |
-| TC_G_17 | Yes | Yes | - | Yes | Yes |
-| TC_G_20 | Yes | Yes | - | - | - |
+| `AABBCC01` | ISO14443 | Accepted | GROUP001 | `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | TC_G_11, TC_G_14, TC_G_17 |
 
----
+These tests check that the CSMS answers the token Accepted in the Reusable States Authorized and StopAuthorized.
 
-## CSMS Capabilities Required
+## Settings of the block
 
-| Capability | Required By Tests |
-|---|---|
-| Send `ChangeAvailabilityRequest` (EVSE-level, Inoperative) | G03, G11 |
-| Send `ChangeAvailabilityRequest` (EVSE-level, Operative) | G04 |
-| Send `ChangeAvailabilityRequest` (Station-level, Inoperative) | G05, G14 |
-| Send `ChangeAvailabilityRequest` (Station-level, Operative) | G06 |
-| Send `ChangeAvailabilityRequest` (Connector-level, Inoperative) | G07, G17 |
-| Send `ChangeAvailabilityRequest` (Connector-level, Operative) | G08 |
-| Handle `StatusNotificationRequest` | All tests |
-| Handle `NotifyEventRequest` | G03, G04, G05, G06, G07, G08, G11, G20 |
-| Handle `BootNotificationRequest` (respond Accepted) | All tests |
-| Handle `AuthorizeRequest` (respond Accepted) | G11, G14, G17 |
-| Handle `TransactionEventRequest` | G11, G14, G17 |
+| Setting | Default | What it is | Tests |
+|---|---|---|---|
+| `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | `AABBCC01`, `ISO14443` | `<Configured valid_idtoken_idtoken>`, `<Configured valid_idtoken_type>`: the idToken of the Authorized and StopAuthorized states | TC_G_11, TC_G_14, TC_G_17 |
+| `CONFIGURED_EVSE_ID` | `1` | `<Configured evseId>`: the EVSE of the ChangeAvailabilityRequest, of the transaction, or of the connector whose lock fails | TC_G_03, TC_G_04, TC_G_07, TC_G_08, TC_G_11, TC_G_14, TC_G_17, TC_G_20 |
+| `CONFIGURED_CONNECTOR_ID` | `1` | `<Configured connectorId>`: the connector of each EVSE, which the station reports | All tests of the block |
+| `CONFIGURED_NUMBER_OF_EVSES` | `1` | The EVSEs of the station, 1 to this number | TC_G_05, TC_G_06, TC_G_14 |
+| `TRANSACTION_DURATION` | `5` | `<Configured Transaction Duration>`, which StopAuthorized waits | TC_G_11, TC_G_14, TC_G_17 |
 
----
+The general run settings, such as `CSMS_TRIGGER_ADDRESS` and `CSMS_ACTION_TIMEOUT`, are in the
+[settings reference](../../CSMS_SETUP.md#reference-all-settings).
 
-## CSMS Charging Point Setup Checklist
+## Trigger API
 
-To run the full G test suite, the CSMS must have the following charging point configured:
+The tests make your CSMS send its ChangeAvailabilityRequests through the trigger API, with
+`/api/octt/2.0.1/<station ID>/call/ChangeAvailability` ([step 7](../../CSMS_SETUP.md#step-7--implement-the-trigger-api)).
+TC_G_20 does not use the trigger API.
 
-### 1. Charging Point Registration
+| Test | Body | The station answers |
+|---|---|---|
+| TC_G_03 | operationalStatus Inoperative, evse.id `CONFIGURED_EVSE_ID` (Reusable State Unavailable) | Accepted |
+| TC_G_04 | operationalStatus Operative, evse.id `CONFIGURED_EVSE_ID` | Accepted |
+| TC_G_05 | operationalStatus Inoperative, no evse | Accepted |
+| TC_G_06 | operationalStatus Inoperative, no evse (the Before state); then Operative, no evse | Accepted |
+| TC_G_07 | operationalStatus Inoperative, evse.id `CONFIGURED_EVSE_ID`, evse.connectorId `CONFIGURED_CONNECTOR_ID` | Accepted |
+| TC_G_08 | operationalStatus Operative, evse.id `CONFIGURED_EVSE_ID`, evse.connectorId `CONFIGURED_CONNECTOR_ID` | Accepted |
+| TC_G_11 | operationalStatus Inoperative, evse.id `CONFIGURED_EVSE_ID` | Scheduled: a transaction runs |
+| TC_G_14 | operationalStatus Inoperative, no evse | Scheduled: a transaction runs |
+| TC_G_17 | operationalStatus Inoperative, evse.id `CONFIGURED_EVSE_ID`, evse.connectorId `CONFIGURED_CONNECTOR_ID` | Scheduled: a transaction runs |
 
-- **Charging Point ID:** `CP_1`
-- **Password:** `0123456789123456`
-- **Security Profile:** 1 (Basic Authentication over WebSocket)
-- **Protocol:** OCPP 2.0.1
+## Boots and changes at the CSMS
 
-### 2. EVSE Configuration
-
-- **EVSE 1** with **Connector 1** (at minimum)
-
-### 3. Authorization
-
-- **IdToken:** `100000C01` with type `Central` must be authorized (status: `Accepted`)
-- Required only for transaction-based tests (G11, G14, G17)
-
-### 4. Environment Variables Summary
-
-```bash
-# Connection
-export CSMS_ADDRESS="ws://localhost:9000"
-export BASIC_AUTH_CP="CP_1"
-export BASIC_AUTH_CP_PASSWORD="0123456789123456"
-
-# EVSE/Connector
-export CONFIGURED_EVSE_ID="1"
-export CONFIGURED_CONNECTOR_ID="1"
-
-# Authorization (for G11, G14, G17)
-export VALID_ID_TOKEN="100000C01"
-export VALID_ID_TOKEN_TYPE="Central"
-
-# Timeouts
-export CSMS_ACTION_TIMEOUT="30"
-export TRANSACTION_DURATION="5"
-```
+- No test of block G boots the station: none of their test cases has a boot step.
+- No test changes what step 10 of the setup restores. The tests need `CP201_SP1` as step 3 registers it: restore
+  it first after TC_A_09 or TC_A_10, which change its password, or TC_A_19 with `CONFIGURED_SECURITY_PROFILE` 1,
+  which upgrades it to security profile 2.
+- TC_G_03, TC_G_05, TC_G_07, TC_G_11, TC_G_14 and TC_G_17 end after your CSMS has set the EVSE, the station or the
+  connector Inoperative, and do not set it back. The station reports its connectors Available at the end of each
+  test (step 9), but a CSMS that keeps the availability it set still has them Inoperative.

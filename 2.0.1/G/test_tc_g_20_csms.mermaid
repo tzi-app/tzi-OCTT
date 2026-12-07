@@ -1,11 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_G_20_CSMS
-    Note over CS,CSMS: Connector status Notification - Lock Failure
+    Note over CS,CSMS: TC_G_20 - Connector status Notification - Lock Failure
+    Note over CS,CSMS: Use case: G05 | Requirements: G05.FR.03
+    Note over CS,CSMS: Before: N/a
 
-    CS->>CSMS: 1. NotifyEventRequest
-    Note right of CS: eventData.trigger = Delta<br/>eventData.component.name = "ConnectorPlugRetentionLock"<br/>eventData.variable.name = "Problem"<br/>eventData.actualValue = "true"
-
+    CS->>CSMS: 1. NotifyEventRequest [trigger=Delta, component.name=ConnectorPlugRetentionLock, variable.name=Problem, actualValue=true]
+    Note over CS,CSMS: The lock of CONFIGURED_CONNECTOR_ID of CONFIGURED_EVSE_ID (component.evse), eventNotificationType HardWiredNotification
     CSMS-->>CS: 2. NotifyEventResponse

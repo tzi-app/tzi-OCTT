@@ -1,102 +1,90 @@
 """
-TC_G_20 - Connector status Notification - Lock Failure
-Use case: G05 | Requirements: G05.FR.03
-G05.FR.03: The CSMS SHALL respond with a NotifyEventResponse.
-    Precondition: G05.FR.02
-System under test: CSMS
+Test case name      Connector status Notification - Lock Failure
+Test case Id        TC_G_20_CSMS
+Use case Id(s)      G05
+Requirement(s)      G05.FR.03
+System under test   CSMS
 
-Description:
-    This test case describes how the EV Driver is prevented from starting a charge session at the
-    Charging Station while the Connector is not locked properly.
+Requirement Details:
+    G05.FR.03: The CSMS SHALL respond with a NotifyEventResponse.
+        Precondition: G05.FR.02
 
-Purpose:
-    To verify if the CSMS responds on a notifyeventrequest as described at the OCPP specification.
+Description         This test case describes how the EV Driver is prevented from starting a charge session at the
+                    Charging Station while the Connector is not locked properly.
+Purpose             To verify if the CSMS responds on a notifyeventrequest as described at the OCPP specification.
+Prerequisite(s)     - N/a
 
-Main:
-    1. CS sends NotifyEventRequest with:
-       - eventData.trigger = Delta
-       - eventData.component.name = "ConnectorPlugRetentionLock"
-       - eventData.variable.name = "Problem"
-       - eventData.actualValue = "true"
-    2. The CSMS responds with a NotifyEventResponse
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State:        N/a
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
+Main (Test scenario)
+1. The Test System sends a NotifyEventRequest with
+   - eventData.trigger Delta
+   - eventData.component.name "ConnectorPlugRetentionLock"
+   - eventData.variable.name "Problem"
+   - eventData.actualValue "true"
+2. The CSMS responds with a NotifyEventResponse
+
+Tool validations
+N/a
+
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS             - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1         - the address of the station's security profile (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT              - the CA certificate that verifies the CSMS's server certificate, at a wss:// address
+                               (default certs/ca.pem)
+    CP201_SP1                - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD   - the station's Basic Auth password (default test1234test1234)
+    CONFIGURED_EVSE_ID       - the EVSE of the connector whose lock fails (default 1)
+    CONFIGURED_CONNECTOR_ID  - that connector: the event is raised by the station itself (eventNotificationType
+                               HardWiredNotification), for the ConnectorPlugRetentionLock of this connector
+                               (component.evse: the lock is located at the connector) (default 1)
 """
+
 import asyncio
 import logging
 import os
-import sys
-import time
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    EventTriggerEnumType,
-    EventNotificationEnumType,
-)
-from ocpp.v201.datatypes import EventDataType, ComponentType, VariableType
-
-from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station
-from utils import station_url
+from tzi_charge_point import CONFIGURED_CONNECTOR_ID, CONFIGURED_EVSE_ID, TziChargePoint
+from utils import get_basic_auth_headers, now_iso
 
 logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 
 
 @pytest.mark.asyncio
-async def test_tc_g_20():
+@pytest.mark.parametrize("connection", [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))],
+                         indirect=True)
+async def test_tc_g_20(connection):
     """Connector status Notification - Lock Failure."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. The Test System sends a NotifyEventRequest with eventData.trigger Delta, eventData.component.name
+    #    "ConnectorPlugRetentionLock", eventData.variable.name "Problem", eventData.actualValue "true"
+    #    (G05.FR.02: the lock of the connector failed)
+    # 2. The CSMS responds with a NotifyEventResponse (G05.FR.03)
+    response = await cp.send_notify_event([{
+        'event_id': cp.next_event_id(),
+        'timestamp': now_iso(),
+        'trigger': 'Delta',
+        'actual_value': 'true',
+        'event_notification_type': 'HardWiredNotification',
+        'component': {'name': 'ConnectorPlugRetentionLock',
+                      'evse': {'id': CONFIGURED_EVSE_ID, 'connector_id': CONFIGURED_CONNECTOR_ID}},
+        'variable': {'name': 'Problem'},
+    }])
+    assert response is not None, "No NotifyEventResponse"
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available, evse_id=EVSE_ID)
-
-    # Step 1-2: CS sends NotifyEventRequest with lock failure
-    event_data = [
-        EventDataType(
-            trigger=EventTriggerEnumType.delta,
-            actual_value='true',
-            component=ComponentType(name='ConnectorPlugRetentionLock'),
-            variable=VariableType(name='Problem'),
-            timestamp=now_iso(),
-            event_id=1,
-            event_notification_type=EventNotificationEnumType.custom_monitor,
-        )
-    ]
-    response = await cp.send_notify_event(data=event_data)
-    assert response is not None
-
-    logging.info("TC_G_20 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()

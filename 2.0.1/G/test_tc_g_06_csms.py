@@ -1,147 +1,115 @@
 """
-TC_G_06 - Change Availability Charging Station - Inoperative to operative
-Use case: G04 | Requirements: N/a
-System under test: CSMS
+Test case name      Change Availability Charging Station - Inoperative to operative
+Test case Id        TC_G_06_CSMS
+Use case Id(s)      G04
+Requirement(s)      N/a
+System under test   CSMS
 
-Description:
-    This test case describes how the CSMS requests the Charging Station to change the availability from
-    inoperative to operative. A Charging Station is considered Operative when it is charging or ready
-    for charging. A Charging Station is considered Inoperative when it does not allow any charging.
+Description         This test case describes how the CSMS requests the Charging Station to change the availability from
+                    inoperative to operative.
+                    A Charging Station is considered Operative when it is charging or ready for charging.
+                    A Charging Station is considered Inoperative when it does not allow any charging.
+Purpose             To verify if the CSMS is able to perform the change availability mechanism as described at the OCPP
+                    specification.
+Prerequisite(s)     n/a
 
-Purpose:
-    To verify if the CSMS is able to perform the change availability mechanism as described at the OCPP
-    specification.
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     Charging Station set to Unavailable (Original status was Available)
 
-Before:
-    Reusable State(s): Charging Station set to Unavailable (Original status was Available)
+Main (Test scenario)
+Manual Action: Request the CSMS to change the availability of the Charging Station to Inoperative.
+1. The CSMS sends a ChangeAvailabilityRequest
+2. The Test System responds with a ChangeAvailabilityResponse
+   with status Accepted
+3. The Test System notifies the CSMS about the current state of all connectors.
+   Message: StatusNotificationRequest
+   - connectorStatus Available
+   Message: NotifyEventRequest
+   - trigger Delta
+   - actualValue "Available"
+   - component.name "Connector"
+   - variable.name "AvailabilityState"
+4. The CSMS responds accordingly.
 
-Main:
-    Manual Action: Request the CSMS to change the availability of the Charging Station to Operative.
-    1. The CSMS sends a ChangeAvailabilityRequest
-    2. CS responds with ChangeAvailabilityResponse (status=Accepted)
-    3. CS notifies CSMS about current state (StatusNotificationRequest + NotifyEventRequest)
-    4. The CSMS responds accordingly.
+Tool validations
+* Step 1:
+    Message ChangeAvailabilityRequest
+    - operationalStatus Operative
+    - evseId omit
+    - connectorId omit
 
-Tool validations:
-    * Step 1: ChangeAvailabilityRequest
-      - operationalStatus = Operative
-      - evseId = omit
-      - connectorId = omit
+Post scenario validations:
+- N/a
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+--- Not part of the official test case ---
+
+Following the specification: the Manual Action asks the CSMS to change the availability of the Charging Station to
+Operative, as the test case name, its description and the tool validation of step 1 (operationalStatus Operative) have
+it. The Manual Action text says Inoperative: the state the Before state has set, a request that changes nothing
+(G04.FR.04).
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1            - the address of the station's security profile (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                 - the CA certificate that verifies the CSMS's server certificate, at a wss:// address
+                                  (default certs/ca.pem)
+    CP201_SP1                   - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD      - the station's Basic Auth password (default test1234test1234)
+    CONFIGURED_NUMBER_OF_EVSES  - the EVSEs whose connector the Before state reports Unavailable and step 3 Available
+                                  (default 1)
+    CONFIGURED_CONNECTOR_ID     - the connector of each EVSE (default 1)
 """
+
 import asyncio
 import logging
 import os
-import sys
-import time
 
 import pytest
+from ocpp.v201.enums import ChangeAvailabilityStatusEnumType, ConnectorStatusEnumType
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    OperationalStatusEnumType,
-    EventTriggerEnumType,
-    EventNotificationEnumType,
-)
-from ocpp.v201.datatypes import EventDataType, ComponentType, VariableType
-
+from reusable_states.unavailable import unavailable
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station, finish_manual_action
-from utils import station_url
 from trigger import send_call
+from utils import get_basic_auth_headers
 
 logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
 
 @pytest.mark.asyncio
-async def test_tc_g_06():
+@pytest.mark.parametrize("connection", [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))],
+                         indirect=True)
+async def test_tc_g_06(connection):
     """Change Availability Charging Station - Inoperative to operative."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # Before: Reusable State: Charging Station set to Unavailable (Original status was Available): the state
+    # Unavailable for the whole station (ChangeAvailabilityRequest Inoperative without evse, Accepted, all connectors
+    # Unavailable)
+    await unavailable(cp)
 
-    # Before: CS was set to Unavailable - report as Unavailable initially
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.unavailable, evse_id=EVSE_ID)
+    # Manual Action: Request the CSMS to change the availability of the Charging Station to Operative.
+    # 1. The CSMS sends a ChangeAvailabilityRequest
+    # 2. The Test System responds with a ChangeAvailabilityResponse with status Accepted
+    cp._change_availability_response_status = ChangeAvailabilityStatusEnumType.accepted
+    await cp.wait_for_request(cp._received_change_availability, send_call(BASIC_AUTH_CP, "ChangeAvailability", {
+        "operationalStatus": "Operative"}))
 
-    # Step 1-2: Trigger CSMS to send ChangeAvailabilityRequest (station-level Operative)
-    async def trigger_change_availability():
-        await asyncio.sleep(1)
-        await send_call(BASIC_AUTH_CP, "ChangeAvailability", {
-            "operationalStatus": "Operative",
-        })
+    # Tool validations step 1: operationalStatus Operative, evseId omit, connectorId omit (no evse)
+    request = cp._change_availability_data
+    assert request['operational_status'] == 'Operative', \
+        f"Expected ChangeAvailabilityRequest.operationalStatus Operative, got {request['operational_status']}"
+    assert request['evse'] is None, f"Expected ChangeAvailabilityRequest.evse omitted, got {request['evse']}"
 
-    trigger_task = asyncio.create_task(trigger_change_availability())
+    # 3. The Test System notifies the CSMS about the current state of all connectors: StatusNotificationRequest with
+    #    connectorStatus Available, NotifyEventRequest with trigger Delta, actualValue "Available", component.name
+    #    "Connector", variable.name "AvailabilityState"
+    # 4. The CSMS responds accordingly.
+    await cp.send_all_connectors_status(ConnectorStatusEnumType.available)
 
-    await asyncio.wait_for(
-        cp._received_change_availability.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-    req_data = cp._change_availability_data
-    assert req_data is not None
-
-    # Validate ChangeAvailabilityRequest content
-    assert req_data['operational_status'] == OperationalStatusEnumType.operative or \
-           req_data['operational_status'] == 'Operative', \
-        f"Expected operationalStatus=Operative, got {req_data['operational_status']}"
-
-    # evseId and connectorId should be omitted
-    evse = req_data.get('evse')
-    assert evse is None, f"Expected evse to be omitted for station-level, got {evse}"
-
-    # Step 3: CS notifies CSMS about the current state - Available
-    await cp.send_status_notification(
-        connector_id=CONNECTOR_ID,
-        status=ConnectorStatusEnumType.available,
-        evse_id=EVSE_ID,
-    )
-
-    # NotifyEventRequest
-    event_data = [
-        EventDataType(
-            trigger=EventTriggerEnumType.delta,
-            actual_value='Available',
-            component=ComponentType(name='Connector'),
-            variable=VariableType(name='AvailabilityState'),
-            timestamp=now_iso(),
-            event_id=EVSE_ID,
-            event_notification_type=EventNotificationEnumType.custom_monitor,
-        )
-    ]
-    await cp.send_notify_event(data=event_data)
-
-    logging.info("TC_G_06 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()
