@@ -1,86 +1,57 @@
-# Charging Points Configuration - P Test Suite (Data Transfer)
-
-## Overview
+# Charging Points Configuration - Test Set P (Data Transfer)
 
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-All tests in the P suite target **OCPP 2.0.1** and test the **CSMS** as the system under test. The simulated Charging Station connects via WebSocket using **Basic Authentication (Security Profile 1)**.
+What the 2 tests of block P (TC_P_02 and TC_P_03) read and do. [CSMS_SETUP.md](../../CSMS_SETUP.md) describes the
+setup of your CSMS, and [docs/csms_setup.yaml](../../docs/csms_setup.yaml) has the same requirements as data. Every
+setting has a default in `pytest.ini`, and an environment variable of the same name overrides it.
 
----
+## Station
 
-## Charging Point: CP_1
+Both tests of block P use one station. Register it as in
+[step 3 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-3--register-the-charging-stations).
 
-This is the single charging point used across **all 2 test cases** (TC_P_02, TC_P_03).
+| Item | Setting | Default |
+|---|---|---|
+| Station identity | `CP201_SP1` | `CP201_SP1` |
+| OCPP version, WebSocket subprotocol | – | 2.0.1, `ocpp2.0.1` |
+| Security profile | – | 1: HTTP Basic Auth, with the station identity as user name |
+| Basic Auth password | `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` |
+| Client certificate | – | None |
+| Address | `CSMS_ADDRESS_SP1`, or `CSMS_ADDRESS` when it is empty | `wss://localhost:9000`: the station connects to `wss://localhost:9000/CP201_SP1` |
+| CA certificate, at a `wss://` address | `TLS_CA_CERT` | `certs/ca.pem` |
 
-### Identity & Authentication
+## EVSE and connectors
 
-| Parameter | Env Variable | Default Value | Description |
-|-----------|-------------|---------------|-------------|
-| Charging Point ID | `BASIC_AUTH_CP` | `CP_1` | Unique identifier for the charging point in the CSMS |
-| Password | `BASIC_AUTH_CP_PASSWORD` | `0123456789123456` | Basic Auth password (16 characters) |
-| Security Profile | — | **1 (Basic Auth)** | HTTP Basic Authentication over WebSocket |
-| OCPP Protocol | — | `ocpp2.0.1` | WebSocket subprotocol |
+| Setting | Default | What it is | Tests |
+|---|---|---|---|
+| `CONFIGURED_EVSE_ID` | `1` | The EVSE of the StatusNotificationRequest and of the TransactionEventRequest | TC_P_03 |
+| `CONFIGURED_CONNECTOR_ID` | `1` | Its connector, in both messages | TC_P_03 |
 
-### Connection
+## ID tokens
 
-| Parameter | Env Variable | Default Value | Description |
-|-----------|-------------|---------------|-------------|
-| CSMS Address | `CSMS_ADDRESS` | `ws://localhost:9000` | WebSocket URL of the CSMS |
-| Connection URI | — | `{CSMS_ADDRESS}/{CP_ID}` | Full WebSocket URI (e.g. `ws://localhost:9000/CP_1`) |
+The tests of block P use no ID token.
 
-### Hardware Configuration
+## Settings of block P
 
-| Parameter | Env Variable | Default Value | Used By |
-|-----------|-------------|---------------|---------|
-| EVSE ID | `CONFIGURED_EVSE_ID` | `1` | TC_P_03 |
-| Connector ID | `CONFIGURED_CONNECTOR_ID` | `1` | TC_P_02, TC_P_03 |
+| Setting | Default | What it is | Tests |
+|---|---|---|---|
+| `CONFIGURED_VENDOR_ID` | `tzi.app` | `<Configured vendorId>` of the DataTransferRequest | TC_P_02 |
+| `CONFIGURED_MESSAGE_ID` | `TestMessage` | `<Configured messageId>` of the DataTransferRequest | TC_P_02 |
 
-### Data Transfer Configuration
+- **TC_P_02.** Your CSMS answers this vendorId and messageId with UnknownVendorId, UnknownMessageId or Rejected: it
+  has no vendor-specific implementation for them.
+- **TC_P_03.** The test sets the customData of both messages itself: `{"vendorId": "tzi.app", "customKey":
+  "custom_value"}`. Your CSMS accepts the StatusNotificationRequest with it, and the TransactionEventRequest with it at
+  the top level and in `transactionInfo`. The TransactionEventRequest starts a transaction (eventType Started, an EV
+  that is plugged in).
 
-| Parameter | Env Variable | Default Value | Used By |
-|-----------|-------------|---------------|---------|
-| Vendor ID | `CONFIGURED_VENDOR_ID` | `tzi.app` | TC_P_02 |
-| Message ID | `CONFIGURED_MESSAGE_ID` | `TestMessage` | TC_P_02 |
+## Trigger API
 
----
+The tests of block P call no endpoint of the trigger API
+([step 7 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-7--implement-the-trigger-api)).
 
-## CSMS Configuration Requirements Per Test
+## Boots, and what step 10 restores
 
-### Data Transfer to the CSMS (Use Case P02)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_P_02 | Rejected / Unknown VendorId / Unknown MessageId | Respond to `DataTransferRequest` | CSMS must respond with `DataTransferResponse` where `status` is `UnknownVendorId`, `UnknownMessageId`, or `Rejected`. The configured `vendorId` and `messageId` must **not** be recognized by the CSMS. **P02.FR.06, P02.FR.07** |
-
-### CustomData Handling
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_P_03 | Receive custom data | Respond to messages containing `customData` | CSMS must accept `StatusNotificationRequest` with `customData` and respond normally. CSMS must accept `TransactionEventRequest` with `customData` at both message level and `transactionInfo.customData` level, and respond normally |
-
----
-
-## CSMS Charging Point Setup Summary
-
-To run the full P test suite, configure the following in your CSMS:
-
-1. **Register Charging Point**
-   - ID: `CP_1`
-   - Security Profile: 1 (Basic Authentication)
-   - Password: `0123456789123456`
-
-2. **Hardware Topology**
-   - 1 EVSE (ID: `1`)
-   - 1 Connector per EVSE (ID: `1`)
-
-3. **Data Transfer (TC_P_02)**
-   - The configured `vendorId` (`tzi.app`) must **not** be implemented by the CSMS, so it returns `UnknownVendorId`, `UnknownMessageId`, or `Rejected`
-   - CSMS must handle `DataTransferRequest` and respond with a valid `DataTransferResponse`
-
-4. **CustomData Support (TC_P_03)**
-   - CSMS must accept and handle messages containing `customData` fields without errors
-   - CSMS must accept `StatusNotificationRequest` with `customData`
-   - CSMS must accept `TransactionEventRequest` with `customData` on both the message and `transactionInfo` levels
-
-5. **Boot Notification Handling**
-   - CSMS must respond with `status=Accepted` to `BootNotificationRequest`
+No test of block P boots the station, and none leaves a change that
+[step 10 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-10--reset-the-stations-before-a-rerun) restores.

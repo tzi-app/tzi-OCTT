@@ -1,12 +1,10 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_P_02_CSMS
-    Note over CS,CSMS: Data Transfer to the CSMS - Rejected / Unknown VendorId / Unknown MessageId
-
-    CS->>CSMS: 1. DataTransferRequest
-    Note right of CS: vendorId = <Configured vendorId><br/>messageId = <Configured messageId>
-
+    Note over CS,CSMS: TC_P_02 - Data Transfer to the CSMS - Rejected / Unknown VendorId / Unknown MessageId
+    Note over CS,CSMS: Use case: P02 | Requirements: P02.FR.06, P02.FR.07
+    Note over CS,CSMS: Before: N/a
+    CS->>CSMS: 1. DataTransferRequest [vendorId=CONFIGURED_VENDOR_ID, messageId=CONFIGURED_MESSAGE_ID]
     CSMS-->>CS: 2. DataTransferResponse
-    Note left of CSMS: status = UnknownVendorId OR<br/>UnknownMessageId OR Rejected
+    Note over CS,CSMS: Validation: status UnknownVendorId, UnknownMessageId or Rejected

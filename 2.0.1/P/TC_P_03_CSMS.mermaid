@@ -1,16 +1,14 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_P_03_CSMS
-    Note over CS,CSMS: CustomData - Receive custom data
-
-    CS->>CSMS: 1. StatusNotificationRequest
-    Note right of CS: customData = <customData>
-
+    Note over CS,CSMS: TC_P_03 - CustomData - Receive custom data
+    Note over CS,CSMS: Use case: N/a | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: customData: {vendorId: tzi.app, customKey: custom_value}
+    Note over CS,CSMS: Following the specification: the rest of both messages is that of an EV that is plugged in
+    CS->>CSMS: 1. StatusNotificationRequest [evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID, connectorStatus=Occupied, customData]
     CSMS-->>CS: 2. StatusNotificationResponse
-
-    CS->>CSMS: 3. TransactionEventRequest
-    Note right of CS: customData = <customData><br/>transactionInfo.customData = <customData>
-
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Started, triggerReason=CablePluggedIn, chargingState=EVConnected, evse, customData]
+    Note over CS,CSMS: 3. The TransactionEventRequest has the same customData in transactionInfo.customData
     CSMS-->>CS: 4. TransactionEventResponse
