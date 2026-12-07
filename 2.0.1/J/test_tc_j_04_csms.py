@@ -91,7 +91,7 @@ SIGNED_METER_VALUE = {
 ], indirect=True)
 async def test_tc_j_04(connection):
     """Clock-aligned Meter Values - Signed (J01.FR.21).
-    J01.FR.21: AlignedDataSignReadings is true The Charging Station SHALL retrieve signed meter values from components that support data signing and put them in the signedMeterValue field.
+    J01.FR.21: The Charging Station SHALL retrieve signed meter values from components that support data signing and put them in the signedMeterValue field.
         Precondition: AlignedDataSignReadings is true
     """
     assert connection.open

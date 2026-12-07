@@ -45,7 +45,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_12(connection):
     """Start transaction options - ParkingBayOccupied (E01.FR.01).
-    E01.FR.01: TxStartPoint contains: ParkingBayOccupancy AND Parking Bay Detector detects an "EV" AND No transaction has started yet The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
+    E01.FR.01: The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
         Precondition: TxStartPoint contains: ParkingBayOccupancy AND Parking Bay Detector detects an "EV" AND No transaction has started yet
     """
     assert connection.open

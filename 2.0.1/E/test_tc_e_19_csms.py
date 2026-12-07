@@ -61,7 +61,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_19(connection):
     """Stop transaction options - ParkingBayUnoccupied (E06.FR.01).
-    E06.FR.01: TxStopPoint contains: ParkingBayOccupancy AND Parking Bay Detector no longer detects the "EV" The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
+    E06.FR.01: The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
         Precondition: TxStopPoint contains: ParkingBayOccupancy AND Parking Bay Detector no longer detects the "EV"
     """
     assert connection.open

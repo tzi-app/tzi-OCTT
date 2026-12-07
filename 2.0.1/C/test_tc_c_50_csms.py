@@ -7,8 +7,6 @@ Requirement(s)      C07.FR.04
 Requirement Details:
     C07.FR.04: It SHALL respond with an AuthorizeResponse and SHALL include an authorization status value indicating acceptance or a reason for rejection.
         Precondition: If the CSMS receives an AuthorizeRequest.
-    an AuthorizeResponse and SHALL include an authorization status value
-    indicating acceptance or a reason for rejection.
 
 System under test   CSMS
 

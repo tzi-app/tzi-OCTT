@@ -89,7 +89,7 @@ CLOCK_ALIGNED_INTERVAL = int(os.environ['CLOCK_ALIGNED_METER_VALUES_INTERVAL'])
 ], indirect=True)
 async def test_tc_j_02(connection):
     """Clock-aligned Meter Values - Transaction ongoing (J01.FR.18).
-    J01.FR.18: When CSMS receives a MeterValuesRequest CSMS SHALL respond with MeterValuesResponse. Failing to respond with MeterValuesResponse might cause the Charging Station to try the same message again.
+    J01.FR.18: CSMS SHALL respond with MeterValuesResponse.
         Precondition: When CSMS receives a MeterValuesRequest
     """
     assert connection.open

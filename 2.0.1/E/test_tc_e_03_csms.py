@@ -57,7 +57,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_03(connection):
     """Local start transaction - Cable plugin first (E02.FR.02).
-    E02.FR.02: The TransactionEventRequest(eventType=Started) must contain the meter values that have been configured in SampledDataCtrlr.TxStartedMeasurands.
+    E02.FR.02: The CSMS SHALL send a TransactionEventResponse that includes an authorization status value.
         Precondition: E02.FR.01
     """
     assert connection.open

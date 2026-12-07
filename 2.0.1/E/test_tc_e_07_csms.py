@@ -54,7 +54,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_07(connection):
     """Stop transaction options - PowerPathClosed - Local stop (E06.FR.06).
-    E06.FR.06: TxStopPoint contains: PowerPathClosed AND ( Connection between Charging Station and EV is lost OR Authorization has ended or idToken is deauthorized ) The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
+    E06.FR.06: The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
         Precondition: TxStopPoint contains: PowerPathClosed AND ( Connection between Charging Station and EV is lost OR Authorization has ended or idToken is deauthorized )
     """
     assert connection.open

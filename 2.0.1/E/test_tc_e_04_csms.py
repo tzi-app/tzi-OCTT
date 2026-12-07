@@ -47,7 +47,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_04(connection):
     """Local start transaction - Authorization first (E03.FR.02).
-    E03.FR.02: The field idToken is provided once in the TransactionEventRequest that occurs when the authorization of the transaction has been ended.
+    E03.FR.02: The CSMS SHALL send a TransactionEventResponse that includes an authorization status.
         Precondition: E03.FR.01
     """
     assert connection.open

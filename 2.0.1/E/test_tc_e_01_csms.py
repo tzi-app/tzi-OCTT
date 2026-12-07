@@ -55,7 +55,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_01(connection):
     """Start transaction options - PowerPathClosed (E01.FR.05).
-    E01.FR.05: TxStartPoint contains: PowerPathClosed AND The EV Driver is authorized AND The Charging Station has connection with the EV AND No transaction has started yet on this EVSE. The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
+    E01.FR.05: The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
         Precondition: TxStartPoint contains: PowerPathClosed AND The EV Driver is authorized AND The Charging Station has connection with the EV AND No transaction has started yet on this EVSE
     """
     assert connection.open

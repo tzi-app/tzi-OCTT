@@ -81,7 +81,7 @@ TX_ENDED_METER_VALUES_INTERVAL = int(os.environ['TX_ENDED_METER_VALUES_INTERVAL'
 ], indirect=True)
 async def test_tc_j_10(connection):
     """Sampled Meter Values - EventType Ended (J02.FR.19).
-    J02.FR.19: When CSMS receives a TransactionEventRequest CSMS SHALL respond with TransactionEventResponse. Failing to respond with TransactionEventRespon se might cause the Charging Station to try the same message
+    J02.FR.19: CSMS SHALL respond with TransactionEventResponse.
         Precondition: When CSMS receives a TransactionEventRequest
     """
     assert connection.open

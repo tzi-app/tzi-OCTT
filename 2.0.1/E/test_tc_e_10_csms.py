@@ -50,7 +50,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_10(connection):
     """Start transaction options - Authorized - Local (E01.FR.03).
-    E01.FR.03: TxStartPoint contains: Authorized AND The EV Driver is authorized AND No transaction has started yet. The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
+    E01.FR.03: The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
         Precondition: TxStartPoint contains: Authorized AND The EV Driver is authorized AND No transaction has started yet
     """
     assert connection.open

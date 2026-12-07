@@ -82,7 +82,7 @@ TX_ENDED_METER_VALUES_INTERVAL = int(os.environ['TX_ENDED_METER_VALUES_INTERVAL'
 ], indirect=True)
 async def test_tc_j_03(connection):
     """Clock-aligned Meter Values - EventType Ended (J01.FR.18).
-    J01.FR.18: When CSMS receives a MeterValuesRequest CSMS SHALL respond with MeterValuesResponse. Failing to respond with MeterValuesResponse might cause the Charging Station to try the same message again.
+    J01.FR.18: CSMS SHALL respond with MeterValuesResponse.
         Precondition: When CSMS receives a MeterValuesRequest
     """
     assert connection.open

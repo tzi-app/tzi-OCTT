@@ -62,7 +62,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_53(connection):
     """Reset Sequence Number - CSMS accepting seqNo = 0 (E01.FR.07).
-    E01.FR.07: When a TransactionEventRequest has to be created The Charging Station SHALL set the message’s seqNo field as specified in Sequence Number Generation.
+    E01.FR.07: The Charging Station SHALL set the message’s seqNo field as specified in Sequence Number Generation.
         Precondition: When a TransactionEventRequest has to be created
     """
     assert connection.open

@@ -70,9 +70,9 @@ CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 ], indirect=True)
 async def test_tc_e_21(connection):
     """Stop transaction options - StopAuthorized - Remote (E06.FR.03, F03.FR.01).
-    E06.FR.03: TxStopPoint contains: Authorized AND EV Driver is authorized to stop a transaction. The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
+    E06.FR.03: The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
         Precondition: TxStopPoint contains: Authorized AND EV Driver is authorized to stop a transaction.
-    F03.FR.01: When the CSMS receives a remote stop transaction trigger (For example when terminating using a smartphone app, exceeding a (non local) prepaid credit.) The CSMS SHALL send a RequestStopTransactionRequest to the Charging Station with the transactionId of the transaction.
+    F03.FR.01: The CSMS SHALL send a RequestStopTransactionRequest to the Charging Station with the transactionId of the transaction.
         Precondition: When the CSMS receives a remote stop transaction trigger (For example when terminating using a smartphone app, exceeding a (non local) prepaid credit.)
     """
     assert connection.open

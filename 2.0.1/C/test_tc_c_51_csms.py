@@ -7,7 +7,6 @@ Requirement(s)      C07.FR.16
 Requirement Details:
     C07.FR.16: CSMS SHALL return an AuthorizationResponse containing a certificateStatus = CertificateRevoked and an idTokenInfo.status = Invalid
         Precondition: C07.FR.04 AND the certificate chain (provided in certificate or iso15118CertificateHashData) has been revoked
-    return certificateStatus=CertificateRevoked and idTokenInfo.status=Invalid.
 
 System under test   CSMS
 

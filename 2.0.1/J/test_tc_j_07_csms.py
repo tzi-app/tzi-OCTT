@@ -66,7 +66,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_j_07(connection):
     """Sampled Meter Values - EventType Started - EVSE known (J02.FR.19).
-    J02.FR.19: When CSMS receives a TransactionEventRequest CSMS SHALL respond with TransactionEventResponse. Failing to respond with TransactionEventRespon se might cause the Charging Station to try the same message
+    J02.FR.19: CSMS SHALL respond with TransactionEventResponse.
         Precondition: When CSMS receives a TransactionEventRequest
     """
     assert connection.open

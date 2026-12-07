@@ -57,9 +57,9 @@ CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 ], indirect=True)
 async def test_tc_e_30(connection):
     """Check Transaction status - ongoing without message in queue (E14.FR.02, E14.FR.05).
-    E14.FR.02: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND The transaction with that transactionId has not stopped yet The Charging Station’s response SHALL have ongoingIndicator = true. E. Transactions
+    E14.FR.02: The Charging Station’s response SHALL have ongoingIndicator = true.
         Precondition: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND The transaction with that transactionId has not stopped yet
-    E14.FR.05: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND It has no transaction-related messages to be delivered about the transaction with that transactionId The Charging Station’s response SHALL have messagesInQueue = false.
+    E14.FR.05: The Charging Station’s response SHALL have messagesInQueue = false.
         Precondition: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND It has no transaction-related messages to be delivered about the transaction with that transactionId
     """
     assert connection.open

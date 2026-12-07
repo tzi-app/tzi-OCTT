@@ -90,7 +90,7 @@ SIGNED_METER_VALUE = {
 ], indirect=True)
 async def test_tc_j_11(connection):
     """Sampled Meter Values - Signed (J02.FR.21).
-    J02.FR.21: SampledDataSignReadings is true The Charging Station SHALL retrieve signed meter values from components that support data signing and put them in the signedMeterValue field.
+    J02.FR.21: The Charging Station SHALL retrieve signed meter values from components that support data signing and put them in the signedMeterValue field.
         Precondition: SampledDataSignReadings is true
     """
     assert connection.open

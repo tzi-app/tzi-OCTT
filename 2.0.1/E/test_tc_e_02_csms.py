@@ -55,7 +55,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_02(connection):
     """Start transaction options - EnergyTransfer (E01.FR.06).
-    E01.FR.06: TxStartPoint contains: EnergyTransfer AND Energy flow starts AND No transaction has started yet on this EVSE The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
+    E01.FR.06: The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
         Precondition: TxStartPoint contains: EnergyTransfer AND Energy flow starts AND No transaction has started yet on this EVSE
     """
     assert connection.open

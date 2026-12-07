@@ -54,7 +54,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_15(connection):
     """Stop transaction options - StopAuthorized - Local (E06.FR.03).
-    E06.FR.03: TxStopPoint contains: Authorized AND EV Driver is authorized to stop a transaction. The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
+    E06.FR.03: The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
         Precondition: TxStopPoint contains: Authorized AND EV Driver is authorized to stop a transaction.
     """
     assert connection.open

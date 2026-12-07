@@ -55,7 +55,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_16(connection):
     """Stop transaction options - Deauthorized - Invalid idToken (E06.FR.04, E01.FR.11, E01.FR.12).
-    E06.FR.04: TxStopPoint contains: Authorized AND CSMS returns a non-valid idTokenInfo in a TransactionEventResponse. The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS. See use case E05 - Start Transaction - Id not Accepted.
+    E06.FR.04: See use case E05 - Start Transaction - Id not Accepted,
         Precondition: TxStopPoint contains: Authorized AND CSMS returns a non-valid idTokenInfo in a TransactionEventResponse
     E01.FR.11: The CSMS SHALL verify the validity of the identifier in TransactionEventRequest.
         Precondition: E01.FR.10

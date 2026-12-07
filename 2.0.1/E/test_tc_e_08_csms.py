@@ -56,7 +56,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_08(connection):
     """Stop transaction options - EnergyTransfer stopped - StopAuthorized (E06.FR.07).
-    E06.FR.07: TxStopPoint contains: EnergyTransfer AND Energy transfer stops The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
+    E06.FR.07: The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
         Precondition: TxStopPoint contains: EnergyTransfer AND Energy transfer stops
     """
     assert connection.open

@@ -72,9 +72,9 @@ CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 @pytest.mark.asyncio
 async def test_tc_e_31():
     """Check Transaction status - ended with message in queue (E14.FR.03, E14.FR.04).
-    E14.FR.03: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND The transaction with that transactionId has stopped The Charging Station’s response SHALL have ongoingIndicator = false.
+    E14.FR.03: The Charging Station’s response SHALL have ongoingIndicator = false.
         Precondition: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND The transaction with that transactionId has stopped
-    E14.FR.04: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND It has transaction-related messages to be delivered about the transaction with that transactionId The Charging Station’s response SHALL have messagesInQueue = true.
+    E14.FR.04: The Charging Station’s response SHALL have messagesInQueue = true.
         Precondition: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND It has transaction-related messages to be delivered about the transaction with that transactionId
     """
     # This test manages its own WebSocket because it disconnects and reconnects

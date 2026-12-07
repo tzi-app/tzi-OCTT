@@ -59,7 +59,7 @@ CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 ], indirect=True)
 async def test_tc_e_26(connection):
     """Disconnect cable on EV-side - Suspend transaction (E10.FR.01).
-    E10.FR.01: If StopTxOnEVSideDisconnect = false AND Cable not permanently attached The Connector SHALL remain locked at the Charging Station until the EV Driver presents the IdToken.
+    E10.FR.01: The Connector SHALL remain locked at the Charging Station until the EV Driver presents the IdToken.
         Precondition: If StopTxOnEVSideDisconnect = false AND Cable not permanently attached
     """
     assert connection.open
