@@ -361,9 +361,11 @@ async def test_tc_a_19(initial_security_profile):
         cp = TziChargePoint(cp_id, ws)
         start_task = asyncio.create_task(cp.start())
 
-        # SP3 requires serialNumber matching certificate CN (B01.FR.12)
+        # Security profile 3: the CSMS checks the serialNumber against the CN of the certificate, and closes the
+        # connection when they differ (B01.FR.11, B01.FR.12). The renewed certificate has the station's serial
+        # number as its CN (A00.FR.511).
         if new_security_profile == 3:
-            boot_response = await cp.send_boot_notification_with_serial(cp_id)
+            boot_response = await cp.send_boot_notification_with_serial(station_serial_number())
         else:
             boot_response = await cp.send_boot_notification()
         assert boot_response.status == RegistrationStatusEnumType.accepted
