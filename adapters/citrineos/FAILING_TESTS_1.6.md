@@ -1,7 +1,7 @@
 # Why OCPP 1.6 tests fail against CitrineOS
 
-In the full run of 2026-12-06 (21:57 - 22:04) against CitrineOS v2.1.0, with tzi-OCTT 6dab240 and the adapter of
-this directory, 56 of the 76 OCPP 1.6 tests pass and 20 fail. All 20 fail on CitrineOS: 18 on features it lacks over
+In the full run of 2026-12-07 (12:20 - 12:31) against CitrineOS v2.1.0, with the tzi-OCTT and the adapter of this
+commit, 56 of the 76 OCPP 1.6 tests pass and 20 fail, the same as in the run of 2026-12-06. All 20 fail on CitrineOS: 18 on features it lacks over
 OCPP 1.6 (it has most of them over 2.0.1), and 2 on a bug. None fails on tzi-OCTT or on the setup here. The
 [README](README.md#result) sums up the three suites.
 

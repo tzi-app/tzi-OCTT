@@ -42,8 +42,8 @@ MESSAGE_CONTROLS = {
     'clear-variable-monitoring': 'ClearVariableMonitoring',
 }
 
-# set-items-per-message keys -> instance of DeviceDataCtrlr.ItemsPerMessage
-ITEMS_PER_MESSAGE = {'get_variables': 'GetVariables', 'set_variables': 'SetVariables', 'get_report': 'GetReport'}
+# CitrineOS's WebSocket servers, as docker-compose.override.yml gives them to it: a list of {id, port, ...}
+WEBSOCKET_SERVERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'websocket-servers.json')
 
 UNSUPPORTED = {
     'set-security-profile':
@@ -150,8 +150,10 @@ class Bridge:
             return self.update_basic_auth_password(station)
         if endpoint == 'set-pending-boot':
             return self.set_pending_boot(station, body)
-        if endpoint == 'set-items-per-message' and version == '2.0.1':
-            return self.set_items_per_message(station, body)
+        if endpoint == 'delete-certificate' and version == '2.0.1':
+            return self.delete_certificate(version, station, body)
+        if endpoint == 'set-master-pass-group-id' and version == '2.0.1':
+            return self.set_master_pass_group_id(version, station)
         if endpoint in UNSUPPORTED:
             return 501, {'error': UNSUPPORTED[endpoint]}
         return 404, {'error': f'Not an endpoint of the OCPP {version} trigger API: {endpoint}'}
@@ -164,6 +166,12 @@ class Bridge:
         if path is None:
             return 501, {'error': f'CitrineOS has no endpoint that sends {action} over OCPP {version}'}
         query = {'identifier': station, 'tenantId': self.tenant_id}
+        if action == 'SetNetworkProfile':
+            # CitrineOS records the network profile of a configuration slot, through which it refuses lower security
+            # profiles after an upgrade, only when it is told which of its WebSocket servers the profile points to.
+            server = _websocket_server_id(((payload or {}).get('connectionData') or {}).get('ocppCsmsUrl'))
+            if server is not None:
+                query['websocketServerConfigId'] = server
         return self._send_and_wait(f'{action} to {station}', path, query, payload)
 
     def _send_and_wait(self, what, path, query, payload):
@@ -235,26 +243,34 @@ class Bridge:
             return 502, {'error': f'CitrineOS refused the boot configuration (HTTP {status})', 'citrineos': result}
         return 200, {'status': boot_status}
 
-    def set_items_per_message(self, station, body):
-        """Writes DeviceDataCtrlr.ItemsPerMessage into the station's device model in CitrineOS, as a report of
-        the station would. CitrineOS splits its requests by what it finds there."""
-        written = {}
-        for key, instance in ITEMS_PER_MESSAGE.items():
-            if key not in body:
-                continue
-            report = {
-                'component': {'name': 'DeviceDataCtrlr'},
-                'variable': {'name': 'ItemsPerMessage', 'instance': instance},
-                'variableAttribute': [{'type': 'Actual', 'value': str(body[key]), 'mutability': 'ReadOnly'}],
-                'variableCharacteristics': {'dataType': 'integer', 'supportsMonitoring': False},
-            }
-            status, result = self.citrine.call(
-                'PUT', '/commands/provisionStationVariables',
-                {'tenantId': self.tenant_id, 'ocppConnectionName': station, 'setOnCharger': False}, report)
-            if status >= 400 or not (isinstance(result, dict) and result.get('success')):
-                return 502, {'error': f'CitrineOS did not store ItemsPerMessage {instance}', 'citrineos': result}
-            written[instance] = body[key]
-        return 200, {'itemsPerMessage': written}
+    def delete_certificate(self, version, station, body):
+        """M04 (TC_M_20, TC_M_21), as an operator of CitrineOS deletes a certificate: CitrineOS asks the station for
+        its installed certificates of the type (GetInstalledCertificateIdsRequest), and then deletes the one the
+        station reported, with the certificateHashData of its answer (DeleteCertificateRequest, M04.FR.07). Returns
+        the station's answer to the DeleteCertificateRequest."""
+        certificate_type = (body or {}).get('certificateType')
+        if not certificate_type:
+            return 400, {'error': 'Missing certificateType'}
+        status, installed = self.send_message(version, station, 'GetInstalledCertificateIds',
+                                              {'certificateType': [certificate_type]})
+        if status != 200:
+            return status, installed
+        chains = (installed.get('certificateHashDataChain') if isinstance(installed, dict) else None) or []
+        hash_data = next((chain.get('certificateHashData') for chain in chains
+                          if chain.get('certificateType') == certificate_type), None)
+        if hash_data is None:
+            return 409, {'error': f'{station} reported no installed {certificate_type}', 'station': installed}
+        return self.send_message(version, station, 'DeleteCertificate', {'certificateHashData': hash_data})
+
+    def set_master_pass_group_id(self, version, station):
+        """C16 (TC_C_47 - TC_C_49, errata 2026-09, 6.3.1): CitrineOS sets its master pass group on the station, a
+        SetVariablesRequest for AuthCtrlr.MasterPassGroupId. The group is that of the master pass idToken in
+        CitrineOS, MASTERPASS_GROUP_ID, as provision.py stores it."""
+        return self.send_message(version, station, 'SetVariables', {'setVariableData': [{
+            'component': {'name': 'AuthCtrlr'},
+            'variable': {'name': 'MasterPassGroupId'},
+            'attributeValue': self.settings['MASTERPASS_GROUP_ID'],
+        }]})
 
     def set_basic_auth_password(self, body):
         """Stores a password for the station. setOnCharger true: it is already set on the station, so
@@ -359,6 +375,17 @@ class Bridge:
         return self.hasura.query(
             'query ($where: Authorizations_bool_exp!) { Authorizations(where: $where) { id } }',
             {'where': where})['Authorizations']
+
+
+def _websocket_server_id(url):
+    """The id of CitrineOS's WebSocket server that a station reaches at url: the one on the URL's port, or None."""
+    try:
+        port = urllib.parse.urlparse(url or '').port
+        with open(WEBSOCKET_SERVERS) as file:
+            servers = json.load(file)
+    except (OSError, ValueError):
+        return None
+    return next((str(server['id']) for server in servers if port is not None and server.get('port') == port), None)
 
 
 def _camel_case(kebab):

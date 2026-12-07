@@ -1,41 +1,34 @@
 # Why OCPP 2.0.1 tests fail against CitrineOS
 
-In the full run of 2026-12-06 (22:04 - 22:20) against CitrineOS v2.1.0, with tzi-OCTT 6dab240 and the adapter of
-this directory, 242 of the 254 OCPP 2.0.1 test results pass and 12 fail, all on CitrineOS: 4 on features it lacks and
-8 on bugs. None fails on tzi-OCTT or on the setup here. The [README](README.md#result) sums up the three suites.
+In the full run of 2026-12-07 (12:07 - 12:20) against CitrineOS v2.1.0, with the tzi-OCTT and the adapter of this
+commit, 238 of the 254 OCPP 2.0.1 test results pass and 16 fail. 14 fail on CitrineOS: 4 on features it lacks and 10
+on bugs. 2 fail on Hubject's test service, which CitrineOS uses for V2G certificates: its TLS certificate has expired.
+None fails on tzi-OCTT or on the setup here. The [README](README.md#result) sums up the three suites.
 
 A reason has the same number in the three reports; this one has the reasons of the 2.0.1 suite. They give
 the evidence: the bridge log, the CitrineOS log (`docker logs`; times are local, UTC+2), CitrineOS's source (paths
 under `packages/` of citrineos-core v2.1.0), the OCPP 2.0.1 specification (Part 2) and its test cases (Part 6). Most of
-it comes from the runs of 2026-12-05, which failed these tests at the same step as the run of 2026-12-06.
+it comes from the runs of 2026-12-05 and 2026-12-06, which failed these tests at the same step as the run of
+2026-12-07.
 
 | Test | Name | Fails at | Reason | Kind |
 |---|---|---|---|---|
-| TC_A_19 | Upgrade Charging Station Security Profile - Accepted | Its first trigger, set-security-profile | 5. No record of a station's security profile | Missing in CitrineOS |
 | TC_K_02 | Set Charging Profile - TxProfile without ongoing transaction on the specified EVSE | Step 1, SetChargingProfileRequest | 8. No TxProfile for an unknown transaction | Missing in CitrineOS |
 | TC_C_52 | Authorization using Contract Certificates 15118 - Online - Central contract certificate validation - Accepted | The OCSP request | 11. V2G roots from Hubject only | Missing in CitrineOS |
 | TC_M_28 | Certificate Update EV - Success | Step 2, Get15118EVCertificateResponse | 12. An ISO 15118 update sent as an installation | Missing in CitrineOS |
 | TC_C_50 | Authorization using Contract Certificates 15118 - Online - Local contract certificate validation - Accepted | The OCSP request | 16. OCSP request with a negative serial number | CitrineOS bug |
 | TC_C_51 | Authorization using Contract Certificates 15118 - Online - Local contract certificate validation - Rejected | The OCSP request | 16. OCSP request with a negative serial number | CitrineOS bug |
 | TC_K_05 | Clear Charging Profile - With chargingProfileId | ReportChargingProfilesRequest, before the ClearChargingProfile | 17. Schedule ids that collide in its database | CitrineOS bug |
+| TC_K_52 | EMS Control - Set / Update External Charging Limit (not on a transaction) - ChargingStationExternalConstraints in report | Step 3, ReportChargingProfilesRequest | 17. Schedule ids that collide in its database | CitrineOS bug |
 | TC_K_58 | Renegotiating a Charging Schedule - Initiated by CSMS | SetChargingProfileRequest of the renegotiation | 17. Schedule ids that collide in its database | CitrineOS bug |
 | TC_K_59 | Renegotiating a Charging Schedule - Initiated by CSMS - Send NotifyEVChargingNeeds | SetChargingProfileRequest of the renegotiation | 17. Schedule ids that collide in its database | CitrineOS bug |
+| TC_K_70 | Set Charging Profile - Multiple Profiles | Step 3, the second SetChargingProfileRequest | 17. Schedule ids that collide in its database | CitrineOS bug |
 | TC_K_55 | Charging with load leveling based on High Level Communication - EV charging profile exceeds limits | Step 6, NotifyEVChargingScheduleResponse | 19. Accepts an EV schedule over its limits | CitrineOS bug |
 | TC_I_01 | Show EV Driver running total cost during charging - costUpdatedRequest | Step 9, after the first meter value | 20. No running cost after a reading without energy | CitrineOS bug |
 | TC_O_28 | Set Display Message - Specific transaction - Remove message after EndTime | Step 1, SetDisplayMessageRequest | 21. Adds a startDateTime | CitrineOS bug |
-
-## 5. Security profile upgrade: CitrineOS keeps no record of a station's security profile
-
-**Test:** TC_A_19, from security profile 2 to 3.
-
-**What happened:** the test starts with the trigger API's `set-security-profile`, to have the CSMS record profile 2
-for `CP202_SP2`. The bridge answered 501: "CitrineOS cannot record a security profile for a station: it takes the
-profile from the WebSocket port the station connects to, and refuses lower profiles only through the network
-profiles that a SetNetworkProfile flow records" (05:18:08).
-
-**Why:** CSMS_SETUP.md defines `set-security-profile` as "Records that the station now uses that profile, as after a
-completed upgrade, and refuses lower profiles from it". CitrineOS has no such operation. The test needs it after the
-upgrade as well, for the refusal of profile 2, and at its end.
+| TC_A_13 | Update Charging Station Certificate by request of CSMS - Success - Combined Certificate | Step 5, CertificateSignedRequest | 26. A combined certificate signed as a Charging Station certificate only | Missing in CitrineOS |
+| TC_A_12 | Update Charging Station Certificate by request of CSMS - Success - V2G Certificate | Step 5, the CertificateSignedRequest that CitrineOS did not send | 27. Hubject's test service has an expired certificate | External |
+| TC_M_26 | Certificate Installation EV - Success | Step 2, Get15118EVCertificateResponse | 27. Hubject's test service has an expired certificate | External |
 
 ## 8. TxProfile without a transaction: CitrineOS does not send it
 
@@ -77,6 +70,9 @@ installation request does not match to the specification" (2026-12-05 21:10:52.6
 installation endpoint (`getSignedContractData` in `ocpp/src/services/certificate/client/hubject.ts`, which sends it as
 `certificateInstallationReq`).
 
+In the run of 2026-12-07 CitrineOS did not get as far as Hubject's answer: Hubject's TLS certificate has expired
+(section 27), and CitrineOS answered Failed at the same step.
+
 ## 16. OCSP: CitrineOS writes the serial number of the contract certificate as a negative number
 
 **Tests:** TC_C_50 and TC_C_51. The station sends the hash data of its contract certificate chain in an
@@ -93,11 +89,11 @@ INTEGER it needs a leading zero byte. CitrineOS passes the hexadecimal string to
 (`sbjsn: reqData.serialNumber` in `createOcspRequest`, `ocpp/src/services/certificate/certificate-util.ts`), and the
 INTEGER comes out negative: -77D3... is 882C... read as a signed 128-bit number. No responder knows a certificate with
 a negative serial (RFC 5280 has positive serial numbers). TC_M_24, where the station sends the OCSP request itself,
-passes.
+passes. The run of 2026-12-07 failed both tests the same way.
 
 ## 17. Schedule ids that collide in CitrineOS's database
 
-**Tests:** TC_K_05, TC_K_58 and TC_K_59.
+**Tests:** TC_K_05, TC_K_52, TC_K_58, TC_K_59 and TC_K_70.
 
 **What happened:** after CitrineOS's GetChargingProfilesRequest, the station reported its TxDefaultProfile (id 100, with
 schedule id 1) in a ReportChargingProfilesRequest. CitrineOS answered with a CALLERROR InternalError, "Validation error"
@@ -106,6 +102,12 @@ went the same way (16:50:38). In that run TC_K_58 and TC_K_59 got to their reneg
 carried parameters (tzi-OCTT 1a368a8). CitrineOS refused to send the SetChargingProfileRequest
 that the test asked for, a TxProfile with schedule id 1, with HTTP 500 "Validation error" (bridge log, 16:52:13 and
 16:52:31; the bridge answered 502).
+
+The run of 2026-12-07 went the same way, and two more tests met the same key. TC_K_52's station reported its
+ChargingStationExternalConstraints profile, also with schedule id 1, and CitrineOS answered with the same CALLERROR
+(12:16:04). In TC_K_70 CitrineOS sent the first of the two profiles the test asked for, a TxDefaultProfile with schedule
+id 1. It refused to send the second, a ChargingStationMaxProfile with another profile id and the same schedule id, with
+HTTP 500 "Validation error" (bridge log, 12:16:25).
 
 **Why:** CitrineOS keys the charging schedules it stores by station and schedule id (the unique key
 `stationName_tenantId_id` in `dal/src/models/charging-profile/charging-schedule.ts`). It already stored a schedule
@@ -164,7 +166,8 @@ directly"), so the meaning is close, but the request is not the one asked for.
 
 ## 24. Clearing monitors: CitrineOS acts before it stores the station's limit
 
-**Test:** TC_N_18.
+**Tests:** TC_N_18, and TC_B_08 (Get Variables - limit to maximum number of values) on the same cause. Both passed in
+the run of 2026-12-07.
 
 **What happened:** the test had CitrineOS read `MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring]`, which the
 station gave as 3 (05:32:06), and then clear 4 monitors. CitrineOS sent the 4 ids in one
@@ -175,5 +178,41 @@ Charging Station via: `ItemsPerMessageClearVariableMonitoring` and `BytesPerMess
 answers a trigger with the station's answer before it stores what the answer says (README, "Known limitations"). The
 clear request, the same second, found no limit yet. The test passes at times.
 
-TC_N_18 passed in the run of 2026-12-06: CitrineOS does not always lose the race. In the 2.1 suite, TC_B_08 fails on
-the same cause.
+TC_N_18 passed in the runs of 2026-12-06 and 2026-12-07: CitrineOS does not always lose the race. TC_B_08 has CitrineOS
+read `DeviceDataCtrlr.ItemsPerMessage[GetVariables]` (its Configuration State: "Configure (using getVariablesRequest)")
+and then ask for 5 variables. In an earlier run of 2026-12-07 CitrineOS sent the read at 10:31:48.230, got the
+station's 4 at .260, and called the trigger back at .261, but its handler only began to store the value at .263; the
+next request, at .272, found no limit, and CitrineOS asked for the 5 variables in one GetVariablesRequest (B06.FR.05:
+"The CSMS SHALL NOT send more GetVariableData elements in a GetVariablesRequest than reported by the Charging Station
+via ItemsPerMessageGetVariables"). In the 2.1 suite, TC_B_08 fails on the same cause.
+
+## 26. Combined certificate: CitrineOS signs it as a Charging Station certificate only
+
+**Test:** TC_A_13. Part 6 has no TC_A_13_CSMS; tzi-OCTT describes this test from the specification. The CSMS triggers
+SignCombinedCertificate, and the station sends a SignCertificateRequest without certificateType: "When omitted the
+certificate is to be used for both the 15118 connection (if implemented) and the Charging Station to CSMS connection"
+(SignCertificateRequest).
+
+**What happened:** CitrineOS signed the CSR with its CSMS CA, the tests' `certs/ca.pem` (O=TZI Test, CN=Test CSMS Root
+CA), and the test failed at step 5: "The certificate chain is not signed by the configured root certificate (CN=V2G
+Root CA QA G1, DC=V2G, O=Hubject GmbH, C=DE)" (trigger at 12:07:59).
+
+**Why:** CitrineOS treats a CSR without certificateType as one for a Charging Station certificate
+(`certificateType ?? CertificateSigningUseEnum.ChargingStationCertificate` in
+`ocpp/src/handlers/requests/2/sign-certificate-request-ocpp-2-handler.ts`). The certificate is then outside the V2G
+hierarchy and cannot serve the ISO 15118 connection. Step 5 applies the tool validation of the official TC_A_12 to the
+certificate's V2G side: "signed by the V2G Root or SubCA certificate from the configured V2G certificate chain".
+
+## 27. Hubject's test service: its TLS certificate has expired
+
+**Tests:** TC_A_12 and TC_M_26, and TC_M_28 (section 12). This is not a failure of CitrineOS, nor of tzi-OCTT or the
+setup here.
+
+**What happened:** CitrineOS has V2G certificates signed, and gets contract data, through Hubject's test service
+(`open.plugncharge-test.hubject.com`). Its TLS server certificate (CN plugncharge-qa.hubject.com) expired on 2026-12-06
+at 23:59:59 UTC, and CitrineOS's calls fail with "certificate has expired" (11 times in its log of the runs of
+2026-12-07). In TC_A_12 CitrineOS sent no CertificateSignedRequest, and the test timed out at step 5; in TC_M_26 it
+answered the Get15118EVCertificateRequest with Failed. Both tests passed in the run of 2026-12-06.
+
+**Why:** CitrineOS's V2G certificate authority and CPS can only be Hubject (README, "Hubject's V2G root"). The tests
+pass again once Hubject renews its certificate.

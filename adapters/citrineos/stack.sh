@@ -41,6 +41,9 @@ case "${1:-up}" in
   up)
     prepare_certs
     compose up -d --wait citrine graphql-engine test-system-ports
+    # The port forwarder shares the network of the citrine container, and a restart of that container cuts it off:
+    # restart it, so that it forwards in the network of the citrine container that runs now.
+    compose restart test-system-ports
     echo "CitrineOS is up: REST API http://localhost:8080 (Swagger /docs), WebSocket 8082 (SP1), 8443 (SP2), 8444 (SP3)," \
       "8445 (SP2, RSA certificate), 8446 (SP3, RSA certificate)"
     ;;

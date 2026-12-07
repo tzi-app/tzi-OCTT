@@ -1,16 +1,18 @@
 # Why OCPP 2.1 tests fail against CitrineOS
 
-In the full run of 2026-12-06 (22:20 - 22:41) against CitrineOS v2.1.0, with tzi-OCTT 6dab240 and the adapter of
-this directory, 263 of the 333 OCPP 2.1 test results pass, 1 is skipped (TC_Q_102, which the errata of 2026-09
-removed) and 69 fail, all on CitrineOS: 30 on features it lacks over OCPP 2.1, and 39 on bugs. 17 of the bugs are one:
-its OCPP 2.1 endpoints accept only the values of OCPP 2.0.1 (reason 15). None fails on tzi-OCTT or on the setup here.
-The [README](README.md#result) sums up the three suites.
+In the full run of 2026-12-07 (12:31 - 12:55) against CitrineOS v2.1.0, with the tzi-OCTT and the adapter of this
+commit, 261 of the 333 OCPP 2.1 test results pass, 1 is skipped (TC_Q_102, which the errata of 2026-09 removed) and 71
+fail. 69 fail on CitrineOS: 30 on features it lacks over OCPP 2.1, and 39 on bugs. 17 of the bugs are one: its OCPP
+2.1 endpoints accept only the values of OCPP 2.0.1 (reason 15). 2 fail on Hubject's test service, which CitrineOS uses
+for V2G certificates: its TLS certificate has expired (reason 27). None fails on tzi-OCTT or on the setup here. The
+[README](README.md#result) sums up the three suites.
 
 A reason has the same number in the three reports; this one has the reasons of the 2.1 suite. Many are those
 of the 2.0.1 suite, explained in [FAILING_TESTS_2.0.1.md](FAILING_TESTS_2.0.1.md) under the same number. They give the
 evidence: the bridge log, the CitrineOS log (`docker logs`; times are local, UTC+2), CitrineOS's source (paths under
 `packages/` of citrineos-core v2.1.0), the OCPP 2.1 specification (Part 2) and its test cases (Part 6). Most of it
-comes from the run of 2026-12-05 (05:47 - 06:09), which failed these tests at the same step as the run of 2026-12-06.
+comes from the run of 2026-12-05 (05:47 - 06:09), which failed these tests at the same step as the runs of 2026-12-06
+and 2026-12-07.
 
 | Test | Name | Fails at | Reason | Kind |
 |---|---|---|---|---|
@@ -82,6 +84,8 @@ comes from the run of 2026-12-05 (05:47 - 06:09), which failed these tests at th
 | TC_O_28 | Set Display Message - Specific transaction - Remove message after EndTime | SetDisplayMessageRequest | 21. Adds a startDateTime | CitrineOS bug |
 | TC_C_131 | Ad hoc payment via static or dynamic QR code - success | RequestStartTransactionRequest | 23. No schema for NotifyWebPaymentStarted | CitrineOS bug |
 | TC_B_08 | Get Variables - limit to maximum number of values | The number of GetVariablesRequests | 24. Acts before it stores the station's limit | CitrineOS bug |
+| TC_A_12 | Update Charging Station Certificate by request of CSMS - Success - V2G Certificate | The CertificateSignedRequest that CitrineOS did not send | 27. Hubject's test service has an expired certificate | External |
+| TC_M_26 | Certificate Installation EV - Success | Get15118EVCertificateResponse | 27. Hubject's test service has an expired certificate | External |
 | TC_E_108 | Transactions with fixed cost, energy or time - CS calculates costs and specifies limit | TransactionEventResponse.transactionLimit | 25. Echoes the station's own limit | CitrineOS bug |
 
 ## 5. Security profile upgrade: CitrineOS keeps no record of a station's security profile
@@ -311,3 +315,11 @@ cause is that of TC_N_18 in the 2.0.1 suite ([FAILING_TESTS_2.0.1.md](FAILING_TE
 limit in the station's event (`syncTransactionLimitToResponse` in
 `ocpp/src/handlers/requests/2/transaction-event-request-ocpp-2-handler.ts`, which compares the four fields one by
 one). The limit it sent back is the station's own, maxCost 2, so it took two equal limits for different ones.
+
+## 27. Hubject's test service: its TLS certificate has expired
+
+**Tests:** TC_A_12 and TC_M_26. As in the 2.0.1 suite ([FAILING_TESTS_2.0.1.md](FAILING_TESTS_2.0.1.md), section 27):
+Hubject's TLS certificate expired on 2026-12-06 at 23:59:59 UTC, CitrineOS's calls to it fail with "certificate has
+expired", and CitrineOS sent no CertificateSignedRequest in TC_A_12 ("The CSMS did not send CertificateSignedRequest
+within 30 s") and answered TC_M_26 with Failed. Both passed in the run of 2026-12-06. Not a failure of CitrineOS, nor
+of tzi-OCTT or the setup here.
