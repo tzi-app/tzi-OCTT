@@ -1,24 +1,27 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_A_13_CSMS
-    Note over CS,CSMS: Update CS Certificate - Success - Combined Certificate
-    Note over CS,CSMS: Prerequisite: CSMS supports security profile 3 and ISO 15118
-
-    CSMS->>CS: 1. TriggerMessageRequest
-    Note left of CSMS: requestedMessage: SignCombinedCertificate
-
-    CS-->>CSMS: 2. TriggerMessageResponse (status: Accepted)
-    Note over CS: Validation: status must be Accepted
-
-    CS->>CSMS: 3. SignCertificateRequest
-    Note right of CS: csr: <Configured CSR>
-
-    CSMS-->>CS: 4. SignCertificateResponse (status: Accepted)
-    Note over CSMS: Validation: status must be Accepted
-
-    CSMS->>CS: 5. CertificateSignedRequest
-    Note left of CSMS: certificateChain: <Certificate generated<br/>from CSR, signed by V2G Root or SubCA>
-
-    CS-->>CSMS: 6. CertificateSignedResponse (status: Accepted)
+    Note over CS,CSMS: TC_A_13 - Update Charging Station Certificate by request of CSMS - Success - Combined Certificate
+    Note over CS,CSMS: No official test case: described from the specification (A02, F06, A02.FR.08), as TC_A_11 has it
+    Note over CS,CSMS: Use case: A02, F06 | Requirements: A02.FR.11, F06.FR.01
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: The station CP201_SP3 is connected with security profile 3 at CSMS_ADDRESS_SP3 (else CSMS_ADDRESS), with its client certificate TLS_CLIENT_CERT
+    Note over CS,CSMS: Manual Action (trigger API: trigger-message, requestedMessage SignCombinedCertificate)
+    CSMS->>CS: 1. TriggerMessageRequest [requestedMessage=SignCombinedCertificate]
+    Note over CS,CSMS: Validation: requestedMessage SignCombinedCertificate (F06.FR.01)
+    CS-->>CSMS: 2. TriggerMessageResponse [status=Accepted]
+    CS->>CSMS: 3. SignCertificateRequest [csr, no certificateType]
+    Note over CS,CSMS: csr: the CSR of a new key pair, with CN the station's serial number, the CN of TLS_CLIENT_CERT
+    Note over CS,CSMS: and C, O and OU CONFIGURED_CSR_COUNTRY, CONFIGURED_CSR_ORGANIZATION, CONFIGURED_CSR_ORGANIZATIONAL_UNIT
+    CSMS-->>CS: 4. SignCertificateResponse
+    Note over CS,CSMS: Validation: status Accepted (A02.FR.11)
+    CSMS->>CS: 5. CertificateSignedRequest [certificateChain]
+    Note over CS,CSMS: Validation: certificateChain the certificate of the key of the CSR, signed by the V2G Root certificate CONFIGURED_V2G_ROOT_CERT
+    Note over CS,CSMS: or by a SubCA certificate of the configured V2G certificate chain: one in the certificateChain, or in CONFIGURED_V2G_SUB_CA_CERTS
+    Note over CS,CSMS: Validated, but a failure only gives a warning: keys of at least 224 bits, X.509 in PEM, a serial number, CN the station's serial number
+    CS-->>CSMS: 6. CertificateSignedResponse [status=Accepted]
+    Note over CS,CSMS: 7. The station closes its connection and reconnects with the certificate chain of step 5 and the key of step 3 (A02.FR.08)
+    CS->>CSMS: 7. TLS handshake with the new certificate, HTTP upgrade request [CP201_SP3, subprotocol ocpp2.0.1]
+    CSMS-->>CS: 8. The CSMS accepts the connection request with the new certificate
+    Note over CS,CSMS: Post scenario validation: the Test System and the CSMS are connected

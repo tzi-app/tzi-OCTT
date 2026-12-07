@@ -1,50 +1,47 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_A_19_CSMS
-    Note over CS,CSMS: Upgrade Charging Station Security Profile - Accepted
-    Note over CS,CSMS: Prerequisite: Security profile is 1 or 2
-
-    Note over CS,CSMS: Manual Action: Request CSMS to set new<br/>NetworkConnectionProfile with higher security profile
-
-    CSMS->>CS: 1. SetNetworkProfileRequest
-    Note left of CSMS: connectionData:<br/>messageTimeout: <Configured><br/>ocppCsmsUrl: <Configured><br/>ocppInterface: <Configured><br/>ocppTransport: JSON<br/>ocppVersion: OCPP20<br/>securityProfile: <Current + 1>
-
-    CS-->>CSMS: 2. SetNetworkProfileResponse (status: Accepted)
-
-    Note over CS,CSMS: Manual Action: Request CSMS to change<br/>NetworkConfigurationPriority
-
-    CSMS->>CS: 3. SetVariablesRequest
-    Note left of CSMS: variable.name: "NetworkConfigurationPriority"<br/>component.name: "OCPPCommCtrlr"<br/>attributeValue: <configurationSlot from step 1>
-
-    CS-->>CSMS: 4. SetVariablesResponse (status: Accepted)
-
-    Note over CS,CSMS: Manual Action: Request CSMS to reboot CS
-
+    Note over CS,CSMS: TC_A_19 - Upgrade Charging Station Security Profile - Accepted
+    Note over CS,CSMS: Use case: A05 | Requirements: A05.FR.04, A05.FR.07
+    Note over CS,CSMS: Before: Memory State: if the configured security profile is 2, Reusable State RenewChargingStationCertificate
+    Note over CS,CSMS: The renewed certificate is the one of the connections with security profile 3
+    Note over CS,CSMS: CONFIGURED_SECURITY_PROFILE, 1 or 2, is the profile that the station upgrades from (else the test is skipped)
+    Note over CS,CSMS: The station is CP201_SP1 when it is 1, CP201_SP2 when it is 2. Each profile has its address: CSMS_ADDRESS_SPn, else CSMS_ADDRESS
+    Note over CS,CSMS: The station is connected with CONFIGURED_SECURITY_PROFILE: Basic Auth with BASIC_AUTH_CP_PASSWORD, with TLS on profile 2, and on profile 1 only at a wss:// address
+    Note over CS,CSMS: Manual Action (trigger API: call/SetNetworkProfile with configurationSlot CONFIGURED_CONFIGURATION_SLOT and the connectionData below)
+    CSMS->>CS: 1. SetNetworkProfileRequest [configurationSlot, connectionData: messageTimeout, ocppCsmsUrl, ocppInterface, ocppTransport, ocppVersion, securityProfile]
+    Note over CS,CSMS: Validation: connectionData.messageTimeout CONFIGURED_MESSAGE_TIMEOUT, ocppInterface CONFIGURED_OCPP_INTERFACE
+    Note over CS,CSMS: and ocppTransport JSON, ocppVersion OCPP20, securityProfile CONFIGURED_SECURITY_PROFILE + 1
+    Note over CS,CSMS: The Manual Action asks for ocppCsmsUrl the address of security profile CONFIGURED_SECURITY_PROFILE + 1
+    CS-->>CSMS: 2. SetNetworkProfileResponse [status=Accepted]
+    Note over CS,CSMS: Manual Action (trigger API: call/SetVariables, OCPPCommCtrlr.NetworkConfigurationPriority the configurationSlot of step 1)
+    CSMS->>CS: 3. SetVariablesRequest [setVariableData: component.name=OCPPCommCtrlr, variable.name=NetworkConfigurationPriority, attributeValue]
+    Note over CS,CSMS: Validation: an entry for NetworkConfigurationPriority, component.name OCPPCommCtrlr, attributeValue a list that contains the configurationSlot of step 1
+    CS-->>CSMS: 4. SetVariablesResponse [setVariableResult: attributeStatus=Accepted]
+    Note over CS,CSMS: Manual Action (trigger API: call/Reset, type Immediate)
     CSMS->>CS: 5. ResetRequest
-    CS-->>CSMS: 6. ResetResponse (status: Accepted)
-
-    Note over CS,CSMS: CS reboots and reconnects
-
-    CS->>CSMS: 7. Reconnect with security profile <Current + 1>
-    CSMS-->>CS: 8. CSMS accepts the connection
-
-    Note over CS,CSMS: Reusable State: Booted
-
-    CS->>CSMS: BootNotificationRequest (reason: PowerUp)
-    CSMS-->>CS: BootNotificationResponse (status: Accepted)
-
-    CS->>CSMS: StatusNotificationRequest (connectorStatus: Available)
-    CSMS-->>CS: Response
-
-    CS->>CSMS: NotifyEventRequest
-    Note right of CS: trigger: Delta<br/>actualValue: "Available"<br/>component.name: "Connector"<br/>variable.name: "AvailabilityState"
-    CSMS-->>CS: Response
-
-    CS->>CSMS: 10. Reconnect with old security profile <Current>
-    CSMS--xCS: 11. CSMS rejects the connection
-    Note over CSMS: Old security profile no longer accepted
-
-    CS->>CSMS: 12. Reconnect with upgraded security profile <Current + 1>
-    CSMS-->>CS: 13. CSMS accepts the connection
+    CS-->>CSMS: 6. ResetResponse [status=Accepted]
+    Note over CS,CSMS: The station reboots: it closes its connection
+    CS->>CSMS: 7. Connection with security profile CONFIGURED_SECURITY_PROFILE + 1 at its address: profile 2 with TLS and Basic Auth, profile 3 with the renewed certificate
+    CSMS-->>CS: 8. The CSMS accepts the connection attempt
+    Note over CS,CSMS: 9. Reusable State Booted
+    CS->>CSMS: BootNotificationRequest [reason=RemoteReset, chargingStation.model=CP Model 1.0, chargingStation.vendorName=tzi.app, chargingStation.serialNumber on security profile 3]
+    Note over CS,CSMS: Following the specification: reason RemoteReset, as the station boots because of the ResetRequest of step 5 (B01.FR.09)
+    Note over CS,CSMS: Following the specification: on security profile 3 the serialNumber, the CN of TLS_CLIENT_CERT, which the CSMS checks (B01.FR.11, B01.FR.12)
+    CSMS-->>CS: BootNotificationResponse
+    Note over CS,CSMS: Validation: status Accepted
+    loop each EVSE 1 to CONFIGURED_NUMBER_OF_EVSES, connector CONFIGURED_CONNECTOR_ID
+        CS->>CSMS: StatusNotificationRequest [connectorStatus=Available]
+        CSMS-->>CS: StatusNotificationResponse
+        CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+        CSMS-->>CS: NotifyEventResponse
+    end
+    Note over CS,CSMS: The station closes its connection
+    CS->>CSMS: 10. Connection with the original security profile CONFIGURED_SECURITY_PROFILE at its address, with BASIC_AUTH_CP_PASSWORD
+    CSMS-->>CS: 11. The CSMS does not accept the connection attempt: it rejects the TLS handshake, or the HTTP upgrade request
+    Note over CS,CSMS: Validation: the connection fails. The station tries once
+    CS->>CSMS: 12. Connection with security profile CONFIGURED_SECURITY_PROFILE + 1, as in step 7
+    CSMS-->>CS: 13. The CSMS accepts the connection attempt
+    Note over CS,CSMS: Post scenario validation: the Test System and the CSMS are connected
+    Note over CS,CSMS: The station stays at security profile CONFIGURED_SECURITY_PROFILE + 1 in the CSMS (CSMS_SETUP.md, step 10)

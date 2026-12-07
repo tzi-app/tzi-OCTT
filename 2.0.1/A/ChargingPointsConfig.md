@@ -1,178 +1,94 @@
- # Charging Points Configuration - Test Set A (Security)
-
-## Overview
+# Charging Points Configuration - Test Set A (Security)
 
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-Test set A requires **3 distinct charging points** configured in the CSMS, each using a different security profile. Tests also require TLS certificates and environment variables to be properly set.
+What the 14 tests of block A (TC_A_01 to TC_A_19) read and do. [CSMS_SETUP.md](../../CSMS_SETUP.md) describes the
+setup of your CSMS, steps 2 and 3 above all, and [docs/csms_setup.yaml](../../docs/csms_setup.yaml) has the same
+requirements as data. Every setting has a default in `pytest.ini`, and an environment variable of the same name
+overrides it.
 
----
+## Stations
 
-## Charging Points
+Block A uses the three 2.0.1 stations, one for each security profile. Register them as in
+[step 3 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-3--register-the-charging-stations), each with its own security
+profile only: the tests check that your CSMS refuses the others.
 
-### 1. BASIC_AUTH_CP (Security Profile 1)
+| Station setting | Default identity | Security profile | Authenticates with | Address | Tests |
+|---|---|---|---|---|---|
+| `CP201_SP1` | `CP201_SP1` | 1: HTTP Basic Auth | Its identity and `BASIC_AUTH_CP_PASSWORD` (`test1234test1234`) | `CSMS_ADDRESS_SP1` | TC_A_01, TC_A_02, TC_A_03, TC_A_09, TC_A_10; TC_A_19 when `CONFIGURED_SECURITY_PROFILE` is 1 |
+| `CP201_SP2` | `CP202_SP2` | 2: TLS and HTTP Basic Auth | Its identity and `BASIC_AUTH_CP_PASSWORD` | `CSMS_ADDRESS_SP2` | TC_A_04 and TC_A_06 (their profile 2 run); TC_A_19 when `CONFIGURED_SECURITY_PROFILE` is 2, the default |
+| `CP201_SP3` | `CP202_SP3` | 3: TLS with a client certificate | `TLS_CLIENT_CERT` and `TLS_CLIENT_KEY` (`certs/client.pem`, `certs/client.key`) | `CSMS_ADDRESS_SP3` | TC_A_04 and TC_A_06 (their profile 3 run), TC_A_07, TC_A_08, TC_A_11, TC_A_12, TC_A_13, TC_A_14 |
 
-| Property | Value |
-|---|---|
-| **Env Variable** | `BASIC_AUTH_CP` |
-| **Security Profile** | 1 |
-| **Transport** | WS (unsecured WebSocket) |
-| **Authentication** | HTTP Basic Auth (username = Charging Station ID) |
-| **Password Env Variable** | `BASIC_AUTH_CP_PASSWORD` |
-| **Connection URL** | `{CSMS_ADDRESS}/{BASIC_AUTH_CP}` |
+- **Addresses.** A station connects at `<address>/<station identity>`, with the WebSocket subprotocol `ocpp2.0.1`, at
+  the address of the security profile it connects with. An empty `CSMS_ADDRESS_SP1`, `CSMS_ADDRESS_SP2` or
+  `CSMS_ADDRESS_SP3` is `CSMS_ADDRESS`, by default `wss://localhost:9000`
+  ([step 8](../../CSMS_SETUP.md#step-8--point-tzi-octt-at-your-csms)).
+- **TLS.** At a `wss://` address the station verifies your server certificate with `TLS_CA_CERT` (`certs/ca.pem`), and
+  checks that its CN is the host name. Security profile 1 has no TLS in OCPP: its station uses TLS only at a `wss://`
+  address. TC_A_04 and TC_A_07 check the four TLS 1.2 cipher suites of A00.FR.318 and A00.FR.421, two of which need an
+  EC and two an RSA server certificate, and TC_A_06 checks that your CSMS terminates a handshake below TLS 1.2
+  ([step 2](../../CSMS_SETUP.md#step-2--set-up-tls-on-your-csms)).
+- **Serial number.** The CN of `TLS_CLIENT_CERT`, `CP_1`, is the station's serial number. The station sends it as
+  `chargingStation.serialNumber` when it boots on security profile 3 (TC_A_04, TC_A_06, TC_A_07, TC_A_08, and TC_A_19
+  after an upgrade from profile 2). It is also the CN of the CSRs of TC_A_11, TC_A_13, TC_A_14 and TC_A_19 (its
+  renewal from profile 2). The CSR of TC_A_12 has the station identity as its CN, for the station's SeccId.
+- **Certificates that your CSMS signs.** TC_A_11, TC_A_13 and TC_A_19 reconnect with the certificate that your CSMS
+  signed in the test. In TC_A_11 and TC_A_19 it is signed by the configured CSMS Root certificate, `TLS_CA_CERT`. In
+  TC_A_13 it is the combined certificate, which leads to the configured V2G certificate chain: trust its root,
+  `CONFIGURED_V2G_ROOT_CERT`, for client certificates too. Part 6 has no TC_A_13: its docstring describes it from the
+  specification.
+- **Upgrade.** TC_A_19 upgrades its station by one security profile: `CP202_SP2` to profile 3, or `CP201_SP1` to profile
+  2 when `CONFIGURED_SECURITY_PROFILE` is 1. Your CSMS then refuses the old profile from that station by itself
+  (A05.FR.07): no trigger API call tells it.
 
-**Used in tests:** TC_A_01, TC_A_02, TC_A_03, TC_A_09, TC_A_10, TC_A_19 (initial_security_profile=1)
+## EVSE and connectors
 
-**CSMS requirements:**
-- Must accept valid Basic Auth credentials (username = CP ID, password = configured password)
-- Must reject invalid username (username != CP ID)
-- Must reject invalid password
-- Must reject connections with no Authorization header
-- Must be able to send `SetVariablesRequest` to update `BasicAuthPassword`
-- Must accept connection with new password after successful password change
-- Must still accept old password after rejected password change
+The tests that boot the station report each connector as Available: connector `CONFIGURED_CONNECTOR_ID` of the EVSEs 1
+to `CONFIGURED_NUMBER_OF_EVSES`. Block A uses no ID tokens.
 
----
+## Settings of block A
 
-### 2. SECURITY_PROFILE_2_CP (Security Profile 2)
+| Setting | Default | What it is | Tests |
+|---|---|---|---|
+| `CSMS_ADDRESS_SP2_RSA`, `CSMS_ADDRESS_SP3_RSA` | Empty: the address of the profile | Where your CSMS serves its RSA server certificate for security profile 2 or 3: the handshakes with the two TLS_RSA cipher suites go there | TC_A_04 (both), TC_A_07 (`CSMS_ADDRESS_SP3_RSA`) |
+| `TLS_CA_CERT` | `certs/ca.pem` | The CA certificate that the station verifies your server certificate with. Also the configured CSMS Root certificate, which signs the renewed Charging Station certificate | All tests at a `wss://` address; TC_A_11, TC_A_19 (the renewed certificate) |
+| `TLS_CLIENT_CERT`, `TLS_CLIENT_KEY` | `certs/client.pem`, `certs/client.key` | The client certificate of security profile 3, CN `CP_1` | TC_A_04, TC_A_06, TC_A_07, TC_A_08, TC_A_11, TC_A_12, TC_A_13, TC_A_14; TC_A_19 reads only the CN |
+| `TLS_INVALID_CLIENT_CERT`, `TLS_INVALID_CLIENT_KEY` | `certs/invalid_client.pem`, `certs/invalid_client.key` | The configured invalid client certificate, self-signed: your CSMS terminates the connection | TC_A_08 |
+| `CONFIGURED_CSR_COUNTRY`, `CONFIGURED_CSR_ORGANIZATION`, `CONFIGURED_CSR_ORGANIZATIONAL_UNIT` | `NL`, `TZI Test`, `OCTT` | The C, O and OU of the station's CSRs. A CSMS that checks the O against the organization it knows for the station (A00.FR.509) needs the same | TC_A_11, TC_A_12, TC_A_13, TC_A_14, TC_A_19 |
+| `CONFIGURED_V2G_ROOT_CERT` | `certs/v2g_root_ca.pem` | The root of the configured V2G certificate chain, which the V2G certificate that your CSMS signs leads to ([step 6](../../CSMS_SETUP.md#step-6--set-up-iso-15118-contract-certificates-and-ocsp)) | TC_A_12, TC_A_13 |
+| `CONFIGURED_V2G_SUB_CA_CERTS` | `certs/contract_sub_ca.pem` | The sub-CA certificates of that chain that your CSMS does not send in the certificateChain, comma separated: empty when it sends them all | TC_A_12, TC_A_13 |
+| `CONFIGURED_SECURITY_PROFILE` | `2` | `<Configured securityProfile>`: the profile that the station upgrades from, 1 or 2. Another value skips the test | TC_A_19 |
+| `CONFIGURED_CONFIGURATION_SLOT` | `1` | The configurationSlot of the new network connection profile | TC_A_19 |
+| `CONFIGURED_MESSAGE_TIMEOUT` | `30` | `<Configured messageTimeout>` of the new network connection profile | TC_A_19 |
+| `CONFIGURED_OCPP_INTERFACE` | `Wired0` | `<Configured ocppInterface>` of the new network connection profile | TC_A_19 |
+| `CONFIGURED_NUMBER_OF_EVSES`, `CONFIGURED_CONNECTOR_ID` | `1`, `1` | The connectors that a boot reports | TC_A_01, TC_A_04, TC_A_06, TC_A_07, TC_A_08, TC_A_09, TC_A_10, TC_A_19 |
 
-| Property | Value |
-|---|---|
-| **Env Variable** | `SECURITY_PROFILE_2_CP` |
-| **Security Profile** | 2 |
-| **Transport** | WSS (TLS-secured WebSocket) |
-| **Authentication** | HTTP Basic Auth over TLS |
-| **Password Env Variable** | `BASIC_AUTH_CP_PASSWORD` |
-| **Connection URL** | `{CSMS_WSS_ADDRESS}/{SECURITY_PROFILE_2_CP}` |
+The "Configuration (tzi-OCTT settings)" block of each test's docstring lists the settings that the test reads.
 
-**Used in tests:** TC_A_04 (security_profile=2), TC_A_06 (security_profile=2), TC_A_19 (initial_security_profile=2)
+## Trigger API
 
-**CSMS requirements:**
-- Must provide a valid server-side TLS certificate
-- Must use TLS 1.2 or above
-- Must reject TLS connections below v1.2
-- Must support required cipher suites (see TLS Requirements below)
-- Must accept valid Basic Auth credentials over TLS
-- Server certificate CN must match FQDN
+The tests call these endpoints at `CSMS_TRIGGER_ADDRESS`: under `/api/octt/2.0.1/{stationId}/`, and
+`set-basic-auth-password` under `/api/octt/`.
+[Step 7 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-7--implement-the-trigger-api) describes them.
 
----
-
-### 3. SECURITY_PROFILE_3_CP (Security Profile 3)
-
-| Property | Value |
-|---|---|
-| **Env Variable** | `SECURITY_PROFILE_3_CP` |
-| **Security Profile** | 3 |
-| **Transport** | WSS (mTLS - mutual TLS) |
-| **Authentication** | Client-side certificate (no Basic Auth) |
-| **Client Cert Env Variable** | `TLS_CLIENT_CERT` |
-| **Client Key Env Variable** | `TLS_CLIENT_KEY` |
-| **Connection URL** | `{CSMS_WSS_ADDRESS}/{SECURITY_PROFILE_3_CP}` |
-
-**Used in tests:** TC_A_04 (security_profile=3), TC_A_06 (security_profile=3), TC_A_07, TC_A_08, TC_A_11, TC_A_12, TC_A_13, TC_A_14, TC_A_19 (target when upgrading from SP2)
-
-**CSMS requirements:**
-- Must provide a valid server-side TLS certificate
-- Must validate client certificate (CN = Charging Station serial number)
-- Must reject invalid/unknown/expired client certificates
-- Must use TLS 1.2 or above
-- Must reject TLS connections below v1.2
-- Must support required cipher suites (see TLS Requirements below)
-- Must handle certificate renewal flows (TriggerMessage -> SignCertificate -> CertificateSigned)
-- Must accept reconnection with renewed certificates
-- No Basic Auth required
-
----
-
-## Environment Variables
-
-### Connection Endpoints
-
-| Variable | Description | Example |
+| Endpoint | Body | Tests |
 |---|---|---|
-| `CSMS_ADDRESS` | WebSocket (WS) endpoint for SP1 connections | `ws://csms.example.com:8080` |
-| `CSMS_WSS_ADDRESS` | Secure WebSocket (WSS) endpoint for SP2/SP3 connections | `wss://csms.example.com:8443` |
+| `update-basic-auth-password` | None | TC_A_09, TC_A_10: your CSMS sets a new Basic Auth password on the station (`SecurityCtrlr.BasicAuthPassword`) |
+| `set-basic-auth-password` | `{"station_id": ..., "password": ...}` | TC_A_09, TC_A_10, at their end: `BASIC_AUTH_CP_PASSWORD` again for `CP201_SP1`. No OCPP message |
+| `trigger-message` | `{"requestedMessage": ...}` | `SignChargingStationCertificate`: TC_A_11 and TC_A_19 (Reusable State RenewChargingStationCertificate, in TC_A_19 only when `CONFIGURED_SECURITY_PROFILE` is 2), TC_A_14. `SignV2GCertificate`: TC_A_12. `SignCombinedCertificate`: TC_A_13 |
+| `call/SetNetworkProfile` | `{"configurationSlot": ..., "connectionData": {...}}` | TC_A_19: securityProfile one higher, `ocppCsmsUrl` the address of that profile |
+| `call/SetVariables` | `{"setVariableData": [...]}` | TC_A_19: `OCPPCommCtrlr.NetworkConfigurationPriority` with the configurationSlot of the new profile |
+| `call/Reset` | `{"type": "Immediate"}` | TC_A_19 |
 
-### Charging Point Identifiers
+TC_A_01 to TC_A_08 call no endpoint.
 
-| Variable | Description |
-|---|---|
-| `BASIC_AUTH_CP` | Charging Station ID for SP1 (Basic Auth) |
-| `SECURITY_PROFILE_2_CP` | Charging Station ID for SP2 (TLS + Basic Auth) |
-| `SECURITY_PROFILE_3_CP` | Charging Station ID for SP3 (mTLS) |
+## Boots, and what step 10 restores
 
-### Credentials
-
-| Variable | Description |
-|---|---|
-| `BASIC_AUTH_CP_PASSWORD` | Password for Basic Auth (used by SP1 and SP2 charging points) |
-
-### TLS Certificates
-
-| Variable | Description |
-|---|---|
-| `TLS_CA_CERT` | Path to CA certificate for verifying the CSMS server certificate |
-| `TLS_CLIENT_CERT` | Path to valid client certificate (for SP3) |
-| `TLS_CLIENT_KEY` | Path to valid client private key (for SP3) |
-| `TLS_INVALID_CLIENT_CERT` | Path to invalid client certificate (for TC_A_08) |
-| `TLS_INVALID_CLIENT_KEY` | Path to invalid client private key (for TC_A_08) |
-
-### Timeouts
-
-| Variable | Description | Default |
-|---|---|---|
-| `CSMS_ACTION_TIMEOUT` | Timeout (seconds) for waiting on CSMS-initiated actions | `30` |
-
----
-
-## TLS Requirements
-
-The CSMS must support TLS 1.2+ and the following cipher suites:
-
-| Cipher Suite (IANA Name) | OpenSSL Name |
-|---|---|
-| TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 | ECDHE-ECDSA-AES128-GCM-SHA256 |
-| TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 | ECDHE-ECDSA-AES256-GCM-SHA384 |
-| TLS_RSA_WITH_AES_128_GCM_SHA256 | AES128-GCM-SHA256 |
-| TLS_RSA_WITH_AES_256_GCM_SHA384 | AES256-GCM-SHA384 |
-
-**Certificate requirements:**
-- X.509 format, PEM-encoded
-- Must include a serial number
-- Server certificate CN must match the FQDN of the CSMS endpoint
-- RSA/DSA keys: minimum 2048 bits
-- ECC keys: minimum 224 bits
-- TLS compression must be disabled
-
----
-
-## Test-to-Charging-Point Matrix
-
-| Test Case | Name | BASIC_AUTH_CP (SP1) | SECURITY_PROFILE_2_CP (SP2) | SECURITY_PROFILE_3_CP (SP3) |
-|---|---|---|---|---|
-| TC_A_01 | Basic Auth - Valid credentials | X | | |
-| TC_A_02 | Basic Auth - Username != CS ID | X | | |
-| TC_A_03 | Basic Auth - Invalid password | X | | |
-| TC_A_04 | TLS server cert - Valid | | X | X |
-| TC_A_06 | TLS server cert - TLS version too low | | X | X |
-| TC_A_07 | TLS client cert - Valid | | | X |
-| TC_A_08 | TLS client cert - Invalid | | | X |
-| TC_A_09 | Update password - Accepted | X | | |
-| TC_A_10 | Update password - Rejected | X | | |
-| TC_A_11 | Update CS cert - CS Certificate | | | X |
-| TC_A_12 | Update CS cert - V2G Certificate | | | X |
-| TC_A_13 | Update CS cert - Combined Certificate | | | X |
-| TC_A_14 | Update CS cert - Invalid certificate | | | X |
-| TC_A_19 | Upgrade security profile | X | X | X |
-
----
-
-## Test Prerequisites by Security Profile Support
-
-| CSMS Capability | Required By |
-|---|---|
-| Supports Security Profile 1 and/or 2 | TC_A_01, TC_A_02, TC_A_03, TC_A_09, TC_A_10 |
-| Supports Security Profile 2 and/or 3 | TC_A_04, TC_A_06 |
-| Supports Security Profile 3 | TC_A_07, TC_A_08, TC_A_11, TC_A_13, TC_A_14 |
-| Supports ISO 15118 | TC_A_12, TC_A_13 |
-| Security profile initially set to 1 or 2 | TC_A_19 |
+- **Boots.** TC_A_01, TC_A_04, TC_A_06, TC_A_07, TC_A_08, TC_A_09, TC_A_10 and TC_A_19 (Reusable State Booted) boot the
+  station, as their test cases do. TC_A_19 boots with reason RemoteReset, after its reset. The other tests connect
+  without a boot.
+- **Left at the CSMS.** TC_A_09 changes the Basic Auth password of `CP201_SP1`, and TC_A_10 asks for a change that the
+  station rejects. Both set `BASIC_AUTH_CP_PASSWORD` again at their end, through `set-basic-auth-password`. TC_A_19
+  leaves `CP202_SP2` at security profile 3, or `CP201_SP1` at profile 2 when `CONFIGURED_SECURITY_PROFILE` is 1.
+  Before a rerun, restore the password and the security profiles as
+  [step 10 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-10--reset-the-stations-before-a-rerun) says.

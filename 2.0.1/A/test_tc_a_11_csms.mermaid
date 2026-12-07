@@ -1,14 +1,26 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_A_11_CSMS
-    Note over CS,CSMS: Update CS Certificate - Success - Charging Station Certificate
-    Note over CS,CSMS: Prerequisite: CSMS supports security profile 3
-
-    Note over CS,CSMS: 1. Execute Reusable State RenewChargingStationCertificate
-
-    CS->>CSMS: 2. Disconnect current connection
-    CS->>CSMS: 2. Reconnect using renewed charging station certificate
-
-    CSMS-->>CS: 3. Accept incoming connection request with renewed certificate
+    Note over CS,CSMS: TC_A_11 - Update Charging Station Certificate by request of CSMS - Success - Charging Station Certificate
+    Note over CS,CSMS: Use case: A02, F06 | Requirements: A02.FR.11, A02.FR.14, F06.FR.01
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: The station CP201_SP3 is connected with security profile 3 at CSMS_ADDRESS_SP3 (else CSMS_ADDRESS), with its client certificate TLS_CLIENT_CERT
+    Note over CS,CSMS: 1. Reusable State RenewChargingStationCertificate
+    Note over CS,CSMS: Manual Action (trigger API: trigger-message, requestedMessage SignChargingStationCertificate)
+    CSMS->>CS: TriggerMessageRequest [requestedMessage=SignChargingStationCertificate]
+    Note over CS,CSMS: Validation: requestedMessage SignChargingStationCertificate
+    CS-->>CSMS: TriggerMessageResponse [status=Accepted]
+    CS->>CSMS: SignCertificateRequest [csr, certificateType=ChargingStationCertificate]
+    Note over CS,CSMS: csr: the CSR of a new key pair, with CN the CN of TLS_CLIENT_CERT, the station's serial number
+    Note over CS,CSMS: and C, O and OU CONFIGURED_CSR_COUNTRY, CONFIGURED_CSR_ORGANIZATION, CONFIGURED_CSR_ORGANIZATIONAL_UNIT
+    CSMS-->>CS: SignCertificateResponse
+    Note over CS,CSMS: Validation: status Accepted
+    CSMS->>CS: CertificateSignedRequest [certificateChain, certificateType]
+    Note over CS,CSMS: Validation: certificateType ChargingStationCertificate, and certificateChain
+    Note over CS,CSMS: the certificate of the key of the CSR, signed by the configured CSMS Root certificate TLS_CA_CERT
+    CS-->>CSMS: CertificateSignedResponse [status=Accepted]
+    Note over CS,CSMS: 2. The station closes its connection and reconnects with the new certificate chain and the key of its CSR
+    CS->>CSMS: 2. TLS handshake with the new certificate, HTTP upgrade request [CP201_SP3, subprotocol ocpp2.0.1]
+    CSMS-->>CS: 3. The CSMS accepts the connection request with the new certificate
+    Note over CS,CSMS: Post scenario validation: the Test System and the CSMS are connected

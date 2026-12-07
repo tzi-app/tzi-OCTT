@@ -2,9 +2,8 @@
 Test case name      Update Charging Station Certificate by request of CSMS - Success - Charging Station Certificate
 Test case Id        TC_A_11_CSMS
 Use case Id(s)      A02 & F06
-Requirement(s)      A02.FR.11, A02.FR.14 & F06.FR.01
+Requirement(s)      A02.FR.11, A02.FR.14, F06.FR.01
 System under test   CSMS
-Prerequisite(s)     The CSMS supports security profile 3
 
 Requirement Details:
     A02.FR.11: The CSMS SHALL set status to Accepted in the SignCertificateResponse.
@@ -13,21 +12,45 @@ Requirement Details:
         Precondition: When receiving a SignCertificateRequest with certificateType included
     F06.FR.01: In the TriggerMessageRequest message, the CSMS SHALL indicate which message(s) it wishes to receive.
 
-Test Scenario:
-    Step 1: Execute Reusable State RenewChargingStationCertificate
-        The reusable state performs the full certificate renewal handshake:
-        1a. CSMS sends TriggerMessageRequest(requestedMessage=SignChargingStationCertificate)
-        1b. CP responds TriggerMessageResponse(status=Accepted)
-        1c. CP generates a new key pair and CSR (Certificate Signing Request)
-        1d. CP sends SignCertificateRequest(csr=<PEM-encoded CSR>, certificateType=ChargingStationCertificate)
-        1e. CSMS responds SignCertificateResponse(status=Accepted)
-        1f. CSMS sends CertificateSignedRequest(certificateChain=<signed cert from CSR>, certificateType=ChargingStationCertificate)
-        1g. CP responds CertificateSignedResponse(status=Accepted)
-    Step 2: CP disconnects and reconnects to the CSMS using the NEW certificate (from 1f) and the NEW private key (from 1c).
-    Step 3: CSMS accepts the incoming connection with the new certificate.
+Description         The CSMS is able to request the Charging Station to update its charging station certificate using
+                    the TriggerMessageRequest message.
+Purpose             To verify if the CSMS is able to request the Charging Station to update its Charging Station
+                    Certificate.
+Prerequisite(s)     The CSMS supports security profile 3
+
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
+
+Main (Test scenario)
+1. Execute Reusable State RenewChargingStationCertificate
+2. The Test System disconnects its current connection and reconnects to the CSMS with the new certificate.
+3. The CSMS accepts the incoming connection request using the new certificate.
+
+Tool validations
+N/a
 
 Post scenario validations:
-    The CP and the CSMS are connected using the renewed certificate.
+The Test System and the CSMS are connected.
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                        - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP3                    - the address of the CSMS for security profile 3, the station's profile
+                                          (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                         - the CA certificate that the station verifies the CSMS's server certificate
+                                          with. It is also the configured CSMS Root certificate, which signs the renewed
+                                          certificate (RenewChargingStationCertificate, step 5) (default certs/ca.pem)
+    CP201_SP3                           - the station's identity, a station of security profile 3 (default CP202_SP3)
+    TLS_CLIENT_CERT                     - the client certificate before the renewal. Its CN, the station's serial
+                                          number, is the CN of the CSR (RenewChargingStationCertificate, step 3)
+                                          (default certs/client.pem)
+    TLS_CLIENT_KEY                      - the key of TLS_CLIENT_CERT (default certs/client.key)
+    CONFIGURED_CSR_COUNTRY              - the country (C) of the subject of the CSR (default NL)
+    CONFIGURED_CSR_ORGANIZATION         - the organization (O) of the subject of the CSR (default TZI Test)
+    CONFIGURED_CSR_ORGANIZATIONAL_UNIT  - the organizational unit (OU) of the subject of the CSR (default OCTT)
 """
 
 import asyncio
@@ -37,24 +60,17 @@ import logging
 
 import pytest
 
-from ocpp.v201.enums import (
-    GenericStatusEnumType, CertificateSignedStatusEnumType,
-    CertificateSigningUseEnumType
-)
-
+from reusable_states.renew_charging_station_certificate import renew_charging_station_certificate
 from tzi_charge_point import TziChargePoint
-from trigger import trigger_v201
-from utils import create_ssl_context, station_csr, station_serial_number, save_private_key_to_temp, save_cert_chain_to_temp, connect_station
+from utils import create_ssl_context, save_private_key_to_temp, save_cert_chain_to_temp, connect_station
 from utils import station_url
 
 logging.basicConfig(level=logging.INFO)
 
-CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 TLS_CA_CERT = os.environ['TLS_CA_CERT']
 TLS_CLIENT_CERT = os.environ['TLS_CLIENT_CERT']
 TLS_CLIENT_KEY = os.environ['TLS_CLIENT_KEY']
 SECURITY_PROFILE_3_CP = os.environ['CP201_SP3']
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
 
 @pytest.mark.asyncio
@@ -75,58 +91,17 @@ async def test_tc_a_11():
     time.sleep(0.5)
 
     cp = TziChargePoint(cp_id, ws)
-    cp._certificate_signed_response_status = CertificateSignedStatusEnumType.accepted
     start_task = asyncio.create_task(cp.start())
 
-    # Step 1: Execute Reusable State RenewChargingStationCertificate
-    # Trigger the CSMS to send TriggerMessageRequest(SignChargingStationCertificate)
-    trigger_task = asyncio.create_task(trigger_v201(cp_id, 'trigger-message', {
-        'requestedMessage': 'SignChargingStationCertificate',
-    }))
+    # 1. Execute Reusable State RenewChargingStationCertificate (with its tool validations)
+    certificate_chain, private_key = await renew_charging_station_certificate(cp)
+    logging.info(f"Received signed certificate chain (length={len(certificate_chain)})")
 
-    await asyncio.wait_for(
-        cp._received_trigger_message.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await trigger_task
-
-    assert cp._trigger_message_data == 'SignChargingStationCertificate', \
-        f"Expected SignChargingStationCertificate, got: {cp._trigger_message_data}"
-
-    # Generate a real CSR with a real key pair
-    csr_pem, private_key = station_csr(station_serial_number())
-
-    # Send SignCertificateRequest with the real CSR
-    sign_response = await cp.send_sign_certificate_request(
-        csr=csr_pem,
-        certificate_type=CertificateSigningUseEnumType.charging_station_certificate,
-    )
-    assert sign_response.status == GenericStatusEnumType.accepted, \
-        f"Expected SignCertificateResponse Accepted, got: {sign_response.status}"
-
-    # Wait for CSMS to send CertificateSignedRequest
-    await asyncio.wait_for(
-        cp._received_certificate_signed.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-
-    assert cp._certificate_signed_data is not None
-    assert cp._certificate_signed_data['certificate_chain'], \
-        "CertificateSignedRequest must contain a certificate chain"
-    cert_type = cp._certificate_signed_data.get('certificate_type')
-    assert cert_type in (
-        CertificateSigningUseEnumType.charging_station_certificate,
-        'ChargingStationCertificate',
-    ), f"Expected certificateType ChargingStationCertificate, got: {cert_type}"
-
-    new_cert_chain = cp._certificate_signed_data['certificate_chain']
-    logging.info(f"Received signed certificate chain (length={len(new_cert_chain)})")
-
-    start_task.cancel()
+    # 2. The Test System disconnects its current connection and reconnects to the CSMS with the new certificate.
+    await cp.stop_when_quiet(start_task)
     await ws.close()
 
-    # Step 2-3: Reconnect using the NEW certificate from the renewal process.
-    new_cert_path = save_cert_chain_to_temp(new_cert_chain)
+    new_cert_path = save_cert_chain_to_temp(certificate_chain)
     new_key_path = save_private_key_to_temp(private_key)
     try:
         new_ssl_ctx = create_ssl_context(
@@ -134,11 +109,13 @@ async def test_tc_a_11():
             client_cert=new_cert_path,
             client_key=new_key_path,
         )
+        # 3. The CSMS accepts the incoming connection request using the new certificate.
         ws_reconnect = await connect_station(
             uri=uri,
             subprotocols=['ocpp2.0.1'],
             ssl=new_ssl_ctx,
         )
+        # Post scenario validation: the Test System and the CSMS are connected.
         assert ws_reconnect.open, "CSMS must accept connection after charging station certificate renewal"
         await ws_reconnect.close()
     finally:

@@ -1,18 +1,14 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
-    
-    Note over CS, CSMS: Test Case: TC_A_03_CSMS
-    Note over CS, CSMS: Purpose: Verify CSMS validates and rejects invalid Basic auth credentials
-    
-    CS->>CSMS: 1. HTTP Upgrade Request (without Authorization header)
-    CSMS-->>CS: 2. Connection Upgrade Request Rejected
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    CS->>CSMS: 3. HTTP Upgrade Request (with invalid password)
-    Note right of CS: Authorization: Basic [Base64(ChargingStationId:InvalidPassword)]
-    Note right of CS: Invalid password length 16-40 chars
-    
-    CSMS-->>CS: 4. Connection Upgrade Request Rejected
-    Note over CS, CSMS: Authentication failed due to missing/invalid credentials
-    
-    Note over CSMS: Validation: CSMS correctly rejects connection with invalid credentials
+    Note over CS,CSMS: TC_A_03 - Basic Authentication - Invalid password
+    Note over CS,CSMS: Use case: A00 | Requirements: A00.FR.204
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Station CP201_SP1, security profile 1, at CSMS_ADDRESS_SP1 (else CSMS_ADDRESS), with TLS only at a wss:// address
+    CS->>CSMS: 1. HTTP upgrade request [CP201_SP1, subprotocol ocpp2.0.1, no Authorization header]
+    CSMS-->>CS: 2. The CSMS rejects the connection upgrade request
+    Note over CS,CSMS: Validation, following the specification: HTTP status 401, as in Part 2, figures 2 and 3. The station tries once
+    CS->>CSMS: 3. HTTP upgrade request [CP201_SP1, Authorization: Basic base64(CP201_SP1:a random identifierString of 16 to 40 characters)]
+    CSMS-->>CS: 4. The CSMS validates the username/password combination and rejects the connection upgrade request
+    Note over CS,CSMS: Validation: the CSMS does not upgrade the connection: an HTTP error status, or the connection closed. The station tries once

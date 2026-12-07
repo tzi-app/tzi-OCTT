@@ -1,28 +1,22 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_A_14_CSMS
-    Note over CS,CSMS: Update CS Certificate - Invalid certificate
-    Note over CS,CSMS: Prerequisite: CSMS supports security profile 3
-
-    CSMS->>CS: 1. TriggerMessageRequest
-    Note left of CSMS: requestedMessage:<br/>SignChargingStationCertificate
-
-    CS-->>CSMS: 2. TriggerMessageResponse (status: Accepted)
-    Note over CS: Validation: status must be Accepted
-
-    CS->>CSMS: 3. SignCertificateRequest
-    Note right of CS: csr: <Configured CSR><br/>certificateType: ChargingStationCertificate
-
-    CSMS-->>CS: 4. SignCertificateResponse (status: Accepted)
-    Note over CSMS: Validation: status must be Accepted
-
-    CSMS->>CS: 5. CertificateSignedRequest
-
-    CS-->>CSMS: 6. CertificateSignedResponse (status: Rejected)
-    Note over CS: Charging Station rejects the new certificate
-
-    CS->>CSMS: 7. SecurityEventNotificationRequest
-    Note right of CS: type = InvalidChargingStationCertificate
+    Note over CS,CSMS: TC_A_14 - Update Charging Station Certificate by request of CSMS - Invalid certificate
+    Note over CS,CSMS: Use case: A02 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: The station CP201_SP3 is connected with security profile 3 at CSMS_ADDRESS_SP3 (else CSMS_ADDRESS), with its client certificate TLS_CLIENT_CERT
+    Note over CS,CSMS: Manual Action (trigger API: trigger-message, requestedMessage SignChargingStationCertificate)
+    CSMS->>CS: 1. TriggerMessageRequest [requestedMessage=SignChargingStationCertificate]
+    Note over CS,CSMS: Validation: requestedMessage SignChargingStationCertificate
+    CS-->>CSMS: 2. TriggerMessageResponse [status=Accepted]
+    CS->>CSMS: 3. SignCertificateRequest [csr=the configured CSR, certificateType=ChargingStationCertificate]
+    Note over CS,CSMS: csr: the CSR of a new key pair, with CN the CN of TLS_CLIENT_CERT, the station's serial number
+    Note over CS,CSMS: and C, O and OU CONFIGURED_CSR_COUNTRY, CONFIGURED_CSR_ORGANIZATION, CONFIGURED_CSR_ORGANIZATIONAL_UNIT
+    CSMS-->>CS: 4. SignCertificateResponse
+    Note over CS,CSMS: Validation: status Accepted
+    CSMS->>CS: 5. CertificateSignedRequest [certificateChain, certificateType]
+    Note over CS,CSMS: No validation. A warning when certificateType is not ChargingStationCertificate, the type that A02.FR.14 recommends
+    CS-->>CSMS: 6. CertificateSignedResponse [status=Rejected]
+    CS->>CSMS: 7. SecurityEventNotificationRequest [type=InvalidChargingStationCertificate, timestamp=now]
     CSMS-->>CS: 8. SecurityEventNotificationResponse

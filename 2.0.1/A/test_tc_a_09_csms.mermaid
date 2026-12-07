@@ -1,27 +1,26 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_A_09_CSMS
-    Note over CS,CSMS: Update Charging Station Password - Accepted
-    Note over CS,CSMS: Prerequisite: CSMS supports security profile 1 and/or 2
-
-    CSMS->>CS: 1. SetVariablesRequest
-    Note left of CSMS: setVariableData[1]:<br/>variable.name = "BasicAuthPassword"<br/>component.name = "SecurityCtrlr"<br/>attributeValue = "<NewPassword>"
-
-    CS-->>CSMS: 2. SetVariablesResponse (status: Accepted)
-    Note over CS: Validation: status must be Accepted or RebootRequired
-
-    CS->>CSMS: 3. HTTP Upgrade Request with Authorization Header
-    Note right of CS: AUTHORIZATION: Basic<br/>Base64(ChargingStationId:NEW BasicAuthPassword)
-
-    CSMS-->>CS: 4. Validate new credentials and upgrade to WebSocket
-
-    CS->>CSMS: 5. BootNotificationRequest
+    Note over CS,CSMS: TC_A_09 - Update Charging Station Password for HTTP Basic Authentication - Accepted
+    Note over CS,CSMS: Use case: A01 | Requirements: A01.FR.02, A01.FR.03
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: The station CP201_SP1 is connected with security profile 1 at CSMS_ADDRESS_SP1 (else CSMS_ADDRESS), with the password BASIC_AUTH_CP_PASSWORD
+    Note over CS,CSMS: Manual Action (trigger API: update-basic-auth-password)
+    CSMS->>CS: 1. SetVariablesRequest [setVariableData: component.name=SecurityCtrlr, variable.name=BasicAuthPassword, attributeValue=the new password]
+    Note over CS,CSMS: Validation: an entry for BasicAuthPassword, with component.name SecurityCtrlr and an attributeValue that is not empty
+    Note over CS,CSMS: The station answers the SetVariablesRequests that the CSMS may send before it as well
+    CS-->>CSMS: 2. SetVariablesResponse [setVariableResult: attributeStatus=Accepted]
+    Note over CS,CSMS: The station closes its connection
+    CS->>CSMS: 3. HTTP upgrade request [CP201_SP1, subprotocol ocpp2.0.1, Authorization: Basic base64(CP201_SP1:the new password)]
+    CSMS-->>CS: 4. The CSMS validates the username/password combination and upgrades the connection to a WebSocket connection
+    CS->>CSMS: 5. BootNotificationRequest [reason=PowerUp, chargingStation.model=CP Model 1.0, chargingStation.vendorName=tzi.app]
     CSMS-->>CS: 6. BootNotificationResponse
-    Note over CSMS: Validation: status must be Accepted
-
-    CS->>CSMS: 7. Notify current state of all connectors
-    CSMS-->>CS: 8. Response
-
-    Note over CS,CSMS: Note: Steps 5-8 only required<br/>when Step 2 status is RebootRequired
+    Note over CS,CSMS: Validation: status Accepted
+    loop 7. each EVSE 1 to CONFIGURED_NUMBER_OF_EVSES, connector CONFIGURED_CONNECTOR_ID
+        CS->>CSMS: 7. StatusNotificationRequest [connectorStatus=Available]
+        CSMS-->>CS: 8. StatusNotificationResponse
+        CS->>CSMS: 7. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+        CSMS-->>CS: 8. NotifyEventResponse
+    end
+    Note over CS,CSMS: At its end the test sets BASIC_AUTH_CP_PASSWORD again in the CSMS (trigger API: set-basic-auth-password, no OCPP message)

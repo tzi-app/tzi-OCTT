@@ -1,19 +1,19 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Prerequisite: CSMS supports security profile 1 and/or 2
-    Note over CS,CSMS: Configuration: CSMS has password matching BasicAuthPassword at OCTT
-
-    CS->>CSMS: HTTP Upgrade Request with Authorization Header
-    Note right of CS: AUTHORIZATION: Basic Base64(ChargingStationId:BasicAuthPassword)
-
-    CSMS->>CSMS: Validate username/password
-    CSMS-->>CS: Upgrade to WebSocket Connection
-
-    CS->>CSMS: BootNotificationRequest
-    CSMS-->>CS: BootNotificationResponse (status = Accepted)
-    Note over CSMS: Validation: status must be Accepted
-
-    CS->>CSMS: Notify current state of all connectors
-    CSMS-->>CS: Response to connector status notifications
+    Note over CS,CSMS: TC_A_01 - Basic Authentication - Valid username/password combination
+    Note over CS,CSMS: Use case: A00, B01 | Requirements: A00.FR.204, B01.FR.02
+    Note over CS,CSMS: Before: Configuration State: the CSMS has a password that equals BASIC_AUTH_CP_PASSWORD, the configured BasicAuthPassword
+    Note over CS,CSMS: Station CP201_SP1, security profile 1, at CSMS_ADDRESS_SP1 (else CSMS_ADDRESS), with TLS only at a wss:// address
+    CS->>CSMS: 1. HTTP upgrade request [CP201_SP1, subprotocol ocpp2.0.1, Authorization: Basic base64(CP201_SP1:BASIC_AUTH_CP_PASSWORD)]
+    CSMS-->>CS: 2. The CSMS validates the username/password combination and upgrades the connection to a WebSocket connection
+    CS->>CSMS: 3. BootNotificationRequest [reason=PowerUp, chargingStation.model=CP Model 1.0, chargingStation.vendorName=tzi.app]
+    CSMS-->>CS: 4. BootNotificationResponse
+    Note over CS,CSMS: Validation: status Accepted
+    loop 5. each EVSE 1 to CONFIGURED_NUMBER_OF_EVSES, connector CONFIGURED_CONNECTOR_ID
+        CS->>CSMS: 5. StatusNotificationRequest [connectorStatus=Available]
+        CSMS-->>CS: 6. StatusNotificationResponse
+        CS->>CSMS: 5. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+        CSMS-->>CS: 6. NotifyEventResponse
+    end

@@ -1,16 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
-    
-    Note over CS, CSMS: Test Case TC_A_02_CSMS: Basic Authentication - Username does not equal ChargingStationId
-    Note over CS, CSMS: Security Profile 1 or 2
-    
-    CS->>+CSMS: HTTP Upgrade Request
-    Note right of CS: Authorization: Basic [Base64(Invalid:Password)]
-    Note right of CS: Username ≠ ChargingStationId
-    
-    CSMS-->>-CS: Connection Upgrade Rejected
-    Note over CSMS: Validates credentials
-    Note over CSMS: Detects invalid username
-    
-    Note over CS, CSMS: Test Purpose: Verify CSMS can validate and reject invalid Basic authentication credentials
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
+
+    Note over CS,CSMS: TC_A_02 - Basic Authentication - Username does not equal ChargingStationId
+    Note over CS,CSMS: Use case: A00 | Requirements: A00.FR.204
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Station CP201_SP1, security profile 1, at CSMS_ADDRESS_SP1 (else CSMS_ADDRESS), with TLS only at a wss:// address
+    CS->>CSMS: 1. HTTP upgrade request [CP201_SP1, subprotocol ocpp2.0.1, Authorization: Basic base64(CP201_SP1 + Invalid:BASIC_AUTH_CP_PASSWORD)]
+    CSMS-->>CS: 2. The CSMS validates the username/password combination and rejects the connection upgrade request
+    Note over CS,CSMS: Validation: the CSMS does not upgrade the connection: an HTTP error status, or the connection closed. The station tries once
