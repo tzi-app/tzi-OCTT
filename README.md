@@ -5,8 +5,7 @@ Python (`pytest`) implementation of OCTT scenarios for CSMS (Central System Mana
 > **Need to test your CSMS?** Here's a [step-by-step setup guide](CSMS_SETUP.md). It covers TLS, the six
 > test charging stations, the ID tokens, and the trigger API your CSMS has to provide, through to your first test run.
 
-> **OCPP 2.1 support is experimental (alpha).** The 2.1 tests have only run against the bundled simulator, not
-> against a real CSMS, and their trigger API and some of their interpretations may still change. See
+> **OCPP 2.1 support is experimental (alpha).** Its trigger API and some of its interpretations may still change. See
 > [OCPP 2.1 Support (Experimental)](#ocpp-21-support-experimental).
 
 Based on:
@@ -43,6 +42,7 @@ Based on:
 │   ├── conftest.py               # Pytest fixtures and shared setup
 │   ├── reusable_state_*.py       # Reusable states
 │   └── trigger.py                # Trigger API client
+├── adapters/                     # Example runs against open-source CSMSs, each with a trigger API bridge
 ├── certs/                        # Test certificates and keys (see certs/README.md)
 ├── tzi_charge_point.py           # Mock charge point (2.0.1)
 ├── utils.py                      # Shared helpers (TLS, auth, ids, timestamps, schemas)
@@ -156,6 +156,10 @@ Every setting has a default in `pytest.ini`, and an environment variable of the 
 The setup guide covers OCPP 2.0.1 and OCPP 1.6J. For OCPP 2.1, see
 [OCPP 2.1 Support (Experimental)](#ocpp-21-support-experimental).
 
+**An example run.** [adapters/citrineos](adapters/citrineos/README.md) runs the three suites against CitrineOS, an
+open-source CSMS, and lists the tests that pass and why the others fail. CitrineOS has no trigger API, so a bridge
+provides it through CitrineOS's operator API.
+
 ## CSMS Trigger API
 
 Many OCTT test scenarios require CSMS-initiated actions (e.g., RequestStartTransaction, Reset, SetChargingProfile). The
@@ -196,8 +200,6 @@ OpenAPI 3.1 document, with the OCPP 2.1 endpoints as well. The setup guide does 
 The OCPP 2.1 suite in `2.1/` is **alpha**. It implements the 331 CSMS test cases of blocks A–S from the official test
 case descriptions and the 2026-09 errata. Before you rely on it, know that:
 
-- **The tests have only run against the bundled simulator**, [2.1/csms.py](2.1/csms.py), which was written together
-  with them. No real CSMS has run them yet, so some of them may be wrong.
 - **Some interpretations are open.** Where a test description is ambiguous, or disagrees with itself or with the
   specification, the test makes a choice. [2.1/OPEN_QUESTIONS.md](2.1/OPEN_QUESTIONS.md) lists these choices, and
   they may change.
