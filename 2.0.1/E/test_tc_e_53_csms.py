@@ -1,7 +1,7 @@
 """
 TC_E_53 - Reset Sequence Number - CSMS accepting seqNo = 0 at start of transaction
 Use case: E01 | Requirement: E01.FR.07
-E01.FR.07: When a TransactionEventRequest has to be created The Charging Station SHALL set the message’s seqNo field as specified in Sequence Number Generation.
+E01.FR.07: The Charging Station SHALL set the message’s seqNo field as specified in Sequence Number Generation.
     Precondition: When a TransactionEventRequest has to be created
 System under test: CSMS
 

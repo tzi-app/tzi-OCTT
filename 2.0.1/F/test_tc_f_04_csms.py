@@ -1,8 +1,9 @@
 """
 TC_F_04 - Remote start transaction - Remote start first - Cable plugin timeout
 Use case: F02, E03 | Requirements: E03.FR.04, E03.FR.05
-E03.FR.04: The field reservationId is only provided in the first TransactionEventRequest that occurs when the transaction has been authorized by the idToken for which a reservation existed in the charging station.
-E03.FR.05: The stoppedReason must be provided in the TransactionEventRequest(eventType=Ended), unless the value is Local, in which case it may be omitted.
+E03.FR.04: (not found in OCPP 2.0.1 Part 2)
+E03.FR.05: The Charging Station SHOULD end the transaction and send a TransactionEventRequest (eventType = Ended, stoppedReason = Timeout, triggerReason = EVConnectionTimeout) to the CSMS.
+    Precondition: When the EV Driver does not plug-in the charging cable before the timeout set by the Configuration Variable: EVConnectionTimeOut AND TxStopPoint does not contain ParkingBayOccupancy
 System under test: CSMS
 
 Description:

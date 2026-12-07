@@ -1,7 +1,7 @@
 """
 TC_L_05 - Secure Firmware Update - InvalidCertificate
 Use case: L01 | Requirements: L01.FR.01
-L01.FR.01: Whenever the Charging Station enters a new state in the firmware update process, the Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status.
+L01.FR.01: The Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status. What reason to use is described in the description of FirmwareStatusEnumType.
     Precondition: Whenever the Charging Station enters a new state in the firmware update process.
 System under test: CSMS
 

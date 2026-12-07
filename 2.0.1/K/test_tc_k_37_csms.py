@@ -1,12 +1,12 @@
 """
 TC_K_37 - Remote start transaction with charging profile - Success
 Use case: K05,F01 | Requirements: K05.FR.02,F01.FR.08,F01.FR.09,F01.FR.11
-K05.FR.02: When receiving a GetChargingProfilesRequest, the Charging Station SHALL respond with GetChargingProfilesResponse and send ReportChargingProfilesRequest messages.
+K05.FR.02: The Purpose of the ChargingProfile SHALL always be TxProfile.
     Precondition: K05.FR.01
 F01.FR.08: The CSMS MAY include a ChargingProfile in the RequestStartTransactionRequest.
-F01.FR.09: F01.FR.08 AND The purpose of this ChargingProfile SHALL be set to TxProfile.
+F01.FR.09: The purpose of this ChargingProfile SHALL be set to TxProfile.
     Precondition: F01.FR.08
-F01.FR.11: F01.FR.08 AND The transactionId in the ChargingProfile SHALL NOT be set.
+F01.FR.11: The transactionId in the ChargingProfile SHALL NOT be set.
     Precondition: F01.FR.08
 System under test: CSMS
 

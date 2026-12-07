@@ -5,7 +5,7 @@ Use case Id(s)      C01
 Requirement(s)      C01.FR.07
 
 Requirement Details:
-    C01.FR.07: AuthorizeResponse SHALL include an authorization status value indicating acceptance or a reason for rejection. See AuthorizationStatusEnu mType for the possible reasons of rejection.
+    C01.FR.07: AuthorizeResponse SHALL include an authorization status value indicating acceptance or a reason for rejection.
 System under test   CSMS
 
 Description         When a Charging Station needs to charge an EV, it needs to authorize the EV Driver first at the CSMS before

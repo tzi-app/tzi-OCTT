@@ -1,7 +1,7 @@
 """
 TC_N_27 - Get Customer Information - Accepted + data
 Use case: N09 | Requirements: N09.FR.01, N09.FR.04
-N09.FR.01: When the CSMS wants to retrieve CustomerInformation from the Charging Station. The report flag in the CustomerInformationRequest SHALL be set to true.
+N09.FR.01: The report flag in the CustomerInformationRequest SHALL be set to true.
     Precondition: When the CSMS wants to retrieve CustomerInformation from the Charging Station.
 N09.FR.04: The CSMS SHALL include a reference to a customer by including either an idToken, customerCertificate or customerIdentifier in the CustomerInformationRequest.
 System under test: CSMS

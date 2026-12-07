@@ -1,8 +1,8 @@
 """
 TC_E_11 - Start transaction options - DataSigned
 Use case: E01(S4) | Requirement: E01.FR.04
-E01.FR.04: TxStartPoint contains: DataSigned AND The Charging Station has a meter that can sign measured values AND Configuration Variable: SampledDataSignReadings set to true AND The Charging Station has retrieved a signed meter value AND No transaction has started yet on this EVSE. The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
-    Precondition: TxStartPoint contains: DataSigned AND The Charging Station has a meter that can sign measured values AND Configuration Variable: SampledDataSignReadings set to true AND The Charging Station has retrieved a signed meter value AND No transaction has started yet on this EVSE
+E01.FR.04: The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
+    Precondition: TxStartPoint contains: DataSigned AND The Charging Station has a meter that can sign measured values AND Configuration Variable: SampledDataSignReadings set to true. AND The Charging Station has retrieved a signed meter value AND No transaction has started yet
 System under test: CSMS
 
 Purpose: Verify the CSMS handles a Charging Station that starts a transaction when signed meter

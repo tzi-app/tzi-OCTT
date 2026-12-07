@@ -1,10 +1,10 @@
 """
 TC_L_01 - Secure Firmware Update - Installation successful
 Use case: L01 | Requirements: L01.FR.01, L01.FR.11, L01.FR.15
-L01.FR.01: Whenever the Charging Station enters a new state in the firmware update process, the Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status.
+L01.FR.01: The Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status. What reason to use is described in the description of FirmwareStatusEnumType.
     Precondition: Whenever the Charging Station enters a new state in the firmware update process.
-L01.FR.11: For security purposes the CSMS SHALL include the Firmware Signing certificate in the UpdateFirmwareRequest.
-L01.FR.15: When a Charging Station needs to reboot before installing the downloaded firmware, the Charging Station SHALL send a FirmwareStatusNotificationRequest with status InstallRebooting, before rebooting.
+L01.FR.11: For security purposes the CSMS SHALL include the Firmware Signing certificate (see Keys used in OCPP) in the UpdateFirmwareRequest.
+L01.FR.15: The Charging Station SHALL send a FirmwareStatusNotificationRequest with status InstallRebooting, before rebooting.
     Precondition: When a Charging Station needs to reboot before installing the downloaded firmware.
 System under test: CSMS
 

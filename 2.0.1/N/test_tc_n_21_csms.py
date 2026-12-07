@@ -1,7 +1,7 @@
 """
 TC_N_21 - Alert Event - HardWiredMonitor
 Use case: N07 | Requirements: N07.FR.03
-N07.FR.03: When the CSMS receives an NotifyEventRequest The CSMS SHALL respond with an empty NotifyEventResponse.
+N07.FR.03: The CSMS SHALL respond with an empty NotifyEventResponse.
     Precondition: When the CSMS receives an NotifyEventRequest
 System under test: CSMS
 

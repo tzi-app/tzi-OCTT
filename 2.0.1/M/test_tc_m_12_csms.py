@@ -1,7 +1,7 @@
 """
 TC_M_12 - Retrieve certificates from Charging Station - CSMSRootCertificate
 Use case: M03 | Requirements: M03.FR.01
-M03.FR.01: After receiving a GetInstalledCertificateIdsRequest The Charging Station SHALL respond with a GetInstalledCertificateIdsResponse.
+M03.FR.01: The Charging Station SHALL respond with a GetInstalledCertificateIdsResponse.
     Precondition: After receiving a GetInstalledCertificateIdsRequest
 System under test: CSMS
 

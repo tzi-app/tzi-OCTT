@@ -1,7 +1,7 @@
 """
 TC_N_24 - Set Variable Monitoring - Periodic event
 Use case: N08 | Requirements: N08.FR.02
-N08.FR.02: When the CSMS receives a NotifyEventRequest The CSMS SHALL respond with an empty NotifyEventResponse.
+N08.FR.02: The CSMS SHALL respond with an empty NotifyEventResponse.
     Precondition: When the CSMS receives an NotifyEventRequest
 System under test: CSMS
 

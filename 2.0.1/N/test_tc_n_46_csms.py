@@ -1,12 +1,12 @@
 """
 TC_N_46 - Clear Customer Information - Update Local Authorization List
 Use case: N10 | Requirements: N10.FR.02, N10.FR.08, D01.FR.01, D01.FR.06, D01.FR.18
-N10.FR.02: When the Customer referred to by the customer identifier is present in the Local Authorization List of a Charging Station The CSMS SHALL update the Local Authorization List using the SendLocalListRequest (see D01 - Send Local Authorization List). To prevent problems with Local Authorization List versions.
+N10.FR.02: The CSMS SHALL update the Local Authorization List using the SendLocalListRequest (see D01 - Send Local Authorization List).
     Precondition: When the Customer referred to by the customer identifier is present in the Local Authorization List of a Charging Station
 N10.FR.08: The CSMS SHALL include a reference to a customer by including either an idToken, customerCertificate or customerIdentifier in the CustomerInformationRequest.
 D01.FR.01: SendLocalListRequest SHALL contain the type of update (updateType) and a version number (versionNumber) that the Charging Station MUST associate with the Local Authorization List after it has been updated.
-D01.FR.06: All IdTokens in the Local Authorization List SHALL be unique. No duplicate values are allowed.
-D01.FR.18: versionNumber in a SendLocalListRequest SHALL be greater than 0. In GetLocalListVersionResp onse the versionNumber = 0 has a special meaning: No Local List installed. So the value 0 should never be used.
+D01.FR.06: All IdTokens in the Local Authorization List SHALL be unique.
+D01.FR.18: versionNumber in a SendLocalListRequest SHALL be greater than 0.
 System under test: CSMS
 
 Description:

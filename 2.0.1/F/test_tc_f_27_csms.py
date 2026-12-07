@@ -1,7 +1,7 @@
 """
 TC_F_27 - Trigger message - NotImplemented
 Use case: F06 | Requirements: F06.FR.08
-F06.FR.08: When the Charging Station receives a TriggerMessageRequest with a requestedMessage that it has not implemented The Charging Station SHALL respond with TriggerMessageResponse with status NotImplemented.
+F06.FR.08: The Charging Station SHALL respond with TriggerMessageResponse with status NotImplemented.
     Precondition: When the Charging Station receives a TriggerMessageRequest with a requestedMessage that it has not implemented
 System under test: CSMS
 

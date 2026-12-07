@@ -1,7 +1,7 @@
 """
 TC_N_17 - Set Monitoring Level - Out of range
 Use case: N05 | Requirements: N05.FR.02
-N05.FR.02: When the Charging Station receives a setMonitoringLevelRequest for a severity that is out of range The Charging Station SHALL send a setMonitoringLevelResponse with Rejected .
+N05.FR.02: The Charging Station SHALL send a setMonitoringLevelResponse with Rejected .
     Precondition: When the Charging Station receives a setMonitoringLevelRequest for a severity that is out of range
 System under test: CSMS
 

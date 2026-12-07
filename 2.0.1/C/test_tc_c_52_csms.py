@@ -5,9 +5,11 @@ Use case Id(s)      C07
 Requirement(s)      C07.FR.04, C07.FR.05
 
 Requirement Details:
-    C07.FR.04: If the CSMS receives an AuthorizeRequest, it SHALL respond with
+    C07.FR.04: It SHALL respond with an AuthorizeResponse and SHALL include an authorization status value indicating acceptance or a reason for rejection.
+        Precondition: If the CSMS receives an AuthorizeRequest.
     an AuthorizeResponse including an authorization status.
-    C07.FR.05: The CSMS SHALL verify validity of the certificate and certificate
+    C07.FR.05: The CSMS SHALL verify validity of the certificate and certificate chain via real-time or cached OCSP data.
+        Precondition: C07.FR.02
     chain via real-time or cached OCSP data.
 
 System under test   CSMS

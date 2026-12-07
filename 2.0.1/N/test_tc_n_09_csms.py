@@ -1,11 +1,11 @@
 """
 TC_N_09 - Set Variable Monitoring - Multiple elements on different component and variable
 Use case: N04 | Requirements: N04.FR.01, N04.FR.02, N04.FR.17
-N04.FR.01: When the Charging Station receives a SetVariableMonitoringRequest with an X number of SetMonitoringData elements The Charging Station SHALL respond with an SetVariableMonitoringResponse with an equal (X) number of SetMonitoringResult elements, one for every SetMonitoringData element in the SetVariableMonitoringRequest.
+N04.FR.01: The Charging Station SHALL respond with an SetVariableMonitoringResponse with an equal (X) number of SetMonitoringResult elements, one for every SetMonitoringData element in the SetVariableMonitoringRequest.
     Precondition: When the Charging Station receives a SetVariableMonitoringRequest with an X number of SetMonitoringData elements
-N04.FR.02: Every SetMonitoringResult element in the SetVariableMonitoringResponse SHALL contain the same component and variable combination as one of the SetMonitoringData elements in the SetVariableMonitoringRequest.
+N04.FR.02: Every SetMonitoringResult element in the SetVariableMonitoringResponse SHALL contain the same component and variable combination as one of the SetVariableMonitoringRequest elements in the SetVariableMonitoringRequest.
     Precondition: N04.FR.01
-N04.FR.17: When the CSMS sends a SetVariableMonitoringRequest with type Delta for a Variable that is NOT of a numeric type It is RECOMMENDED to use a value of 1. value is irrelevant for non-numeric types (e.g. any type except decimal or integer), since the monitor is triggered by
+N04.FR.17: It is RECOMMENDED to use a value of 1.
     Precondition: When the CSMS sends a SetVariableMonitoringRequest with type Delta for a Variable that is NOT of a numeric type
 System under test: CSMS
 

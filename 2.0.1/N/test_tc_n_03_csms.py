@@ -1,9 +1,9 @@
 """
 TC_N_03 - Get Monitoring Report - with component criteria and component/variable
 Use case: N02 | Requirements: N02.FR.05, N02.FR.10
-N02.FR.05: N02.FR.01 AND monitoringCriteria and componentVariables are NOT both absent.
+N02.FR.05: The set of monitors reported in one or more notifyMonitoringReportRequest messages is limited to the set defined by monitoringCriteria and componentVariables.
     Precondition: N02.FR.01 AND monitoringCriteria and componentVariables are NOT both absent.
-N02.FR.10: When the Charging Station receives a GetMonitoringReportRequest for supported monitoringCriteria OR without monitoringCriteria, the Charging Station SHALL send a GetMonitoringReportResponse with status Accepted.
+N02.FR.10: The Charging Station SHALL respond with a GetMonitoringReportResponse(status=EmptyResultSet).
     Precondition: When the Charging Station receives a GetMonitoringReportRequest with a combination of criteria which results in an empty result set.
 System under test: CSMS
 

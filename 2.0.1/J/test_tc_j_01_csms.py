@@ -1,7 +1,7 @@
 """
 TC_J_01 - Clock-aligned Meter Values - No transaction ongoing
 Use case: J01 | Requirement: J01.FR.18
-J01.FR.18: When CSMS receives a MeterValuesRequest CSMS SHALL respond with MeterValuesResponse. Failing to respond with MeterValuesResponse might cause the Charging Station to try the same message again.
+J01.FR.18: CSMS SHALL respond with MeterValuesResponse.
     Precondition: When CSMS receives a MeterValuesRequest
 System under test: CSMS
 

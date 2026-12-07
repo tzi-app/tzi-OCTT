@@ -5,7 +5,7 @@ Use case Id(s)      C16
 Requirement(s)      C16.FR.02
 
 Requirement Details:
-    C16.FR.02: User presents an IdToken that has a groupId equal to MasterPassGroupId AND the Charging Station does NOT have a UI. The Charging Station SHALL stop all ongoing transactions as described in use case E07.
+    C16.FR.02: The Charging Station SHALL stop all ongoing transactions as described in use case E07.
         Precondition: User presents an IdToken that has a groupId equal to MasterPassGroupId AND the Charging Station does NOT have a UI.
 System under test   CSMS
 

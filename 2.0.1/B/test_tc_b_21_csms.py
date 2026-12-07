@@ -5,11 +5,11 @@ Use case Id(s)      B12
 Requirement(s)      B12.FR.01, B12.FR.03, E07.FR.03
 
 Requirement Details:
-    B12.FR.01: When the Charging Station receives a ResetRequest(OnIdle) AND a transaction is ongoing The Charging Station SHALL respond with a ResetResponse(Scheduled), to indicate whether the Charging Station will attempt to reset itself or EVSE after all transactions on Charging Station or EVSE have ended.
+    B12.FR.01: The Charging Station SHALL respond with a ResetResponse(Scheduled)
         Precondition: When the Charging Station receives a ResetRequest(OnIdle) AND a transaction is ongoing
-    B12.FR.03: If no evseId is supplied AND If any transaction is in progress and an OnIdle reset is received. The transaction of the Charging Station SHALL be terminated normally, before the reboot, e.g. as in E06 - Stop Transaction.
-        Precondition: If no evseId is supplied AND If any transaction is in progress and an OnIdle reset is received.
-    E07.FR.03: When a transaction is locally stopped by idToken, the Charging Station sends a TransactionEventRequest(eventType=Ended, triggerReason=StopAuthorized).
+    B12.FR.03: The transaction of the Charging Station SHALL be terminated normally, before the reboot, e.g. as in E06 - Stop Transaction.
+        Precondition: B12.FR.01 AND If no evseId is supplied
+    E07.FR.03: (not found in OCPP 2.0.1 Part 2)
 System under test   CSMS
 
 Description         This test case covers how the CSMS can remotely request the Charging Station to reset itself

@@ -5,8 +5,8 @@ Use case Id(s)      C09
 Requirement(s)      C09.FR.02, C09.FR.03
 
 Requirement Details:
-    C09.FR.02: IdTokens that are part of the same group for authorization purposes SHALL have a common group identifier in the optional groupIdToken element in IdTokenInfo.
-    C09.FR.03: When a transaction has been authorized/started with a certain IdToken. An EV Driver with a different, valid IdToken, but with the same groupIdToken SHALL be authorized to stop the transaction.
+    C09.FR.02: IdTokens that are part of the same group for authorization purposes SHALL have a common group identifier in the optional groupIdToken element in IdTokenInfo
+    C09.FR.03: An EV Driver with a different, valid IdToken, but with the same groupIdToken SHALL be authorized to stop the transaction.
         Precondition: When a transaction has been authorized/started with a certain IdToken.
 System under test   CSMS
 

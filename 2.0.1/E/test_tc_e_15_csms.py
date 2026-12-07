@@ -1,7 +1,7 @@
 """
 TC_E_15 - Stop transaction options - StopAuthorized - Local
 Use case: E06(S3) | Requirement: E06.FR.03
-E06.FR.03: TxStopPoint contains: Authorized AND EV Driver is authorized to stop a transaction. The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
+E06.FR.03: The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
     Precondition: TxStopPoint contains: Authorized AND EV Driver is authorized to stop a transaction.
 System under test: CSMS
 

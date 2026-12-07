@@ -1,7 +1,7 @@
 """
 TC_E_17 - Stop transaction options - Deauthorized - EV side disconnect
 Use case: E06(S3) | Requirement: E06.FR.04
-E06.FR.04: TxStopPoint contains: Authorized AND CSMS returns a non-valid idTokenInfo in a TransactionEventResponse. The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS. See use case E05 - Start Transaction - Id not Accepted.
+E06.FR.04: See use case E05 - Start Transaction - Id not Accepted,
     Precondition: TxStopPoint contains: Authorized AND CSMS returns a non-valid idTokenInfo in a TransactionEventResponse
 System under test: CSMS
 

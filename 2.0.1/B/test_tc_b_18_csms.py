@@ -5,9 +5,9 @@ Use case Id(s)      B08
 Requirement(s)      B08.FR.01, B08.FR.03
 
 Requirement Details:
-    B08.FR.01: NOT B08.FR.15 AND NOT B08.FR.16 AND When the Charging Station receives a GetReportRequest for supported criteria The Charging Station SHALL send a GetReportResponse with Accepted
+    B08.FR.01: The Charging Station SHALL send a GetReportResponse with Accepted
         Precondition: NOT B08.FR.15 AND NOT B08.FR.16 AND When the Charging Station receives a GetReportRequest for supported criteria
-    B08.FR.03: The Charging Station SHALL respond with GetBaseReportResponse and start sending NotifyReportRequest messages.
+    B08.FR.03: The Charging Station SHALL send the requested information, excluding the value of WriteOnly variables, via one or more NotifyReportRequest messages to the CSMS.
         Precondition: B08.FR.01
 System under test   CSMS
 

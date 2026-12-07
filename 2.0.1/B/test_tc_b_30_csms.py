@@ -5,10 +5,10 @@ Use case Id(s)      B02/B03
 Requirement(s)      B02.FR.09, B03.FR.07
 
 Requirement Details:
-    B02.FR.09: The Charging Station has received a BootNotificationResponse with status Pending AND the Charging Station sends a RPC Framework: CALL message that is NOT a BootNotificationRequest or a message triggered by one of the following messages: TriggerMessageRequest,
+    B02.FR.09: The CSMS SHALL respond with RPC Framework: CALLERROR: SecurityError.
         Precondition: The Charging Station has received a BootNotificationResponse with status Pending AND the Charging Station sends a RPC Framework: CALL message that is NOT a BootNotificationRequest or a message triggered by one of the following messages: TriggerMessageRequest, GetBaseReportRequest, GetReportRequest.
-    B03.FR.07: B03.FR.03 AND Charging Station sends a message that is not a BootNotificationRequest
-        Precondition: B03.FR.03 AND CSMS sends a message that is not a response to a BootNotificationRequest from Charging Station
+    B03.FR.07: CSMS SHALL respond with RPC Framework: CALLERROR: SecurityError.
+        Precondition: B03.FR.03 AND Charging Station sends a message that is not a BootNotificationRequest
 System under test   CSMS
 
 Description         The booting mechanism allows a Charging Station to provide some general information about the

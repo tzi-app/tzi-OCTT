@@ -1,10 +1,10 @@
 """
 TC_L_10 - Secure Firmware Update - AcceptedCanceled
 Use case: L01 | Requirements: L01.FR.01, L01.FR.11, L01.FR.24
-L01.FR.01: Whenever the Charging Station enters a new state in the firmware update process, the Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status.
+L01.FR.01: The Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status. What reason to use is described in the description of FirmwareStatusEnumType.
     Precondition: Whenever the Charging Station enters a new state in the firmware update process.
-L01.FR.11: For security purposes the CSMS SHALL include the Firmware Signing certificate in the UpdateFirmwareRequest.
-L01.FR.24: When a Charging Station is installing new Firmware OR is going to install new Firmware, but has received an UpdateFirmware command to install it at a later time AND the Charging Station receives a new UpdateFirmwareRequest, the Charging Station SHOULD cancel the ongoing firmware update AND respond with status AcceptedCanceled.
+L01.FR.11: For security purposes the CSMS SHALL include the Firmware Signing certificate (see Keys used in OCPP) in the UpdateFirmwareRequest.
+L01.FR.24: The Charging Station SHOULD cancel the ongoing firmware update AND respond with status AcceptedCanceled.
     Precondition: When a Charging Station is installing new Firmware OR is going to install new Firmware, but has received an UpdateFirmware command to install it at a later time AND the Charging Station receives a new UpdateFirmwareRequest
 System under test: CSMS
 

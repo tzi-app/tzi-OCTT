@@ -1,9 +1,9 @@
 """
 TC_E_34 - Check Transaction status - Without transactionId - without message in queue
 Use case: E14 | Requirements: E14.FR.06, E14.FR.08
-E14.FR.06: The Charging Station receives a GetTransactionStatusRequest without a transactionId The Charging Station’s response SHALL NOT have ongoingIndicator set.
+E14.FR.06: The Charging Station’s response SHALL NOT have ongoingIndicator set.
     Precondition: The Charging Station receives a GetTransactionStatusRequest without a transactionId
-E14.FR.08: The Charging Station receives a GetTransactionStatusRequest without a transactionId AND It has no transaction-related messages to be delivered. The Charging Station's response SHALL have messagesInQueue = false.
+E14.FR.08: The Charging Station’s response SHALL have messagesInQueue = false.
     Precondition: The Charging Station receives a GetTransactionStatusRequest without a transactionId AND It has no transaction-related messages to be delivered
 System under test: CSMS
 

@@ -5,7 +5,7 @@ Use case Id(s)      B09
 Requirement(s)      B09.FR.01
 
 Requirement Details:
-    B09.FR.01: On receipt of the SetNetworkProfileRequest The Charging Station SHALL validate the content, store the new data and if successful, respond by sending a SetNetworkProfileResponse message, with status Accepted Matches B09.FR.33 for NetworkConfiguration.
+    B09.FR.01: The Charging Station SHALL validate the content, store the new data and if successful, respond by sending a SetNetworkProfileResponse message, with status Accepted
         Precondition: On receipt of the SetNetworkProfileRequest
 System under test   CSMS
 

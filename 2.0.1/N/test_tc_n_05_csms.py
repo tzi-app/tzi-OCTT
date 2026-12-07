@@ -1,11 +1,11 @@
 """
 TC_N_05 - Set Monitoring Base - success
 Use case: N03 | Requirements: N03.FR.03, N03.FR.04, N03.FR.05
-N03.FR.03: N03.FR.01 AND When the Charging Station received a SetMonitoringBaseRequest with monitoringBase All.
+N03.FR.03: Then the Charging Station SHALL activate all preconfigured monitoring whilst leaving all installed custom monitors (including changed preconfigured monitors) intact.
     Precondition: N03.FR.01 AND When the Charging Station received a setMonitoringBaseRequest with monitoringBase All
-N03.FR.04: N03.FR.01 AND When the Charging Station received a SetMonitoringBaseRequest with monitoringBase FactoryDefault.
+N03.FR.04: Then the Charging Station SHALL delete all custom monitors (including overruled pre-configured monitors) and activate the pre-configured monitors of the Charging Station.
     Precondition: N03.FR.01 AND When the Charging Station received a setMonitoringBaseRequest with monitoringBase FactoryDefault
-N03.FR.05: N03.FR.01 AND When the Charging Station received a SetMonitoringBaseRequest with monitoringBase HardWiredOnly.
+N03.FR.05: Then the Charging Station SHALL clear all custom and disable all pre-configured monitors. Only hard-wired monitors remain active.
     Precondition: N03.FR.01 AND When the Charging Station received a setMonitoringBaseRequest with monitoringBase HardWiredOnly
 System under test: CSMS
 

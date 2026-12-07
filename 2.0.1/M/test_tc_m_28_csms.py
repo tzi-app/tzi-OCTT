@@ -1,7 +1,7 @@
 """
 TC_M_28 - Certificate Update EV - Success
 Use case: M02 | Requirements: M02.FR.01
-M02.FR.01: Upon receiving a CertificateUpdateReq the Charging Station SHALL forward the request to the CSMS using the Get15118EVCertificateRequest message with action = Update. The CSMS is responsible for forwarding it to the secondary actor which will process the CertificateUpdateRequest. This could be a contract certificate pool as
+M02.FR.01: Upon receiving a CertificateUpdateReq the Charging Station SHALL forward the request to the CSMS using the Get15118EVCertificateRequest message with action = Update.
 System under test: CSMS
 
 Description:

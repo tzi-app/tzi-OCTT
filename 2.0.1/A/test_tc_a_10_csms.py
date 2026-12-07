@@ -5,10 +5,10 @@ Use case Id(s)      A01
 Requirement(s)      A01.FR.02, A01.FR.04, A01.FR.05
 
 Requirement Details:
-    A01.FR.02: To set a Charging Station's basic authorization password via OCPP, the CSMS SHALL send the Charging Station a SetVariablesRequest message with the BasicAuthPassword Configuration Variable. A. Security 30/491 Part 2 - Specification
-    A01.FR.04: While the CSMS SHALL still accepts a connection from the Charging Station, it MAY restrict the functionality that the Charging Station can use. The CSMS can use the BootNotification state: Pending for this. During the Pending state, the CSMS can for example retry to update the credentials.
+    A01.FR.02: To set a Charging Station’s basic authorization password via OCPP, the CSMS SHALL send the Charging Station a SetVariablesRequest message with the BasicAuthPassword Configuration Variable.
+    A01.FR.04: The CSMS SHALL assume that the Charging Station has NOT changed the password. Therefore the CSMS SHALL keep accepting the old credentials.
         Precondition: A01.FR.02 AND The Charging Station responds to this SetVariablesRequest with a SetVariablesResponse with status other than Accepted
-    A01.FR.05: After the Password has been changed, the Charging Station SHALL send a SecurityEventNotification.
+    A01.FR.05: While the CSMS SHALL still accepts a connection from the Charging Station, it MAY restrict the functionality that the Charging Station can use. The CSMS can use the BootNotification state: Pending for this. During the Pending state, the CSMS can for example retry to update the credentials.
         Precondition: A01.FR.04
 System under test   CSMS
 

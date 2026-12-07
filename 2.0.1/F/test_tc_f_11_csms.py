@@ -2,7 +2,7 @@
 TC_F_11 - Trigger message - MeterValues - Specific EVSE
 Use case: F06 | Requirements: F06.FR.01, F06.FR.02
 F06.FR.01: In the TriggerMessageRequest message, the CSMS SHALL indicate which message(s) it wishes to receive.
-F06.FR.02: The requested message SHALL be leading. If the specified evseId is not relevant to the message, it SHALL be ignored. In such cases the requested message SHALL still be sent.
+F06.FR.02: The CSMS MAY indicate to which EVSE this request applies.
     Precondition: F06.FR.01. For every such requested message.
 System under test: CSMS
 

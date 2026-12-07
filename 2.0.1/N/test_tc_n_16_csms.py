@@ -1,7 +1,7 @@
 """
 TC_N_16 - Set Monitoring Level - Success
 Use case: N05 | Requirements: N05.FR.01
-N05.FR.01: When the Charging Station accepts a setMonitoringLevelRequest The Charging Station SHALL send a setMonitoringLevelResponse with Accepted.
+N05.FR.01: The Charging Station SHALL send a setMonitoringLevelResponse with Accepted.
     Precondition: When the Charging Station accepts a setMonitoringLevelRequest
 System under test: CSMS
 

@@ -5,11 +5,11 @@ Use case Id(s)      B05
 Requirement(s)      B05.FR.01, B05.FR.02, B05.FR.03
 
 Requirement Details:
-    B05.FR.01: When the Charging Station receives a SetVariablesRequest with an X number of SetVariableData elements The Charging Station SHALL respond with an SetVariablesResponse with an equal (X) number of SetVariableResult elements, one for every SetVariableData element in the SetVariablesRequest.
+    B05.FR.01: The Charging Station SHALL respond with an SetVariablesResponse with an equal (X) number of SetVariableResult elements, one for every SetVariableData element in the SetVariablesRequest.
         Precondition: When the Charging Station receives a SetVariablesRequest with an X number of SetVariableData elements
-    B05.FR.02: AND If the SetVariablesRequest contains an attributeType The corresponding SetVariableResult element in the SetVariablesResponse SHALL also contain the same attributeType
+    B05.FR.02: Every SetVariableResult element in the SetVariablesResponse SHALL contain the same component and variable combination as one of the SetVariableData elements in the SetVariablesRequest.
         Precondition: B05.FR.01
-    B05.FR.03: B05.FR.02 AND If the SetVariablesRequest contains an attributeType
+    B05.FR.03: The corresponding SetVariableResult element in the SetVariablesResponse SHALL also contain the same attributeType
         Precondition: B05.FR.02 AND If the SetVariablesRequest contains an attributeType
 System under test   CSMS
 

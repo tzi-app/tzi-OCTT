@@ -5,7 +5,7 @@ Use case Id(s)      B09
 Requirement(s)      B09.FR.03
 
 Requirement Details:
-    B09.FR.03: If setting a valid NetworkConnectionProfile in a SetNetworkProfileRequest fails. The Charging Station SHALL respond by sending a SetNetworkProfileResponse message, with status Failed
+    B09.FR.03: The Charging Station SHALL respond by sending a SetNetworkProfileResponse message, with status Failed
         Precondition: If setting a valid NetworkConnectionProfile in a SetNetworkProfileRequest fails.
 System under test   CSMS
 

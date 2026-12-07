@@ -5,10 +5,10 @@ Use case Id(s)      C01, C04, C06
 Requirement(s)      C01.FR.07 OR C04.FR.01 OR C06.FR.04
 
 Requirement Details:
-    C01.FR.07: AuthorizeResponse SHALL include an authorization status value indicating acceptance or a reason for rejection. See AuthorizationStatusEnu mType for the possible reasons of rejection.
-    C04.FR.01: When the CSMS receives an AuthorizeRequest with a keyCode that is not valid at this Charging Station The CSMS SHALL respond with an AuthorizeResponse message with status = Invalid.
+    C01.FR.07: AuthorizeResponse SHALL include an authorization status value indicating acceptance or a reason for rejection.
+    C04.FR.01: The CSMS SHALL respond with an AuthorizeResponse message with status = Invalid.
         Precondition: When the CSMS receives an AuthorizeRequest with a keyCode that is not valid at this Charging Station
-    C06.FR.04: If the CSMS receives an AuthorizeRequest. it SHALL respond with an AuthorizeResponse and SHALL include an authorization status value indicating acceptance or a reason for rejection. C. Authorization 92/491 Part 2 - Specification
+    C06.FR.04: it SHALL respond with an AuthorizeResponse and SHALL include an authorization status value indicating acceptance or a reason for rejection.
         Precondition: If the CSMS receives an AuthorizeRequest.
 System under test   CSMS
 

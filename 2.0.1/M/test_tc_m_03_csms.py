@@ -1,7 +1,7 @@
 """
 TC_M_03 - Install CA certificate - V2GRootCertificate
 Use case: M05 | Requirements: M05.FR.01
-M05.FR.01: After receiving an InstallCertificateRequest The Charging Station SHALL attempt to install the certificate and respond with an InstallCertificateResponse.
+M05.FR.01: The Charging Station SHALL attempt to install the certificate and respond with an InstallCertificateResponse.
     Precondition: After receiving an InstallCertificateRequest
 System under test: CSMS
 

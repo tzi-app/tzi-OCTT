@@ -5,11 +5,11 @@ K15.FR.02: In response to a NotifyEVChargingNeedsRequest the CSMS SHALL send a N
     Precondition: K15.FR.01
 K15.FR.03: If the CSMS is able to provide a charging schedule, it SHALL indicate this by setting the status field in the NotifyEVChargingNeedsResponse to Accepted.
     Precondition: K15.FR.02
-K15.FR.05: If the CSMS is able to provide a charging schedule; but needs processing time, it SHALL indicate this by setting the status field in the NotifyEVChargingNeedsResponse to Processing. The Charging Station does not have to wait for the SetChargingProfileRequest. CSMS will send it later and trigger a renegotiation as per use case K16.
+K15.FR.05: If the CSMS is able to provide a charging schedule; but needs processing time, it SHALL indicate this by setting the status field in the NotifyEVChargingNeedsResponse to Processing.
     Precondition: K15.FR.02
-K15.FR.07: AND EV returns a charging profile Charging Station SHALL verify that provided charging profile is within boundaries of the ChargingSchedule from CSMS. In ISO 15118 EV can sent its charging profile as part of PowerDeliveryReq.
+K15.FR.07: The CSMS SHALL send a SetChargingProfileRequest with chargingProfilePurpose = TxProfile and a transactionId and at most three chargingSchedule and optional salesTariff elements, that each contain no more periods than specified by maxScheduleTuples in NotifyEVChargingNeedsRequest and by device model variable SmartChargingCtrlr.PeriodsPerSchedule.
     Precondition: K15.FR.03 or K15.FR.05
-K15.FR.11: AND EV charging profile is within limits of CSMS ChargingSchedule CSMS responds with NotifyEVChargingScheduleResponse with status Accepted to Charging Station. Note: Already checked by Charging Station, but CSMS does its own check.
+K15.FR.11: CSMS responds with NotifyEVChargingScheduleResponse with status Accepted to Charging Station.
     Precondition: K15.FR.10 AND EV charging profile is within limits of CSMS ChargingSchedule
 System under test: CSMS
 

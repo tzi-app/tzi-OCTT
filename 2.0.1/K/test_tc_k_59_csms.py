@@ -1,7 +1,7 @@
 """
 TC_K_59 - Renegotiating a Charging Schedule - Initiated by CSMS - Send NotifyEVChargingNeeds
 Use case: K16 | Requirements: K16.FR.12
-K16.FR.12: AND Charging Station sends a NotifyEVChargingNeed sRequest The CSMS SHALL send a SetChargingProfileRequest. This situation is not desirable, because charging profile will likely be the same as in
+K16.FR.12: The CSMS SHALL send a SetChargingProfileRequest.
     Precondition: K16.FR.09 AND Charging Station sends a NotifyEVChargingNeedsRequest
 System under test: CSMS
 

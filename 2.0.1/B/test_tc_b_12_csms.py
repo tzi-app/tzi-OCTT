@@ -5,7 +5,7 @@ Use case Id(s)      B07
 Requirement(s)      B07.FR.07
 
 Requirement Details:
-    B07.FR.07: B07.FR.01 AND When reportBase is ConfigurationInventory Then the Charging Station SHALL respond with a NotifyReportRequest to report on all component-variables that can be set by the operator including their VariableCharacteristics.
+    B07.FR.07: Then the Charging Station SHALL respond with a NotifyReportRequest to report on all component-variables that can be set by the operator including their VariableCharacteristics.
         Precondition: B07.FR.01 AND When reportBase is ConfigurationInventory
 System under test   CSMS
 

@@ -1,9 +1,9 @@
 """
 TC_E_31 - Check Transaction status - Transaction with id ended - with message in queue
 Use case: E14 | Requirements: E14.FR.03, E14.FR.04
-E14.FR.03: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND The transaction with that transactionId has stopped The Charging Station’s response SHALL have ongoingIndicator = false.
+E14.FR.03: The Charging Station’s response SHALL have ongoingIndicator = false.
     Precondition: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND The transaction with that transactionId has stopped
-E14.FR.04: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND It has transaction-related messages to be delivered about the transaction with that transactionId The Charging Station’s response SHALL have messagesInQueue = true.
+E14.FR.04: The Charging Station’s response SHALL have messagesInQueue = true.
     Precondition: The Charging Station receives a GetTransactionStatusRequest with a transactionId AND It has transaction-related messages to be delivered about the transaction with that transactionId
 System under test: CSMS
 

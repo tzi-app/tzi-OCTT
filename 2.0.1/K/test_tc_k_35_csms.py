@@ -1,7 +1,7 @@
 """
 TC_K_35 - Get Charging Profile - EvseId > 0 + chargingProfilePurpose
 Use case: K09 | Requirements: K09.FR.03
-K09.FR.03: The CSMS SHALL specify in chargingProfile criteria in GetChargingProfilesRequest either: - a (list of) chargingProfileId(s) OR - one or more of the fields stackLevel, chargingLimitSource, chargingProfilePurpose. These fields are filter values of equal importance, but because a chargingProfileId uniquely identifies a
+K09.FR.03: The CSMS SHALL specify in chargingProfile criteria in GetChargingProfilesRequest either: - a (list of) chargingProfileId(s) OR - one or more of the fields stackLevel, chargingLimitSource, chargingProfilePurpose.
 System under test: CSMS
 
 Purpose:

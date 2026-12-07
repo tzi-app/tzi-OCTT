@@ -5,13 +5,13 @@ Use case Id(s)      A00
 Requirement(s)      A00.FR.314, A00.FR.315, A00.FR.409, A00.FR.416, A00.FR.417, A00.FR.418
 
 Requirement Details:
-    A00.FR.314: Both of these endpoints SHALL check the version of TLS used. A. Security 21/491 Part 2 - Specification
-    A00.FR.315: A00.FR.314 AND The CSMS detects that the Charging Station only allows connections using an older version of TLS, or only allows SSL
+    A00.FR.314: Both of these endpoints SHALL check the version of TLS used.
+    A00.FR.315: The CSMS SHALL terminate the connection.
         Precondition: A00.FR.314 AND The CSMS detects that the Charging Station only allows connections using an older version of TLS, or only allows SSL
     A00.FR.409: The CSMS SHALL act as the TLS server. (Same as A00.FR.306)
     A00.FR.416: The Charging Station and CSMS SHALL only use TLS v1.2 or above. (Same as A00.FR.313)
-    A00.FR.417: Both of these endpoints SHALL check the version of TLS used. (Same as
-    A00.FR.418: A00.FR.417 AND The CSMS detects that the Charging Station only allows connections using an older version of TLS, or only allows SSL
+    A00.FR.417: Both of these endpoints SHALL check the version of TLS used. (Same as A00.FR.314)
+    A00.FR.418: The CSMS SHALL terminate the connection. (Same as A00.FR.315)
         Precondition: A00.FR.417 AND The CSMS detects that the Charging Station only allows connections using an older version of TLS, or only allows SSL
 System under test   CSMS
 

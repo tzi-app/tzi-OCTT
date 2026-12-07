@@ -6,8 +6,8 @@ Requirement(s)      D01.FR.01, D01.FR.06, D01.FR.18
 
 Requirement Details:
     D01.FR.01: SendLocalListRequest SHALL contain the type of update (updateType) and a version number (versionNumber) that the Charging Station MUST associate with the Local Authorization List after it has been updated.
-    D01.FR.06: All IdTokens in the Local Authorization List SHALL be unique. No duplicate values are allowed.
-    D01.FR.18: versionNumber in a SendLocalListRequest SHALL be greater than 0. In GetLocalListVersionResp onse the versionNumber = 0 has a special meaning: No Local List installed. So the value 0 should never be used.
+    D01.FR.06: All IdTokens in the Local Authorization List SHALL be unique.
+    D01.FR.18: versionNumber in a SendLocalListRequest SHALL be greater than 0.
 System under test   CSMS
 
 Description         The CSMS sends a Local Authorization List which a Charging Station can use

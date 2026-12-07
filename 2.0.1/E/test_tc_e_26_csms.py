@@ -1,7 +1,7 @@
 """
 TC_E_26 - Disconnect cable on EV-side - Suspend transaction
 Use case: E10 | Requirement: E10.FR.01
-E10.FR.01: If StopTxOnEVSideDisconnect = false AND Cable not permanently attached The Connector SHALL remain locked at the Charging Station until the EV Driver presents the IdToken.
+E10.FR.01: The Connector SHALL remain locked at the Charging Station until the EV Driver presents the IdToken.
     Precondition: If StopTxOnEVSideDisconnect = false AND Cable not permanently attached
 System under test: CSMS
 

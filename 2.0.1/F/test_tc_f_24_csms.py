@@ -2,9 +2,9 @@
 TC_F_24 - Trigger message - StatusNotification - Specific EVSE - Occupied
 Use case: F06 | Requirements: F06.FR.01, F06.FR.02, F06.FR.13
 F06.FR.01: In the TriggerMessageRequest message, the CSMS SHALL indicate which message(s) it wishes to receive.
-F06.FR.02: The requested message SHALL be leading. If the specified evseId is not relevant to the message, it SHALL be ignored. In such cases the requested message SHALL still be sent.
+F06.FR.02: The CSMS MAY indicate to which EVSE this request applies.
     Precondition: F06.FR.01. For every such requested message.
-F06.FR.13: When sending a TriggerMessageRequest with requestedMessage set to StatusNotification, the CSMS SHALL include the evse field. StatusNotification messages can only be sent at connector level.
+F06.FR.13: The CSMS SHALL set the connectorId field
     Precondition: When sending a TriggerMessageRequest with requestedMessage set to: StatusNotification
 System under test: CSMS
 

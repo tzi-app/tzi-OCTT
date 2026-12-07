@@ -1,7 +1,7 @@
 """
 TC_E_20 - Stop transaction options - EVDisconnected - EV side (IEC 61851-1)
 Use case: E06(S2), E10 | Requirement: E06.FR.02
-E06.FR.02: TxStopPoint contains: EVConnected AND Connection between Charging Station and EV is lost. The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
+E06.FR.02: The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
     Precondition: TxStopPoint contains: EVConnected AND Connection between Charging Station and EV is lost.
 System under test: CSMS
 

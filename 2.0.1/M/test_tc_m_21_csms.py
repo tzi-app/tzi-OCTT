@@ -1,9 +1,9 @@
 """
 TC_M_21 - Delete a certificate from a Charging Station - Failed
 Use case: M04 | Requirements: M04.FR.01, M04.FR.07
-M04.FR.01: After receiving a DeleteCertificateRequest The Charging Station SHALL respond with a DeleteCertificateResponse.
+M04.FR.01: The Charging Station SHALL respond with a DeleteCertificateResponse.
     Precondition: After receiving a DeleteCertificateRequest
-M04.FR.07: When deleting a certificate The CSMS SHALL use the same hashAlgorithm as the Charging Station uses to report the certificateHashData for the certificate in the GetInstalledCertificateIdsResponse. This ensures CSMS uses a hashAlgorithm that is supported by the Charging Station.
+M04.FR.07: The CSMS SHALL use the same hashAlgorithm as the Charging Station uses to report the certificateHashData for the certificate in the GetInstalledCertificateIdsResponse.
     Precondition: When deleting a certificate
 System under test: CSMS
 

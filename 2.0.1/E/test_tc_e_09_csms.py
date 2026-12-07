@@ -1,7 +1,7 @@
 """
 TC_E_09 - Start transaction options - EVConnected
 Use case: E01(S2) | Requirement: E01.FR.02
-E01.FR.02: TxStartPoint contains: EVConnected AND The Charging Station has a connection with the EV AND No transaction has started yet on this EVSE The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
+E01.FR.02: The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
     Precondition: TxStartPoint contains: EVConnected AND The Charging Station has a connection with the EV AND No transaction has started yet on this EVSE
 System under test: CSMS
 

@@ -1,7 +1,7 @@
 """
 TC_K_58 - Renegotiating a Charging Schedule - Initiated by CSMS
 Use case: K16 | Requirements: K16.FR.06
-K16.FR.06: AND EV charging profile is within limits of CSMS ChargingSchedule CSMS responds with NotifyEVChargingScheduleResponse with status Accepted to Charging Station. Note: Already checked by Charging Station, but CSMS does its own check.
+K16.FR.06: CSMS responds with NotifyEVChargingScheduleResponse with status Accepted to Charging Station.
     Precondition: K16.FR.05 AND EV charging profile is within limits of CSMS ChargingSchedule
 System under test: CSMS
 

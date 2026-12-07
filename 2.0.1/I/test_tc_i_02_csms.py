@@ -1,7 +1,7 @@
 """
 TC_I_02 - Show EV Driver Final Total Cost After Charging
 Use case: I03 | Requirements: I03.FR.02
-I03.FR.02: Charging Station was online when transaction stopped The Charging Station SHALL display the total cost to the EV Driver.
+I03.FR.02: The CSMS SHALL send the total cost of the transaction in the totalCost field of the TransactionEventResponse message.
     Precondition: I03.FR.01 AND When Total Cost is known to the CSMS.
 System under test: CSMS
 

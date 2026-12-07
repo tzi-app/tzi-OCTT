@@ -5,9 +5,9 @@ Use case Id(s)      A00, B01
 Requirement(s)      A00.FR.204, B01.FR.02
 
 Requirement Details:
-    A00.FR.204: When the Charging Station receives a BootNotificationRequest, the CSMS SHALL respond with a BootNotificationResponse.
+    A00.FR.204: The username SHALL be equal to the Charging Station identity, which is the identifying string of the Charging Station as it uses it in the OCPP-J connection URL. When using Basic Authentication, the Charging Station identity may not contain the character ":". Otherwise the CSMS may be unable to separate the username from the password.
         Precondition: A00.FR.203
-    B01.FR.02: The CSMS has received BootNotificationRequest from the Charging Station. The CSMS SHALL respond to indicate whether it will accept the Charging Station.
+    B01.FR.02: The CSMS SHALL respond to indicate whether it will accept the Charging Station.
         Precondition: B01.FR.01 The CSMS has received BootNotificationRequest from the Charging Station.
 System under test   CSMS
 

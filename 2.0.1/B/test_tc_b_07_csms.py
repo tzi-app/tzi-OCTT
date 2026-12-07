@@ -5,11 +5,11 @@ Use case Id(s)      B06
 Requirement(s)      B06.FR.01, B06.FR.02, B06.FR.03
 
 Requirement Details:
-    B06.FR.01: When the Charging Station receives a GetVariablesRequest with an X number of GetVariableData elements The Charging Station SHALL respond with an GetVariablesResponse with an equal (X) number of GetVariableResult elements, one for every GetVariableData element in the GetVariablesRequest.
+    B06.FR.01: The Charging Station SHALL respond with an GetVariablesResponse with an equal (X) number of GetVariableResult elements, one for every GetVariableData element in the GetVariablesRequest.
         Precondition: When the Charging Station receives a GetVariablesRequest with an X number of GetVariableData elements
-    B06.FR.02: AND If the GetVariablesRequest contains an attributeType The corresponding GetVariableResult element in the GetVariablesResponse SHALL also contain the same attributeType B. Provisioning
+    B06.FR.02: Every GetVariableResult element in the GetVariablesResponse SHALL contain the same component and variable combination as one of the GetVariableData elements in the GetVariablesRequest.
         Precondition: B06.FR.01
-    B06.FR.03: B06.FR.02 AND If the GetVariablesRequest contains an attributeType
+    B06.FR.03: The corresponding GetVariableResult element in the GetVariablesResponse SHALL also contain the same attributeType
         Precondition: B06.FR.02 AND If the GetVariablesRequest contains an attributeType
 System under test   CSMS
 

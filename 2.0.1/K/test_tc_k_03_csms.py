@@ -2,7 +2,7 @@
 TC_K_03 - Set Charging Profile - ChargingStationMaxProfile
 Use case: K01 | Requirements: K01.FR.31, K01.FR.38
 K01.FR.31: The startPeriod of the first chargingSchedulePeriod in a chargingSchedule SHALL always be 0.
-K01.FR.38: When chargingProfilePurpose = ChargingStationMaxPr ofile chargingProfileKind SHALL NOT be Relative
+K01.FR.38: chargingProfileKind SHALL NOT be Relative
     Precondition: When chargingProfilePurpose = ChargingStationMaxProfile
 System under test: CSMS
 

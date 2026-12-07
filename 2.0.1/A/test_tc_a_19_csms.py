@@ -5,9 +5,9 @@ Use case Id(s)      A05
 Requirement(s)      A05.FR.04, A05.FR.07
 
 Requirement Details:
-    A05.FR.04: The Charging Station receives SetVariablesRequest for NetworkConfigurationPriority containing profile slots for NetworkConnectionProfiles with a 'securityProfile' value equal to or higher than the current value AND all prerequisites are met The Charging Station SHALL respond with SetVariablesResponse(Accepted)
+    A05.FR.04: The Charging Station SHALL respond with SetVariablesResponse(Accepted)
         Precondition: The Charging Station receives SetVariablesRequest for NetworkConfigurationPriority containing profile slots for NetworkConnectionProfiles with a 'securityProfile' value equal to or higher than the current value AND all prerequisites are met
-    A05.FR.07: The Charging Station SHALL send a SecurityEventNotification to the CSMS to notify of certificate installation.
+    A05.FR.07: The CSMS SHALL NOT allow the Charging Station to connect with a lower security profile anymore.
         Precondition: A05.FR.06
 System under test   CSMS
 

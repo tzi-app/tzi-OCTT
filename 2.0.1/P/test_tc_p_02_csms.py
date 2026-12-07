@@ -1,9 +1,9 @@
 """
 TC_P_02 - Data Transfer to the CSMS - Rejected / Unknown VendorId / Unknown MessageId
 Use case: P02 | Requirements: P02.FR.06, P02.FR.07
-P02.FR.06: If the recipient of the request has no implementation for the specific vendorId, the recipient SHALL return a status UnknownVendor.
+P02.FR.06: The recipient SHALL return a status UnknownVendor.
     Precondition: If the recipient of the request has no implementation for the specific vendorId.
-P02.FR.07: Upon receipt of DataTransferRequest and in case of a messageId mismatch (if used). The recipient SHALL return status UnknownMessageId.
+P02.FR.07: The recipient SHALL return status UnknownMessageId.
     Precondition: Upon receipt of DataTransferRequest and in case of a messageId mismatch (if used).
 System under test: CSMS
 

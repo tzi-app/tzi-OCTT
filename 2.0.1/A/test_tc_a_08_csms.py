@@ -6,7 +6,7 @@ Requirement(s)      A00.FR.405, A00.FR.407, A00.FR.409, A00.FR.410
 
 Requirement Details:
     A00.FR.405: The CSMS SHALL verify that the certificate belongs to this Charging Station by checking that the CN (commonName) RDN in the subject field of the certificate contains the unique serial number of the Charging Station (see Certificate Properties).
-    A00.FR.407: NOT A00.FR.429 AND If the Charging Station does not own a valid certificate, or if the certification path is invalid The CSMS SHALL terminate the connection.
+    A00.FR.407: The CSMS SHALL terminate the connection.
         Precondition: NOT A00.FR.429 AND If the Charging Station does not own a valid certificate, or if the certification path is invalid
     A00.FR.409: The CSMS SHALL act as the TLS server. (Same as A00.FR.306)
     A00.FR.410: The CSMS SHALL authenticate itself by using the CSMS certificate as server side certificate. (Same as A00.FR.307)

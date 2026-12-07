@@ -1,9 +1,9 @@
 """
 TC_M_05 - Install CA certificate - Failed
 Use case: M05 | Requirements: M05.FR.01, M05.FR.03
-M05.FR.01: After receiving an InstallCertificateRequest The Charging Station SHALL attempt to install the certificate and respond with an InstallCertificateResponse.
+M05.FR.01: The Charging Station SHALL attempt to install the certificate and respond with an InstallCertificateResponse.
     Precondition: After receiving an InstallCertificateRequest
-M05.FR.03: M05.FR.01 AND The installation failed. The Charging Station SHALL respond with InstallCertificateResponse with status Failed.
+M05.FR.03: The Charging Station SHALL indicate failure by setting status to Failed in the InstallCertificateResponse.
     Precondition: M05.FR.01 AND The installation failed
 System under test: CSMS
 

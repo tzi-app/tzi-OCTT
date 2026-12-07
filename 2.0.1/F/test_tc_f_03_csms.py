@@ -1,10 +1,10 @@
 """
 TC_F_03 - Remote start transaction - Remote start first - AuthorizeRemoteStart is false
 Use case: F02 | Requirements: F02.FR.01, F01.FR.02
-F02.FR.01: The remoteStartId must be sent in the next TransactionEventRequest after the RequestStartTransactionRequest with the same remoteStartId.
+F02.FR.01: The Charging Station SHALL put the remoteStartId in the first TransactionEventRequest it sends for this new transaction.
     Precondition: When a transaction is started as a result of a RequestStartTransactionRequest.
-F01.FR.02: Charging Station receives a RequestStartTransactionRequest AND ( AuthorizeRemoteStart = false OR idToken.type is Central or NoAuthorization ) The Charging Station SHALL allow energy transfer for the IdToken given in RequestStartTransactionRequest message without
-    Precondition: Charging Station receives a RequestStartTransactionRequest AND (AuthorizeRemoteStart = false OR idToken.type is Central or NoAuthorization)
+F01.FR.02: The Charging Station SHALL allow energy transfer for the IdToken given in RequestStartTransactionRequest message without checking authorization.
+    Precondition: Charging Station receives a RequestStartTransactionRequest AND ( AuthorizeRemoteStart = false OR idToken.type is Central or NoAuthorization )
 System under test: CSMS
 
 Description:

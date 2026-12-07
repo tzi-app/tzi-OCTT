@@ -5,9 +5,8 @@ Use case Id(s)      B01
 Requirement(s)      B01.FR.02
 
 Requirement Details:
-    B01.FR.02: The CSMS has received BootNotificationRequest from the Charging Station.
-               The CSMS SHALL respond to indicate whether it will accept the Charging Station.
-               Precondition: B01.FR.01 The CSMS has received BootNotificationRequest from the Charging Station.
+    B01.FR.02: The CSMS SHALL respond to indicate whether it will accept the Charging Station.
+        Precondition: B01.FR.01 The CSMS has received BootNotificationRequest from the Charging Station.
 
 System under test   CSMS
 

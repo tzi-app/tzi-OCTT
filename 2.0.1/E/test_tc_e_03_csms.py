@@ -1,7 +1,7 @@
 """
 TC_E_03 - Local start transaction - Cable plugin first - Success
 Use case: E02 | Requirement: E02.FR.02
-E02.FR.02: The TransactionEventRequest(eventType=Started) must contain the meter values that have been configured in SampledDataCtrlr.TxStartedMeasurands.
+E02.FR.02: The CSMS SHALL send a TransactionEventResponse that includes an authorization status value.
     Precondition: E02.FR.01
 System under test: CSMS
 

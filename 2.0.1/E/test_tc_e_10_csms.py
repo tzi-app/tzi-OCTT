@@ -1,7 +1,7 @@
 """
 TC_E_10 - Start transaction options - Authorized - Local
 Use case: E01(S3) | Requirement: E01.FR.03
-E01.FR.03: TxStartPoint contains: Authorized AND The EV Driver is authorized AND No transaction has started yet. The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
+E01.FR.03: The Charging Station SHALL start a transaction and send a TransactionEventRequest (eventType = Started) to the CSMS.
     Precondition: TxStartPoint contains: Authorized AND The EV Driver is authorized AND No transaction has started yet
 System under test: CSMS
 

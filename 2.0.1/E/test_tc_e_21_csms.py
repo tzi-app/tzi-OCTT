@@ -1,13 +1,13 @@
 """
 TC_E_21 - Stop transaction options - StopAuthorized - Remote
 Use case: E06(S3), F03 | Requirements: E06.FR.03, F03.FR.01, F03.FR.09, F03.FR.10
-E06.FR.03: TxStopPoint contains: Authorized AND EV Driver is authorized to stop a transaction. The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
+E06.FR.03: The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
     Precondition: TxStopPoint contains: Authorized AND EV Driver is authorized to stop a transaction.
-F03.FR.01: When the CSMS receives a remote stop transaction trigger (For example when terminating using a smartphone app, exceeding a (non local) prepaid credit.) The CSMS SHALL send a RequestStopTransactionRequest to the Charging Station with the transactionId of the transaction.
+F03.FR.01: The CSMS SHALL send a RequestStopTransactionRequest to the Charging Station with the transactionId of the transaction.
     Precondition: When the CSMS receives a remote stop transaction trigger (For example when terminating using a smartphone app, exceeding a (non local) prepaid credit.)
-F03.FR.09: When sending a TransactionEventRequest The Charging Station SHALL set the triggerReason to inform the CSMS about what triggered the event. What reason to use is described in the description of TriggerReasonEnumType.
+F03.FR.09: The Charging Station SHALL set the triggerReason to inform the CSMS about what triggered the event. What reason to use is described in the description of TriggerReasonEnumType.
     Precondition: When sending a TransactionEventRequest
-F03.FR.10: The Charging Station SHALL unlock the connector when receiving RequestStopTransactionRequest.
+F03.FR.10: (not found in OCPP 2.0.1 Part 2)
 System under test: CSMS
 
 Purpose: Verify the CSMS handles a Charging Station that stops a transaction after receiving a

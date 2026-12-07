@@ -3,13 +3,13 @@ TC_K_57 - Renegotiating a Charging Schedule - Initiated by EV
 Use case: K17 | Requirements: K17.FR.02,K17.FR.03,K17.FR.05,K17.FR.07,K17.FR.11
 K17.FR.02: In response to a NotifyEVChargingNeedsRequest the CSMS SHALL send a NotifyEVChargingNeedsResponse.
     Precondition: K17.FR.01
-K17.FR.03: K17.FR.02 AND If the CSMS is able to provide a charging schedule now CSMS SHALL indicate this by setting the status field in the NotifyEVChargingNeedsResponse to 'Accepted'.
+K17.FR.03: CSMS SHALL indicate this by setting the status field in the NotifyEVChargingNeedsResponse to 'Accepted'.
     Precondition: K17.FR.02 AND If the CSMS is able to provide a charging schedule now
-K17.FR.05: K17.FR.02 AND If the CSMS is able to provide a charging schedule, but needs processing time CSMS SHALL indicate this by setting the status field in the NotifyEVChargingNeedsResponse to 'Processing'.
+K17.FR.05: CSMS SHALL indicate this by setting the status field in the NotifyEVChargingNeedsResponse to 'Processing'.
     Precondition: K17.FR.02 AND If the CSMS is able to provide a charging schedule, but needs processing time
-K17.FR.07: AND EV returns a charging profile Charging Station SHALL verify that provided charging profile is within boundaries of the ChargingSchedule from CSMS. In ISO 15118 EV can sent its charging profile as part of PowerDeliveryReq.
+K17.FR.07: The CSMS SHALL send a SetChargingProfileRequest with chargingProfilePurpose = TxProfile and at most three chargingSchedule and optional salesTariff elements, that each contain no more periods than specified by maxScheduleTuples in NotifyEVChargingNeedsRequest and by device model variable SmartChargingCtrlr.PeriodsPerSchedule.
     Precondition: K17.FR.03 or K17.FR.05
-K17.FR.11: AND EV charging profile is within limits of CSMS ChargingSchedule CSMS responds with NotifyEVChargingScheduleResponse with status Accepted to Charging Station. Note: Already checked by Charging Station, but CSMS does its own check.
+K17.FR.11: CSMS responds with NotifyEVChargingScheduleResponse with status Accepted to Charging Station.
     Precondition: K17.FR.10 AND EV charging profile is within limits of CSMS ChargingSchedule
 System under test: CSMS
 

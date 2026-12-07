@@ -5,7 +5,7 @@ Use case Id(s)      C16
 Requirement(s)      C16.FR.01
 
 Requirement Details:
-    C16.FR.01: User presents an IdToken that has a groupId equal to MasterPassGroupId AND The Charging Station has a UI with input capabilities. The Charging Station SHALL "show" the Master Pass UI to let user select which transaction to stop.
+    C16.FR.01: The Charging Station SHALL "show" the Master Pass UI to let user select which transaction to stop.
         Precondition: User presents an IdToken that has a groupId equal to MasterPassGroupId AND The Charging Station has a UI with input capabilities.
 System under test   CSMS
 

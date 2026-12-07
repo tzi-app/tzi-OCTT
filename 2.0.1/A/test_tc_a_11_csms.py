@@ -7,9 +7,11 @@ System under test   CSMS
 Prerequisite(s)     The CSMS supports security profile 3
 
 Requirement Details:
-    A02.FR.11: Upon receipt of a SignCertificateRequest the CSMS SHALL set status to Accepted in the SignCertificateResponse.
-    A02.FR.14: The CSMS SHOULD echo the certificateType from SignCertificateRequest into CertificateSignedRequest.
-    F06.FR.01: The CSMS SHALL indicate which message it wishes to receive in the TriggerMessageRequest.
+    A02.FR.11: The CSMS SHALL set status to Accepted in the SignCertificateResponse.
+        Precondition: Upon receipt of a SignCertificateRequest AND It is able to process the request
+    A02.FR.14: It is RECOMMENDED for the CSMS to set the certificateType field in the CertificateSignedRequest to the type of certificate in the SignCertificateRequest.
+        Precondition: When receiving a SignCertificateRequest with certificateType included
+    F06.FR.01: In the TriggerMessageRequest message, the CSMS SHALL indicate which message(s) it wishes to receive.
 
 Test Scenario:
     Step 1: Execute Reusable State RenewChargingStationCertificate

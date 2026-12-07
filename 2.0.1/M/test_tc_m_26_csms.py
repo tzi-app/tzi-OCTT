@@ -1,8 +1,8 @@
 """
 TC_M_26 - Certificate Installation EV - Success
 Use case: M01 | Requirements: M01.FR.01
-M01.FR.01: Upon receiving an ISO 15118 CertificateInstallationReq The Charging Station SHALL forward the request to the CSMS using the Get15118EVCertificateRequest message with action = Install. The CSMS is responsible for forwarding it to the secondary actor which will process the CertificateUpdateRequest. This could
-    Precondition: Upon receiving an ISO 15118 CertificateInstallationReq message with action = Install.
+M01.FR.01: The Charging Station SHALL forward the request to the CSMS using the Get15118EVCertificateRequest message with action = Install.
+    Precondition: Upon receiving an ISO 15118 CertificateInstallationReq
 System under test: CSMS
 
 Description:

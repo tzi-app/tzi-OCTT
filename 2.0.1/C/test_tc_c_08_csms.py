@@ -5,7 +5,7 @@ Use case Id(s)      C12
 Requirement(s)      C12.FR.03
 
 Requirement Details:
-    C12.FR.03: C12.FR.02 AND The CSMS SHALL check the authorization status of the IdToken when processing this TransactionEventRequest.
+    C12.FR.03: The CSMS SHALL check the authorization status of the IdToken when processing this TransactionEventRequest.
         Precondition: C12.FR.02
 System under test   CSMS
 

@@ -5,7 +5,7 @@ Use case Id(s)      B07
 Requirement(s)      B07.FR.09
 
 Requirement Details:
-    B07.FR.09: B07.FR.01 AND When reportBase is SummaryInventory Then the Charging Station SHALL respond with a NotifyReportRequest to report on components and variables related to the availability and condition of the Charging Station, notably operationalStatus of the Charging Station, EVSE and
+    B07.FR.09: Then the Charging Station SHALL respond with a NotifyReportRequest to report on components and variables related to the availability and condition of the Charging Station, notably operationalStatus of the Charging Station, EVSE and Connectors and any error condition.
         Precondition: B07.FR.01 AND When reportBase is SummaryInventory
 System under test   CSMS
 

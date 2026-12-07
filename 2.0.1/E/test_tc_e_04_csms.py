@@ -1,7 +1,7 @@
 """
 TC_E_04 - Local start transaction - Authorization first - Success
 Use case: E03 | Requirement: E03.FR.02
-E03.FR.02: The field idToken is provided once in the TransactionEventRequest that occurs when the authorization of the transaction has been ended.
+E03.FR.02: The CSMS SHALL send a TransactionEventResponse that includes an authorization status.
     Precondition: E03.FR.01
 System under test: CSMS
 

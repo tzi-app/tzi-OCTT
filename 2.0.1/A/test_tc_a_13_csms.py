@@ -5,7 +5,7 @@ Use case Id(s)      A02
 Requirement(s)      A02.FR.11
 
 Requirement Details:
-    A02.FR.11: Upon receipt of a SignCertificateRequest AND It is able to process the request The CSMS SHALL set status to Accepted in the SignCertificateResponse.
+    A02.FR.11: The CSMS SHALL set status to Accepted in the SignCertificateResponse.
         Precondition: Upon receipt of a SignCertificateRequest AND It is able to process the request
 System under test   CSMS
 

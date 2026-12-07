@@ -1,7 +1,7 @@
 """
 TC_J_11 - Sampled Meter Values - Signed
 Use case: J02 | Requirement: J02.FR.21
-J02.FR.21: SampledDataSignReadings is true The Charging Station SHALL retrieve signed meter values from components that support data signing and put them in the signedMeterValue field.
+J02.FR.21: The Charging Station SHALL retrieve signed meter values from components that support data signing and put them in the signedMeterValue field.
     Precondition: SampledDataSignReadings is true
 System under test: CSMS
 

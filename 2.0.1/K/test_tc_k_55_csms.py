@@ -1,15 +1,15 @@
 """
 TC_K_55 - Charging with load leveling - EV charging profile exceeds limits
 Use case: K15,K16,K17 | Requirements: K15.FR.12,K15.FR.13,K16.FR.07,K16.FR.08,K17.FR.12,K17.FR.13
-K15.FR.12: AND EV charging profile is NOT within limits of CSMS ChargingSchedule CSMS responds with NotifyEVChargingScheduleResponse with status Rejected to Charging Station.
+K15.FR.12: CSMS responds with NotifyEVChargingScheduleResponse with status Rejected to Charging Station.
     Precondition: K15.FR.10 AND EV charging profile is NOT within limits of CSMS ChargingSchedule
 K15.FR.13: CSMS starts new renegotiation as per use case K16.
     Precondition: K15.FR.12
-K16.FR.07: AND EV charging profile is NOT within limits of CSMS ChargingSchedule CSMS responds with NotifyEVChargingScheduleResponse with status Rejected to Charging Station.
+K16.FR.07: CSMS responds with NotifyEVChargingScheduleResponse with status Rejected to Charging Station.
     Precondition: K16.FR.05 AND EV charging profile is NOT within limits of CSMS ChargingSchedule
 K16.FR.08: CSMS starts new renegotiation as per use case K16.
     Precondition: K16.FR.07
-K17.FR.12: AND EV charging profile is NOT within limits of CSMS ChargingSchedule CSMS responds with NotifyEVChargingScheduleResponse with status Rejected to Charging Station.
+K17.FR.12: CSMS responds with NotifyEVChargingScheduleResponse with status Rejected to Charging Station.
     Precondition: K17.FR.10 AND EV charging profile is NOT within limits of CSMS ChargingSchedule
 K17.FR.13: CSMS starts new renegotiation as per use case K16.
     Precondition: K17.FR.12

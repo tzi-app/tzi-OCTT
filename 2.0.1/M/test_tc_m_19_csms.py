@@ -1,9 +1,9 @@
 """
 TC_M_19 - Retrieve certificates from Charging Station - No matching certificate found
 Use case: M03 | Requirements: M03.FR.01, M03.FR.02
-M03.FR.01: After receiving a GetInstalledCertificateIdsRequest The Charging Station SHALL respond with a GetInstalledCertificateIdsResponse.
+M03.FR.01: The Charging Station SHALL respond with a GetInstalledCertificateIdsResponse.
     Precondition: After receiving a GetInstalledCertificateIdsRequest
-M03.FR.02: M03.FR.01 AND No certificate matching certificateType was found. The Charging Station SHALL respond with status NotFound.
+M03.FR.02: The Charging Station SHALL indicate this by setting status in the GetInstalledCertificateIdsResponse to NotFound.
     Precondition: M03.FR.01 AND No certificate matching certificateType was found
 System under test: CSMS
 

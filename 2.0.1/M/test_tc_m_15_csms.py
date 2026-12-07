@@ -1,9 +1,9 @@
 """
 TC_M_15 - Retrieve certificates from Charging Station - V2GCertificateChain
 Use case: M03 | Requirements: M03.FR.01, M03.FR.05
-M03.FR.01: After receiving a GetInstalledCertificateIdsRequest The Charging Station SHALL respond with a GetInstalledCertificateIdsResponse.
+M03.FR.01: The Charging Station SHALL respond with a GetInstalledCertificateIdsResponse.
     Precondition: After receiving a GetInstalledCertificateIdsRequest
-M03.FR.05: When the Charging Station receives a GetInstalledCertificateIdsRequest with certificateType V2GCertificateChain, the Charging Station SHALL include the hash data for each installed certificate belonging to a V2G certificate chain. Sub CA certificates SHALL be placed as a childCertificate under the V2G Charging Station certificate.
+M03.FR.05: The Charging Station SHALL include the hash data for each installed certificate belonging to a V2G certificate chain. Sub CA certificates SHALL be placed as a childCertificate under the V2G Charging Station certificate.
     Precondition: When the Charging Station receives a GetInstalledCertificateIdsRequest with certificateType V2GCertificateChain
 System under test: CSMS
 

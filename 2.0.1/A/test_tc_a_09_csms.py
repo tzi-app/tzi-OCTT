@@ -5,8 +5,8 @@ Use case Id(s)      A01
 Requirement(s)      A01.FR.02, A01.FR.03
 
 Requirement Details:
-    A01.FR.02: To set a Charging Station's basic authorization password via OCPP, the CSMS SHALL send the Charging Station a SetVariablesRequest message with the BasicAuthPassword Configuration Variable. A. Security 30/491 Part 2 - Specification
-    A01.FR.03: A01.FR.02 AND The Charging Station responds to this SetVariablesRequest with a SetVariablesResponse with status Accepted.
+    A01.FR.02: To set a Charging Station’s basic authorization password via OCPP, the CSMS SHALL send the Charging Station a SetVariablesRequest message with the BasicAuthPassword Configuration Variable.
+    A01.FR.03: The CSMS SHALL assume that the authorization key change was successful, and no longer accept the credentials previously used by the Charging Station.
         Precondition: A01.FR.02 AND The Charging Station responds to this SetVariablesRequest with a SetVariablesResponse with status Accepted.
 System under test   CSMS
 

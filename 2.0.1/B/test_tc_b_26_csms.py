@@ -5,8 +5,8 @@ Use case Id(s)      B12
 Requirement(s)      B12.FR.07
 
 Requirement Details:
-    B12.FR.07: If an evseId is supplied AND If a transaction is in progress on the EVSE and an OnIdle reset is received. The transaction on the EVSE SHALL be terminated normally, before the reset, e.g. as in E06 - Stop Transaction.
-        Precondition: If an evseId is supplied AND If a transaction is in progress on the EVSE and an OnIdle reset is received.
+    B12.FR.07: The transaction on the EVSE SHALL be terminated normally, before the reset, e.g. as in E06 - Stop Transaction.
+        Precondition: B12.FR.01 AND If an evseId is supplied
 System under test   CSMS
 
 Description         This test case covers how the CSMS can remotely request the Charging Station to reset an EVSE

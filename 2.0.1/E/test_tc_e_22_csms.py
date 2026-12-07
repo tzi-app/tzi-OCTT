@@ -1,7 +1,7 @@
 """
 TC_E_22 - Stop transaction options - EnergyTransfer stopped - SuspendedEV
 Use case: E06(S6) | Requirement: E06.FR.07
-E06.FR.07: TxStopPoint contains: EnergyTransfer AND Energy transfer stops The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
+E06.FR.07: The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
     Precondition: TxStopPoint contains: EnergyTransfer AND Energy transfer stops
 System under test: CSMS
 

@@ -1,11 +1,11 @@
 """
 TC_M_24 - Get Charging Station Certificate status - Success
 Use case: M06 | Requirements: M06.FR.01, M06.FR.02, M06.FR.03, M06.FR.08, M06.FR.09
-M06.FR.01: After receiving a GetCertificateStatusRequest The CSMS SHALL respond with a GetCertificateStatusResponse.
+M06.FR.01: The CSMS SHALL respond with a GetCertificateStatusResponse.
     Precondition: After receiving a GetCertificateStatusRequest
-M06.FR.02: The CSMS SHALL include the OCSP response data in the OCSPResult field in the GetCertificateStatusResponse.
+M06.FR.02: The CSMS SHALL indicate success by setting status to Accepted in the GetCertificateStatusResponse.
     Precondition: M06.FR.01 AND The CSMS was successful in retrieving the OCSP certificate status
-M06.FR.03: When receiving GetInstalledCertificateIdsRequest, the Charging Station SHALL respond with GetInstalledCertificateIdsResponse containing certificate information.
+M06.FR.03: The CSMS SHALL include the OCSP response data in the OCSPResult field in the GetCertificateStatusResponse.
     Precondition: M06.FR.02
 M06.FR.08: The CSMS SHALL format the response data according to OCSPResponse as defined in IETF RFC 6960, formatted according to ASN.1 [X.680].
 M06.FR.09: The OCSPResponse data SHALL be DER encoded.

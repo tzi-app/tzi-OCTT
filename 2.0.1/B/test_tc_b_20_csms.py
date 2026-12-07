@@ -5,7 +5,7 @@ Use case Id(s)      B11
 Requirement(s)      B11.FR.04
 
 Requirement Details:
-    B11.FR.04: The Charging Station SHALL send a NotifyReportRequest for each component-variable combination that changed.
+    B11.FR.04: The Charging Station SHALL proceed as described in use case B01 - Cold Boot Charging Station.
         Precondition: B11.FR.03
 System under test   CSMS
 

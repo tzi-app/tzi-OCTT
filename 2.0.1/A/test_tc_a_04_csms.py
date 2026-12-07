@@ -11,9 +11,9 @@ Requirement Details:
     A00.FR.312: The communication channel SHALL be secured using Transport Layer Security (TLS) [4].
     A00.FR.318: The CSMS SHALL support at least the following four cipher suites: TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 TLS_RSA_WITH_AES_128_GCM_SHA256 TLS_RSA_WITH_AES_256_GCM_SHA384 Note: The CSMS will have to provide 2 different certificates to support both cipher suites. Also when using security profile 3, the CSMS should be capable of generating client side certificates for both cipher suites.
     A00.FR.321: The TLS Server and Client SHALL NOT use TLS compression methods to avoid compression side-channel attacks and to ensure interoperability as described in Section 6 of [10].
-    A00.FR.502: A00.FR.501 AND RSA or DSA
+    A00.FR.502: This translates into a key that SHALL be at least 2048 bits long.
         Precondition: A00.FR.501 AND RSA or DSA
-    A00.FR.503: A00.FR.501 AND elliptic curve cryptography
+    A00.FR.503: This translates into a key that SHALL be at least 224 bits long.
         Precondition: A00.FR.501 AND elliptic curve cryptography
     A00.FR.507: The certificates SHALL be stored and transmitted in the X.509 format encoded in Privacy-Enhanced Mail (PEM) format.
     A00.FR.508: All certificates SHALL include a serial number.

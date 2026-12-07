@@ -1,7 +1,7 @@
 """
 TC_E_16 - Stop transaction options - Deauthorized - Invalid idToken
 Use case: E06(S3) | Requirements: E06.FR.04, E01.FR.11, E01.FR.12
-E06.FR.04: TxStopPoint contains: Authorized AND CSMS returns a non-valid idTokenInfo in a TransactionEventResponse. The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS. See use case E05 - Start Transaction - Id not Accepted.
+E06.FR.04: See use case E05 - Start Transaction - Id not Accepted,
     Precondition: TxStopPoint contains: Authorized AND CSMS returns a non-valid idTokenInfo in a TransactionEventResponse
 E01.FR.11: The CSMS SHALL verify the validity of the identifier in TransactionEventRequest.
     Precondition: E01.FR.10

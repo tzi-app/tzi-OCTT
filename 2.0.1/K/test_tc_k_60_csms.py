@@ -1,7 +1,7 @@
 """
 TC_K_60 - Set Charging Profile - TxProfile with ongoing transaction on the specified EVSE
 Use case: K01 | Requirements: K01.FR.03, K01.FR.31
-K01.FR.03: The CSMS SHALL include the transactionId in the SetChargingProfileRequest when setting a TxProfile. The transactionId is used to match the profile to a specific transaction.
+K01.FR.03: The CSMS SHALL include the transactionId in the SetChargingProfileRequest when setting a TxProfile.
 K01.FR.31: The startPeriod of the first chargingSchedulePeriod in a chargingSchedule SHALL always be 0.
 System under test: CSMS
 

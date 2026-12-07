@@ -1,7 +1,7 @@
 """
 TC_J_04 - Clock-aligned Meter Values - Signed
 Use case: J01 | Requirement: J01.FR.21
-J01.FR.21: AlignedDataSignReadings is true The Charging Station SHALL retrieve signed meter values from components that support data signing and put them in the signedMeterValue field.
+J01.FR.21: The Charging Station SHALL retrieve signed meter values from components that support data signing and put them in the signedMeterValue field.
     Precondition: AlignedDataSignReadings is true
 System under test: CSMS
 
