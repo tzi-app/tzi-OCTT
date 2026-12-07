@@ -1,81 +1,53 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_L_13_CSMS
-    Note over CS,CSMS: Secure Firmware Update - Ongoing transaction
-
-    Note over CS,CSMS: Before: State is EnergyTransferStarted
-
-    CSMS->>CS: 1. UpdateFirmwareRequest
-    Note left of CSMS: requestId<br/>firmware.location<br/>firmware.retrieveDateTime<br/>firmware.signingCertificate<br/>firmware.signature
-
-    CS-->>CSMS: 2. UpdateFirmwareResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. FirmwareStatusNotificationRequest
-    Note right of CS: status = DownloadScheduled
-
+    Note over CS,CSMS: TC_L_13 - Secure Firmware Update - Unable to download/install firmware with ongoing transaction - AllowNewSessionsPendingFirmwareUpdate is false
+    Note over CS,CSMS: Use case: L01 | Requirements: L01.FR.01, L01.FR.11
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted, with Reusable State Authorized before it
+    Note over CS,CSMS: Manual Action (trigger API: call/UpdateFirmware), while the transaction is ongoing (the prerequisite)
+    CSMS->>CS: 1. UpdateFirmwareRequest [firmware.signingCertificate, firmware.retrieveDateTime]
+    Note over CS,CSMS: Validation: firmware.signingCertificate is the configured signingCertificate
+    CS-->>CSMS: 2. UpdateFirmwareResponse [status=Accepted]
+    CS->>CSMS: 3. FirmwareStatusNotificationRequest [status=DownloadScheduled, requestId of step 1]
     CSMS-->>CS: 4. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 5. StatusNotificationRequest
-    Note right of CS: connectorStatus = Unavailable
-
-    CSMS-->>CS: 6. StatusNotificationResponse
-
-    CS->>CSMS: 7. NotifyEventRequest
-    Note right of CS: actualValue = Unavailable
-
-    CSMS-->>CS: 8. NotifyEventResponse
-
-    Note over CS,CSMS: Execute StopAuthorized
-    Note over CS,CSMS: Execute EVConnectedPostSession
-    Note over CS,CSMS: Execute EVDisconnected
-
-    CS->>CSMS: 9. FirmwareStatusNotificationRequest
-    Note right of CS: status = Downloading
-
-    CSMS-->>CS: 10. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 11. FirmwareStatusNotificationRequest
-    Note right of CS: status = Downloaded
-
-    CSMS-->>CS: 12. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 13. FirmwareStatusNotificationRequest
-    Note right of CS: status = SignatureVerified
-
-    CSMS-->>CS: 14. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 15. FirmwareStatusNotificationRequest
-    Note right of CS: status = Installing
-
-    CSMS-->>CS: 16. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 17. FirmwareStatusNotificationRequest
-    Note right of CS: status = InstallRebooting
-
-    CSMS-->>CS: 18. FirmwareStatusNotificationResponse
-
-    Note over CS,CSMS: CS reboots
-
-    CS->>CSMS: 19. BootNotificationRequest
-    Note right of CS: reason = FirmwareUpdate
-
-    CSMS-->>CS: 20. BootNotificationResponse
-    Note left of CSMS: status = Accepted
-
-    CS->>CSMS: 21. StatusNotificationRequest
-    Note right of CS: connectorStatus = Available
-
-    CSMS-->>CS: 22. StatusNotificationResponse
-
-    CS->>CSMS: 21b. NotifyEventRequest
-    Note right of CS: trigger = Delta<br/>actualValue = "Available"<br/>component.name = "Connector"<br/>variable.name = "AvailabilityState"
-
-    CSMS-->>CS: 22b. NotifyEventResponse
-
-    CS->>CSMS: 23. FirmwareStatusNotificationRequest
-    Note right of CS: status = Installed
-
-    CSMS-->>CS: 24. FirmwareStatusNotificationResponse
+    loop Connector CONFIGURED_CONNECTOR_ID of each EVSE without the transaction (none by default)
+        CS->>CSMS: 5. StatusNotificationRequest [connectorStatus=Unavailable]
+        CSMS-->>CS: 6. StatusNotificationResponse
+        CS->>CSMS: 5. NotifyEventRequest [trigger=Delta, actualValue=Unavailable, component.name=Connector, variable.name=AvailabilityState]
+        CSMS-->>CS: 6. NotifyEventResponse
+    end
+    Note over CS,CSMS: 7. Reusable State StopAuthorized, after waiting TRANSACTION_DURATION seconds
+    Note over CS,CSMS: 8. Reusable State EVConnectedPostSession
+    Note over CS,CSMS: 9. Reusable State EVDisconnected, with the connector Unavailable, not Available (following the specification, L01.FR.07)
+    CS->>CSMS: 9. StatusNotificationRequest [connectorStatus=Unavailable]
+    CSMS-->>CS: 9. StatusNotificationResponse
+    CS->>CSMS: 9. NotifyEventRequest [trigger=Delta, actualValue=Unavailable, component.name=Connector, variable.name=AvailabilityState]
+    CSMS-->>CS: 9. NotifyEventResponse
+    CS->>CSMS: 9. TransactionEventRequest [eventType=Ended, triggerReason=EVCommunicationLost, chargingState=Idle, stoppedReason=EVDisconnected]
+    CSMS-->>CS: 9. TransactionEventResponse
+    Note over CS,CSMS: The Test System waits until the retrieveDateTime of step 1
+    CS->>CSMS: 10. FirmwareStatusNotificationRequest [status=Downloading, requestId of step 1]
+    CSMS-->>CS: 11. FirmwareStatusNotificationResponse
+    CS->>CSMS: 12. FirmwareStatusNotificationRequest [status=Downloaded, requestId of step 1]
+    CSMS-->>CS: 13. FirmwareStatusNotificationResponse
+    CS->>CSMS: 14. FirmwareStatusNotificationRequest [status=SignatureVerified, requestId of step 1]
+    CSMS-->>CS: 15. FirmwareStatusNotificationResponse
+    CS->>CSMS: 16. FirmwareStatusNotificationRequest [status=Installing, requestId of step 1]
+    CSMS-->>CS: 17. FirmwareStatusNotificationResponse
+    CS->>CSMS: 18. FirmwareStatusNotificationRequest [status=InstallRebooting, requestId of step 1]
+    CSMS-->>CS: 19. FirmwareStatusNotificationResponse
+    CS->>CSMS: 20. BootNotificationRequest [reason=FirmwareUpdate]
+    CSMS-->>CS: 21. BootNotificationResponse
+    Note over CS,CSMS: Validation: status Accepted (the test case has this validation at step 19)
+    loop Connector CONFIGURED_CONNECTOR_ID of each EVSE, 1 to CONFIGURED_NUMBER_OF_EVSES
+        CS->>CSMS: 22. StatusNotificationRequest [connectorStatus=Available]
+        CSMS-->>CS: 23. StatusNotificationResponse
+        CS->>CSMS: 22. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+        CSMS-->>CS: 23. NotifyEventResponse
+    end
+    CS->>CSMS: 24. FirmwareStatusNotificationRequest [status=Installed, requestId of step 1]
+    CSMS-->>CS: 25. FirmwareStatusNotificationResponse
+    Note over CS,CSMS: Following the specification (L01.FR.31), a step that the test case does not have
+    CS->>CSMS: SecurityEventNotificationRequest [type=FirmwareUpdated]
+    CSMS-->>CS: SecurityEventNotificationResponse

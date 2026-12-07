@@ -1,115 +1,81 @@
 """
-TC_L_04 - Secure Firmware Update - RevokedCertificate
-Use case: L01 | Requirements: L01.FR.01
-L01.FR.01: The Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status. What reason to use is described in the description of FirmwareStatusEnumType.
-    Precondition: Whenever the Charging Station enters a new state in the firmware update process.
-System under test: CSMS
+Test case name      Secure Firmware Update - RevokedCertificate
+Test case Id        TC_L_04_CSMS
+Use case Id(s)      L01
+Requirement(s)      L01.FR.01
+System under test   CSMS
 
-Description:
-    This test case covers the secure firmware update process where the Charging Station detects that
-    the signing certificate in the firmware update request has been revoked and rejects the update.
+Requirement Details:
+    L01.FR.01: The Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status. What reason to use is described in the description of FirmwareStatusEnumType.
+        Precondition: Whenever the Charging Station enters a new state in the firmware update process.
 
-Purpose:
-    To verify if the CSMS correctly handles a RevokedCertificate response from the Charging Station
-    when attempting a secure firmware update.
+Description         The CSMS is able to request the Charging Station to securely download and install a new firmware by
+                    sending an UpdateFirmwareRequest with a signingCertificate.
+Purpose             To verify if the CSMS is able to handle a Charging Station reporting the firmware signing
+                    certificate is revoked.
+Prerequisite(s)     N/a
 
-Main:
-    1. CSMS sends UpdateFirmwareRequest
-    2. CS responds with UpdateFirmwareResponse (status=RevokedCertificate)
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Tool validations:
-    N/a
+Main (Test scenario)
+1. The CSMS sends a UpdateFirmwareRequest
+2. The Test System responds with a UpdateFirmwareResponse With status RevokedCertificate
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Tool validations
+N/a
+
+Post scenario validations:
+N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS            - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1        - the address of security profile 1, at which the station connects
+                              (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT             - the CA certificate that the station checks the CSMS's server certificate with, at a wss://
+                              address (default certs/ca.pem)
+    CP201_SP1               - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD  - the station's Basic Auth password (default test1234test1234)
 """
 import asyncio
-import logging
 import os
-import sys
-import time
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    UpdateFirmwareStatusEnumType,
-)
+from ocpp.v201.enums import UpdateFirmwareStatusEnumType
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station, finish_manual_action
-from utils import station_url
-from utils import firmware_signature
-from utils import firmware_signing_certificate
 from trigger import send_call
-
-logging.basicConfig(level=logging.INFO)
+from utils import firmware_signature, firmware_signing_certificate, get_basic_auth_headers, now_iso
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
 
 @pytest.mark.asyncio
-async def test_tc_l_04():
+@pytest.mark.parametrize("connection", [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))],
+                         indirect=True)
+async def test_tc_l_04(connection):
     """Secure Firmware Update - RevokedCertificate."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
-    # Configure CS to respond with RevokedCertificate
+    assert connection.open
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
     cp._update_firmware_response_status = UpdateFirmwareStatusEnumType.revoked_certificate
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. The CSMS sends a UpdateFirmwareRequest (Manual Action: the trigger API makes the CSMS send it)
+    # 2. The Test System responds with a UpdateFirmwareResponse With status RevokedCertificate
+    await cp.wait_for_request(cp._received_update_firmware, send_call(cp.id, 'UpdateFirmware', {
+        'requestId': 1,
+        'firmware': {
+            'location': 'https://example.com/firmware-v2.0.bin',
+            'retrieveDateTime': now_iso(),
+            'signingCertificate': firmware_signing_certificate(),
+            'signature': firmware_signature(),
+        },
+    }))
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
-
-    # Step 1-2: Trigger CSMS to send UpdateFirmwareRequest
-    async def trigger_update_firmware():
-        await asyncio.sleep(1)
-        await send_call(cp_id, "UpdateFirmware", {
-            "requestId": 1,
-            "firmware": {
-                "location": "https://example.com/firmware-v2.0.bin",
-                "retrieveDateTime": now_iso(),
-                "signingCertificate": firmware_signing_certificate(),
-                "signature": firmware_signature(),
-            },
-        })
-    trigger_task = asyncio.create_task(trigger_update_firmware())
-    await asyncio.wait_for(
-        cp._received_update_firmware.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-
-    # Validate UpdateFirmwareRequest was received
-    assert cp._update_firmware_data is not None
-
-    # CS responded with RevokedCertificate (configured before start)
-    logging.info("CS responded with RevokedCertificate - test complete")
-
-    logging.info("TC_L_04 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()

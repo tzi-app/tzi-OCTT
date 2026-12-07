@@ -1,27 +1,17 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_L_19_CSMS
-    Note over CS,CSMS: Publish Firmware - Invalid Checksum
-
-    CSMS->>CS: 1. PublishFirmwareRequest
-    Note left of CSMS: location<br/>checksum<br/>requestId
-
-    CS-->>CSMS: 2. PublishFirmwareResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. PublishFirmwareStatusNotificationRequest
-    Note right of CS: status = Downloading
-
+    Note over CS,CSMS: TC_L_19 - Publish Firmware - Invalid Checksum
+    Note over CS,CSMS: Use case: L03 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action (trigger API: call/PublishFirmware), location CONFIGURED_FIRMWARE_LOCATION
+    CSMS->>CS: 1. PublishFirmwareRequest [location]
+    Note over CS,CSMS: Validation: location is CONFIGURED_FIRMWARE_LOCATION, the configured firmware_location
+    CS-->>CSMS: 2. PublishFirmwareResponse [status=Accepted]
+    CS->>CSMS: 3. PublishFirmwareStatusNotificationRequest [status=Downloading, requestId of step 1]
     CSMS-->>CS: 4. PublishFirmwareStatusNotificationResponse
-
-    CS->>CSMS: 5. PublishFirmwareStatusNotificationRequest
-    Note right of CS: status = Downloaded
-
+    CS->>CSMS: 5. PublishFirmwareStatusNotificationRequest [status=Downloaded, requestId of step 1]
     CSMS-->>CS: 6. PublishFirmwareStatusNotificationResponse
-
-    CS->>CSMS: 7. PublishFirmwareStatusNotificationRequest
-    Note right of CS: status = InvalidChecksum
-
+    CS->>CSMS: 7. PublishFirmwareStatusNotificationRequest [status=InvalidChecksum, requestId of step 1]
     CSMS-->>CS: 8. PublishFirmwareStatusNotificationResponse

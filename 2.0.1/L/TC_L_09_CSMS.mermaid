@@ -1,60 +1,31 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_L_09_CSMS
-    Note over CS,CSMS: Secure Firmware Update - InstallationFailed
-
+    Note over CS,CSMS: TC_L_09 - Secure Firmware Update - InstallationFailed
+    Note over CS,CSMS: Use case: L01 | Requirements: L01.FR.01, L01.FR.11
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action (trigger API: call/UpdateFirmware)
     CSMS->>CS: 1. UpdateFirmwareRequest
-    Note left of CSMS: requestId<br/>firmware.location<br/>firmware.retrieveDateTime<br/>firmware.signingCertificate<br/>firmware.signature
-
-    CS-->>CSMS: 2. UpdateFirmwareResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. FirmwareStatusNotificationRequest
-    Note right of CS: status = Downloading
-
+    CS-->>CSMS: 2. UpdateFirmwareResponse [status=Accepted]
+    CS->>CSMS: 3. FirmwareStatusNotificationRequest [status=Downloading, requestId of step 1]
     CSMS-->>CS: 4. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 5. FirmwareStatusNotificationRequest
-    Note right of CS: status = Downloaded
-
+    CS->>CSMS: 5. FirmwareStatusNotificationRequest [status=Downloaded, requestId of step 1]
     CSMS-->>CS: 6. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 7. FirmwareStatusNotificationRequest
-    Note right of CS: status = SignatureVerified
-
+    CS->>CSMS: 7. FirmwareStatusNotificationRequest [status=SignatureVerified, requestId of step 1]
     CSMS-->>CS: 8. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 9. FirmwareStatusNotificationRequest
-    Note right of CS: status = Installing
-
+    CS->>CSMS: 9. FirmwareStatusNotificationRequest [status=Installing, requestId of step 1]
     CSMS-->>CS: 10. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 11. FirmwareStatusNotificationRequest
-    Note right of CS: status = InstallRebooting
-
+    CS->>CSMS: 11. FirmwareStatusNotificationRequest [status=InstallRebooting, requestId of step 1]
     CSMS-->>CS: 12. FirmwareStatusNotificationResponse
-
-    Note over CS,CSMS: CS reboots
-
-    CS->>CSMS: 13. BootNotificationRequest
-    Note right of CS: reason = FirmwareUpdate
-
+    CS->>CSMS: 13. BootNotificationRequest [reason=FirmwareUpdate]
     CSMS-->>CS: 14. BootNotificationResponse
-    Note left of CSMS: status = Accepted
-
-    CS->>CSMS: 15. StatusNotificationRequest
-    Note right of CS: connectorStatus = Available
-
-    CSMS-->>CS: 16. StatusNotificationResponse
-
-    CS->>CSMS: 15b. NotifyEventRequest
-    Note right of CS: trigger = Delta<br/>actualValue = "Available"<br/>component.name = "Connector"<br/>variable.name = "AvailabilityState"
-
-    CSMS-->>CS: 16b. NotifyEventResponse
-
-    CS->>CSMS: 17. FirmwareStatusNotificationRequest
-    Note right of CS: status = InstallationFailed
-
+    Note over CS,CSMS: Validation: status Accepted
+    loop Connector CONFIGURED_CONNECTOR_ID of each EVSE, 1 to CONFIGURED_NUMBER_OF_EVSES
+        CS->>CSMS: 15. StatusNotificationRequest [connectorStatus=Available]
+        CSMS-->>CS: 16. StatusNotificationResponse
+        CS->>CSMS: 15. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+        CSMS-->>CS: 16. NotifyEventResponse
+    end
+    CS->>CSMS: 17. FirmwareStatusNotificationRequest [status=InstallationFailed, requestId of step 1]
     CSMS-->>CS: 18. FirmwareStatusNotificationResponse

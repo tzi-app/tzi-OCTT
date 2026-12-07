@@ -1,12 +1,10 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_L_21_CSMS
-    Note over CS,CSMS: Unpublish Firmware - Unpublished
-
+    Note over CS,CSMS: TC_L_21 - Unpublish Firmware - Unpublished
+    Note over CS,CSMS: Use case: L04 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action (trigger API: call/UnpublishFirmware)
     CSMS->>CS: 1. UnpublishFirmwareRequest
-    Note left of CSMS: checksum
-
-    CS-->>CSMS: 2. UnpublishFirmwareResponse
-    Note right of CS: status = Unpublished
+    CS-->>CSMS: 2. UnpublishFirmwareResponse [status=Unpublished]

@@ -1,37 +1,20 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_L_08_CSMS
-    Note over CS,CSMS: Secure Firmware Update - InstallVerificationFailed
-
+    Note over CS,CSMS: TC_L_08 - Secure Firmware Update - InstallVerificationFailed
+    Note over CS,CSMS: Use case: L01 | Requirements: L01.FR.01, L01.FR.11
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action (trigger API: call/UpdateFirmware)
     CSMS->>CS: 1. UpdateFirmwareRequest
-    Note left of CSMS: requestId<br/>firmware.location<br/>firmware.retrieveDateTime<br/>firmware.signingCertificate<br/>firmware.signature
-
-    CS-->>CSMS: 2. UpdateFirmwareResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. FirmwareStatusNotificationRequest
-    Note right of CS: status = Downloading
-
+    CS-->>CSMS: 2. UpdateFirmwareResponse [status=Accepted]
+    CS->>CSMS: 3. FirmwareStatusNotificationRequest [status=Downloading, requestId of step 1]
     CSMS-->>CS: 4. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 5. FirmwareStatusNotificationRequest
-    Note right of CS: status = Downloaded
-
+    CS->>CSMS: 5. FirmwareStatusNotificationRequest [status=Downloaded, requestId of step 1]
     CSMS-->>CS: 6. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 7. FirmwareStatusNotificationRequest
-    Note right of CS: status = SignatureVerified
-
+    CS->>CSMS: 7. FirmwareStatusNotificationRequest [status=SignatureVerified, requestId of step 1]
     CSMS-->>CS: 8. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 9. FirmwareStatusNotificationRequest
-    Note right of CS: status = Installing
-
+    CS->>CSMS: 9. FirmwareStatusNotificationRequest [status=Installing, requestId of step 1]
     CSMS-->>CS: 10. FirmwareStatusNotificationResponse
-
-    CS->>CSMS: 11. FirmwareStatusNotificationRequest
-    Note right of CS: status = InstallVerificationFailed
-
+    CS->>CSMS: 11. FirmwareStatusNotificationRequest [status=InstallVerificationFailed, requestId of step 1]
     CSMS-->>CS: 12. FirmwareStatusNotificationResponse

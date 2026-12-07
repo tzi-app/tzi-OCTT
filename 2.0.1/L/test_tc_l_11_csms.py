@@ -1,245 +1,165 @@
 """
-TC_L_11 - Secure Firmware Update - Unable to cancel
-Use case: L01 | Requirements: L01.FR.01, L01.FR.11, L01.FR.27
-L01.FR.01: The Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status. What reason to use is described in the description of FirmwareStatusEnumType.
-    Precondition: Whenever the Charging Station enters a new state in the firmware update process.
-L01.FR.11: For security purposes the CSMS SHALL include the Firmware Signing certificate (see Keys used in OCPP) in the UpdateFirmwareRequest.
-L01.FR.27: The Charging Station MAY respond with status = Rejected.
-    Precondition: L01.FR.24 AND the Charging Station is unable to cancel the firmware installation
-System under test: CSMS
+Test case name      Secure Firmware Update - Unable to cancel
+Test case Id        TC_L_11_CSMS
+Use case Id(s)      L01
+Requirement(s)      L01.FR.01,L01.FR.11,L01.FR.27
+System under test   CSMS
 
-Description:
-    This test case covers the scenario where a firmware update is already in progress (downloading),
-    and the CSMS sends a second UpdateFirmwareRequest. The Charging Station is unable to cancel the
-    first update and rejects the second. The first update continues through to successful installation.
+Requirement Details:
+    L01.FR.01: The Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status. What reason to use is described in the description of FirmwareStatusEnumType.
+        Precondition: Whenever the Charging Station enters a new state in the firmware update process.
+    L01.FR.11: For security purposes the CSMS SHALL include the Firmware Signing certificate (see Keys used in OCPP) in the UpdateFirmwareRequest.
+    L01.FR.27: The Charging Station MAY respond with status = Rejected.
+        Precondition: L01.FR.24 AND the Charging Station is unable to cancel the firmware installation
 
-Purpose:
-    To verify if the CSMS correctly handles a Rejected response when trying to send a new firmware
-    update while one is already in progress and cannot be canceled.
+Description         The CSMS is able to request the Charging Station to securely download and install a new firmware by
+                    sending an UpdateFirmwareRequest with a signingCertificate.
+Purpose             To verify if the CSMS is able to handle a Charging Station reporting the ongoing installation of a
+                    firmware cannot be canceled.
+Prerequisite(s)     The CSMS is able to request a new firmware update, while there is already one ongoing on the
+                    Charging Station.
 
-Main:
-    1. CSMS sends first UpdateFirmwareRequest
-    2. CS responds Accepted, starts Downloading
-    3. CSMS sends second UpdateFirmwareRequest
-    4. CS responds Rejected (cannot cancel first)
-    5. First update continues: Downloaded -> SignatureVerified -> Installing ->
-       InstallRebooting -> Boot(FirmwareUpdate) -> Status -> Installed
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Tool validations:
-    * Step 16: BootNotificationResponse
-      - status = Accepted
+Main (Test scenario)
+1. The CSMS sends a UpdateFirmwareRequest
+2. The Test System responds with a UpdateFirmwareResponse With status Accepted
+3. The Test System sends a FirmwareStatusNotificationRequest. With status Downloading
+4. The CSMS responds with a FirmwareStatusNotificationResponse.
+5. The CSMS sends a UpdateFirmwareRequest
+6. The Test System responds with a UpdateFirmwareResponse With status Rejected
+7. The Test System sends a FirmwareStatusNotificationRequest. With status Downloaded
+8. The CSMS responds with a FirmwareStatusNotificationResponse.
+9. The Test System sends a FirmwareStatusNotificationRequest. With status SignatureVerified
+10. The CSMS responds with a FirmwareStatusNotificationResponse.
+11. The Test System sends a FirmwareStatusNotificationRequest. With status Installing
+12. The CSMS responds with a FirmwareStatusNotificationResponse.
+13. The Test System sends a FirmwareStatusNotificationRequest. With status InstallRebooting
+14. The CSMS responds with a FirmwareStatusNotificationResponse.
+15. The Test System sends a BootNotificationRequest With reason FirmwareUpdate
+16. The CSMS responds with a BootNotificationResponse
+17. The Test System notifies the CSMS about the current state of all connectors.
+    Message: StatusNotificationRequest
+        connectorStatus Available
+    Message: NotifyEventRequest
+        trigger Delta
+        actualValue "Available"
+        component.name "Connector"
+        variable.name "AvailabilityState"
+18. The CSMS responds accordingly.
+19. The Test System sends a FirmwareStatusNotificationRequest. With status Installed
+20. The CSMS responds with a FirmwareStatusNotificationResponse.
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Tool validations
+* Step 16:
+    Message BootNotificationResponse
+    - status Accepted
+
+Post scenario validations:
+N/a
+
+--- Not part of the official test case ---
+
+Following the specification: after the FirmwareStatusNotificationRequest with status Installed (step 19), the Test
+System also sends a SecurityEventNotificationRequest with type FirmwareUpdated, which the CSMS responds to. The test
+case has no such step, but a Charging Station that has installed the new firmware SHALL send it (L01.FR.31).
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1            - the address of security profile 1, at which the station connects
+                                  (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                 - the CA certificate that the station checks the CSMS's server certificate with, at a
+                                  wss:// address (default certs/ca.pem)
+    CP201_SP1                   - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD      - the station's Basic Auth password (default test1234test1234)
+    CONFIGURED_CONNECTOR_ID     - the connector of each EVSE in step 17 (default 1)
+    CONFIGURED_NUMBER_OF_EVSES  - the number of EVSEs whose connector step 17 reports (default 1)
 """
 import asyncio
-import logging
 import os
-import sys
-import time
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ocpp.routing import on
-from ocpp.v201 import call_result
-from ocpp.v201.enums import (
-    Action,
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    FirmwareStatusEnumType,
-    UpdateFirmwareStatusEnumType,
-    EventTriggerEnumType,
-    EventNotificationEnumType,
-)
-from ocpp.v201.datatypes import EventDataType, ComponentType, VariableType
+from ocpp.v201.enums import ConnectorStatusEnumType, FirmwareStatusEnumType, UpdateFirmwareStatusEnumType
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station, finish_manual_action
-from utils import station_url
-from utils import firmware_signature
-from utils import firmware_signing_certificate
 from trigger import send_call
-
-logging.basicConfig(level=logging.INFO)
+from utils import firmware_signature, firmware_signing_certificate, get_basic_auth_headers, now_iso
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
 
-class FirmwareRejectMockCP(TziChargePoint):
-    """MockChargePoint that tracks multiple UpdateFirmwareRequests and rejects the second."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._update_firmware_count = 0
-        self._received_second_update_firmware = asyncio.Event()
-        self._second_update_firmware_data = None
-
-    @on(Action.update_firmware)
-    async def on_update_firmware(self, request_id, firmware, retries=None, retry_interval=None, **kwargs):
-        self._update_firmware_count += 1
-        logging.info(f"Received UpdateFirmwareRequest #{self._update_firmware_count}: request_id={request_id}")
-
-        if self._update_firmware_count == 1:
-            # First request - accept it
-            self._update_firmware_data = {
-                'request_id': request_id,
-                'firmware': firmware,
-                'retries': retries,
-                'retry_interval': retry_interval,
-            }
-            self.signal_after_answer(self._received_update_firmware)
-            return call_result.UpdateFirmware(
-                status=UpdateFirmwareStatusEnumType.accepted
-            )
-        else:
-            # Second request - reject it (cannot cancel first)
-            self._second_update_firmware_data = {
-                'request_id': request_id,
-                'firmware': firmware,
-                'retries': retries,
-                'retry_interval': retry_interval,
-            }
-            self.signal_after_answer(self._received_second_update_firmware)
-            return call_result.UpdateFirmware(
-                status=UpdateFirmwareStatusEnumType.rejected
-            )
+def update_firmware(cp, request_id, location):
+    """The Manual Action that makes the CSMS send an UpdateFirmwareRequest for the firmware at `location`."""
+    return send_call(cp.id, 'UpdateFirmware', {
+        'requestId': request_id,
+        'firmware': {
+            'location': location,
+            'retrieveDateTime': now_iso(),
+            'signingCertificate': firmware_signing_certificate(),
+            'signature': firmware_signature(),
+        },
+    })
 
 
 @pytest.mark.asyncio
-async def test_tc_l_11():
+@pytest.mark.parametrize("connection", [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))],
+                         indirect=True)
+async def test_tc_l_11(connection):
     """Secure Firmware Update - Unable to cancel."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = FirmwareRejectMockCP(cp_id, ws)
+    assert connection.open
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. The CSMS sends a UpdateFirmwareRequest (Manual Action: the trigger API makes the CSMS send it)
+    # 2. The Test System responds with a UpdateFirmwareResponse With status Accepted
+    await cp.wait_for_request(cp._received_update_firmware,
+                              update_firmware(cp, 1, 'https://example.com/firmware-v1.0.bin'))
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
+    # 3. The Test System sends a FirmwareStatusNotificationRequest. With status Downloading, with the requestId of
+    #    this update (L01.FR.10, L01.FR.20)
+    # 4. The CSMS responds with a FirmwareStatusNotificationResponse.
+    await cp.send_firmware_status_notification_request(FirmwareStatusEnumType.downloading)
 
-    # Step 1-2: Trigger first UpdateFirmwareRequest
-    async def trigger_first():
-        await asyncio.sleep(1)
-        await send_call(cp_id, "UpdateFirmware", {
-            "requestId": 1,
-            "firmware": {
-                "location": "https://example.com/firmware-v1.0.bin",
-                "retrieveDateTime": now_iso(),
-                "signingCertificate": firmware_signing_certificate(),
-                "signature": firmware_signature(),
-            },
-        })
-    trigger_task1 = asyncio.create_task(trigger_first())
-    await asyncio.wait_for(
-        cp._received_update_firmware.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task1)
-    assert cp._update_firmware_data is not None
+    # Prerequisite: The CSMS is able to request a new firmware update, while there is already one ongoing.
+    # 5. The CSMS sends a UpdateFirmwareRequest (Manual Action)
+    # 6. The Test System responds with a UpdateFirmwareResponse With status Rejected
+    cp._update_firmware_response_status = UpdateFirmwareStatusEnumType.rejected
+    await cp.wait_for_request(cp._received_update_firmware,
+                              update_firmware(cp, 2, 'https://example.com/firmware-v2.0.bin'))
 
-    # Step 3: First firmware starts downloading
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.downloading
-    )
-    assert resp is not None
+    # 7.-14. The Test System sends a FirmwareStatusNotificationRequest with status Downloaded, SignatureVerified,
+    # Installing and InstallRebooting; the CSMS responds to each with a FirmwareStatusNotificationResponse. They are
+    # about the first update, which goes on: they carry its requestId, 1 (L01.FR.10).
+    for status in (FirmwareStatusEnumType.downloaded, FirmwareStatusEnumType.signature_verified,
+                   FirmwareStatusEnumType.installing, FirmwareStatusEnumType.install_rebooting):
+        await cp.send_firmware_status_notification_request(status)
 
-    # Step 5-6: Trigger second UpdateFirmwareRequest
-    async def trigger_second():
-        await asyncio.sleep(1)
-        await send_call(cp_id, "UpdateFirmware", {
-            "requestId": 2,
-            "firmware": {
-                "location": "https://example.com/firmware-v2.0.bin",
-                "retrieveDateTime": now_iso(),
-                "signingCertificate": firmware_signing_certificate(),
-                "signature": firmware_signature(),
-            },
-        })
-    trigger_task2 = asyncio.create_task(trigger_second())
-    await asyncio.wait_for(
-        cp._received_second_update_firmware.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task2)
-    assert cp._second_update_firmware_data is not None
+    # 15. The Test System sends a BootNotificationRequest With reason FirmwareUpdate
+    # 16. The CSMS responds with a BootNotificationResponse
+    boot_response = await cp.send_boot_notification(reason='FirmwareUpdate')
+    # Tool validation step 16: status Accepted
+    assert boot_response.status == 'Accepted', \
+        f"Step 16: expected BootNotificationResponse status Accepted, got {boot_response.status}"
 
-    # CS responded with Rejected (cannot cancel first)
+    # 17. The Test System notifies the CSMS about the current state of all connectors: StatusNotificationRequest
+    #     connectorStatus Available, NotifyEventRequest trigger Delta, actualValue "Available", component.name
+    #     "Connector", variable.name "AvailabilityState"
+    # 18. The CSMS responds accordingly.
+    await cp.send_all_connectors_status(ConnectorStatusEnumType.available)
 
-    # First update continues: Downloaded
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.downloaded
-    )
-    assert resp is not None
+    # 19. The Test System sends a FirmwareStatusNotificationRequest. With status Installed
+    # 20. The CSMS responds with a FirmwareStatusNotificationResponse.
+    await cp.send_firmware_status_notification_request(FirmwareStatusEnumType.installed)
 
-    # SignatureVerified
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.signature_verified
-    )
-    assert resp is not None
+    # Following the specification: the Test System sends a SecurityEventNotificationRequest with type FirmwareUpdated
+    # after Installed (L01.FR.31), a step that the test case does not have. The CSMS responds with a
+    # SecurityEventNotificationResponse.
+    response = await cp.send_security_event_notification('FirmwareUpdated', now_iso())
+    assert response is not None, "No SecurityEventNotificationResponse to the FirmwareUpdated security event"
 
-    # Installing
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.installing
-    )
-    assert resp is not None
-
-    # InstallRebooting
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.install_rebooting
-    )
-    assert resp is not None
-
-    # BootNotification with FirmwareUpdate reason
-    boot_response = await cp.send_boot_notification_with_reason('FirmwareUpdate')
-    assert boot_response.status == RegistrationStatusEnumType.accepted, \
-        f"Expected BootNotificationResponse status=Accepted, got {boot_response.status}"
-
-    # StatusNotification - Available + NotifyEvent
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
-
-    event_data = [
-        EventDataType(
-            trigger=EventTriggerEnumType.delta,
-            actual_value='Available',
-            component=ComponentType(name='Connector', evse={"id": EVSE_ID}),
-            variable=VariableType(name='AvailabilityState'),
-            timestamp=now_iso(),
-            event_id=EVSE_ID,
-            event_notification_type=EventNotificationEnumType.custom_monitor,
-        )
-    ]
-    await cp.send_notify_event(data=event_data)
-
-    # FirmwareStatusNotification - Installed
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.installed
-    )
-    assert resp is not None
-
-    logging.info("TC_L_11 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()

@@ -1,108 +1,77 @@
 """
-TC_L_22 - Unpublish Firmware - NoFirmware
-Use case: L04 | Requirements: N/a
-System under test: CSMS
+Test case name      Unpublish Firmware - NoFirmware
+Test case Id        TC_L_22_CSMS
+Use case Id(s)      L04
+Requirement(s)      N/a
+System under test   CSMS
 
-Description:
-    This test case covers the unpublish firmware process where the CSMS sends an
-    UnpublishFirmwareRequest and the Charging Station responds that there is no firmware
-    to unpublish.
-
-Purpose:
-    To verify if the CSMS is able to send an UnpublishFirmwareRequest and correctly handle the
-    NoFirmware response from the Charging Station.
-
-Main:
-    1. CSMS sends UnpublishFirmwareRequest
-    2. CS responds with UnpublishFirmwareResponse (status=NoFirmware)
-
-Tool validations:
+Requirement Details:
     N/a
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Description         Stop serving a firmware update to connected Charging Stations.
+Purpose             To verify if the CSMS is able to unpublish a firmware on the local controller as described at the
+                    OCPP specification.
+Prerequisite(s)     n/a
+
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
+
+Main (Test scenario)
+1. The CSMS sends a UnpublishFirmwareRequest
+2. The Test System responds with a UnpublishFirmwareResponse with status NoFirmware
+
+Tool validations
+- N/a
+
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS            - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1        - the address of security profile 1, at which the station connects
+                              (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT             - the CA certificate that the station checks the CSMS's server certificate with, at a wss://
+                              address (default certs/ca.pem)
+    CP201_SP1               - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD  - the station's Basic Auth password (default test1234test1234)
 """
 import asyncio
-import logging
+import hashlib
 import os
-import sys
-import time
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    UnpublishFirmwareStatusEnumType,
-)
+from ocpp.v201.enums import UnpublishFirmwareStatusEnumType
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, build_default_ssl_context, connect_station, finish_manual_action
-from utils import station_url
 from trigger import send_call
-
-logging.basicConfig(level=logging.INFO)
+from utils import get_basic_auth_headers
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
+
+# UnpublishFirmwareRequest.checksum: "The MD5 checksum over the entire firmware file as a hexadecimal string of length
+# 32", here of the test firmware that the publish tests publish
+FIRMWARE_CHECKSUM = hashlib.md5(b'tzi-OCTT test firmware').hexdigest()
 
 
 @pytest.mark.asyncio
-async def test_tc_l_22():
+@pytest.mark.parametrize("connection", [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))],
+                         indirect=True)
+async def test_tc_l_22(connection):
     """Unpublish Firmware - NoFirmware."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
-    # Configure CS to respond with NoFirmware
+    assert connection.open
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
     cp._unpublish_firmware_response_status = UnpublishFirmwareStatusEnumType.no_firmware
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. The CSMS sends a UnpublishFirmwareRequest (Manual Action: the trigger API makes the CSMS send it)
+    # 2. The Test System responds with a UnpublishFirmwareResponse with status NoFirmware
+    await cp.wait_for_request(cp._received_unpublish_firmware,
+                              send_call(cp.id, 'UnpublishFirmware', {'checksum': FIRMWARE_CHECKSUM}))
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
-
-    # Step 1-2: Trigger CSMS to send UnpublishFirmwareRequest
-    async def trigger_unpublish_firmware():
-        await asyncio.sleep(1)
-        await send_call(cp_id, "UnpublishFirmware", {
-            "checksum": "abc123def456",
-        })
-    trigger_task = asyncio.create_task(trigger_unpublish_firmware())
-    await asyncio.wait_for(
-        cp._received_unpublish_firmware.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-
-    # Validate UnpublishFirmwareRequest was received
-    assert cp._unpublish_firmware_data is not None
-    assert cp._unpublish_firmware_data['checksum'] is not None, \
-        "UnpublishFirmwareRequest.checksum must be present"
-
-    # CS responded with NoFirmware (configured before start)
-    logging.info(f"CS responded with NoFirmware for checksum: {cp._unpublish_firmware_data['checksum']}")
-
-    logging.info("TC_L_22 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()

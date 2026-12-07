@@ -1,141 +1,100 @@
 """
-TC_L_06 - Secure Firmware Update - InvalidSignature
-Use case: L01 | Requirements: L01.FR.01, L01.FR.11
-L01.FR.01: The Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status. What reason to use is described in the description of FirmwareStatusEnumType.
-    Precondition: Whenever the Charging Station enters a new state in the firmware update process.
-L01.FR.11: For security purposes the CSMS SHALL include the Firmware Signing certificate (see Keys used in OCPP) in the UpdateFirmwareRequest.
-System under test: CSMS
+Test case name      Secure Firmware Update - InvalidSignature
+Test case Id        TC_L_06_CSMS
+Use case Id(s)      L01
+Requirement(s)      L01.FR.01,L01.FR.11
+System under test   CSMS
 
-Description:
-    This test case covers the secure firmware update process where the Charging Station accepts the
-    update request and starts downloading, but after download detects that the firmware signature is
-    invalid.
+Requirement Details:
+    L01.FR.01: The Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status. What reason to use is described in the description of FirmwareStatusEnumType.
+        Precondition: Whenever the Charging Station enters a new state in the firmware update process.
+    L01.FR.11: For security purposes the CSMS SHALL include the Firmware Signing certificate (see Keys used in OCPP) in the UpdateFirmwareRequest.
 
-Purpose:
-    To verify if the CSMS correctly handles InvalidSignature firmware status and accepts the
-    SecurityEventNotification for InvalidFirmwareSignature.
+Description         The CSMS is able to request the Charging Station to securely download and install a new firmware by
+                    sending an UpdateFirmwareRequest with a signingCertificate.
+Purpose             To verify if the CSMS is able to handle a Charging Station reporting the signature is invalid.
+Prerequisite(s)     N/a
 
-Main:
-    1. CSMS sends UpdateFirmwareRequest
-    2. CS responds with UpdateFirmwareResponse (status=Accepted)
-    3. CS sends FirmwareStatusNotification: Downloading -> Downloaded -> InvalidSignature
-    4. CS sends SecurityEventNotificationRequest (type=InvalidFirmwareSignature)
-    5. CSMS responds with SecurityEventNotificationResponse
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Tool validations:
-    N/a
+Main (Test scenario)
+1. The CSMS sends a UpdateFirmwareRequest
+2. The Test System responds with a UpdateFirmwareResponse With status Accepted
+3. The Test System sends a FirmwareStatusNotificationRequest. With status Downloading
+4. The CSMS responds with a FirmwareStatusNotificationResponse.
+5. The Test System sends a FirmwareStatusNotificationRequest. With status Downloaded
+6. The CSMS responds with a FirmwareStatusNotificationResponse.
+7. The Test System sends a FirmwareStatusNotificationRequest. With status InvalidSignature
+8. The CSMS responds with a FirmwareStatusNotificationResponse.
+9. The Test System sends a SecurityEventNotificationRequest With type is InvalidFirmwareSignature
+10. The CSMS responds with a SecurityEventNotificationResponse
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Tool validations
+N/a
+
+Post scenario validations:
+N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS            - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1        - the address of security profile 1, at which the station connects
+                              (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT             - the CA certificate that the station checks the CSMS's server certificate with, at a wss://
+                              address (default certs/ca.pem)
+    CP201_SP1               - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD  - the station's Basic Auth password (default test1234test1234)
+    The CSMS is asked to send a signature that does not match the signingCertificate (utils.firmware_signature).
 """
 import asyncio
-import logging
 import os
-import sys
-import time
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    FirmwareStatusEnumType,
-)
+from ocpp.v201.enums import FirmwareStatusEnumType
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station, finish_manual_action
-from utils import station_url
-from utils import firmware_signature
-from utils import firmware_signing_certificate
 from trigger import send_call
-
-logging.basicConfig(level=logging.INFO)
+from utils import firmware_signature, firmware_signing_certificate, get_basic_auth_headers, now_iso
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
 
 @pytest.mark.asyncio
-async def test_tc_l_06():
+@pytest.mark.parametrize("connection", [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))],
+                         indirect=True)
+async def test_tc_l_06(connection):
     """Secure Firmware Update - InvalidSignature."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
+    assert connection.open
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. The CSMS sends a UpdateFirmwareRequest (Manual Action: the trigger API makes the CSMS send it)
+    # 2. The Test System responds with a UpdateFirmwareResponse With status Accepted
+    await cp.wait_for_request(cp._received_update_firmware, send_call(cp.id, 'UpdateFirmware', {
+        'requestId': 1,
+        'firmware': {
+            'location': 'https://example.com/firmware-v2.0.bin',
+            'retrieveDateTime': now_iso(),
+            'signingCertificate': firmware_signing_certificate(),
+            'signature': firmware_signature(valid=False),
+        },
+    }))
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
+    # 3.-8. The Test System sends a FirmwareStatusNotificationRequest with status Downloading, Downloaded and
+    # InvalidSignature; the CSMS responds to each with a FirmwareStatusNotificationResponse. Each carries the requestId
+    # of the update (L01.FR.10, L01.FR.20).
+    for status in (FirmwareStatusEnumType.downloading, FirmwareStatusEnumType.downloaded,
+                   FirmwareStatusEnumType.invalid_signature):
+        await cp.send_firmware_status_notification_request(status)
 
-    # Step 1-2: Trigger CSMS to send UpdateFirmwareRequest
-    async def trigger_update_firmware():
-        await asyncio.sleep(1)
-        await send_call(cp_id, "UpdateFirmware", {
-            "requestId": 1,
-            "firmware": {
-                "location": "https://example.com/firmware-v2.0.bin",
-                "retrieveDateTime": now_iso(),
-                "signingCertificate": firmware_signing_certificate(),
-                "signature": firmware_signature(valid=False),
-            },
-        })
-    trigger_task = asyncio.create_task(trigger_update_firmware())
-    await asyncio.wait_for(
-        cp._received_update_firmware.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
+    # 9. The Test System sends a SecurityEventNotificationRequest With type is InvalidFirmwareSignature
+    # 10. The CSMS responds with a SecurityEventNotificationResponse
+    await cp.send_security_event_notification('InvalidFirmwareSignature', now_iso())
 
-    assert cp._update_firmware_data is not None
-
-    # CS responded with Accepted (default handler behavior)
-
-    # FirmwareStatusNotification - Downloading
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.downloading
-    )
-    assert resp is not None
-
-    # FirmwareStatusNotification - Downloaded
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.downloaded
-    )
-    assert resp is not None
-
-    # FirmwareStatusNotification - InvalidSignature
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.invalid_signature
-    )
-    assert resp is not None
-
-    # CS sends SecurityEventNotification
-    resp = await cp.send_security_event_notification(
-        event_type='InvalidFirmwareSignature',
-        timestamp=now_iso(),
-    )
-    assert resp is not None
-
-    logging.info("TC_L_06 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()

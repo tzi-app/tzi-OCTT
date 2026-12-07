@@ -1,258 +1,258 @@
 """
-TC_L_13 - Secure Firmware Update - Ongoing transaction, AllowNewSessionsPendingFirmwareUpdate=false
-Use case: L01 | Requirements: L01.FR.01, L01.FR.11
-L01.FR.01: The Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status. What reason to use is described in the description of FirmwareStatusEnumType.
-    Precondition: Whenever the Charging Station enters a new state in the firmware update process.
-L01.FR.11: For security purposes the CSMS SHALL include the Firmware Signing certificate (see Keys used in OCPP) in the UpdateFirmwareRequest.
-System under test: CSMS
+Test case name      Secure Firmware Update - Unable to download/install firmware with ongoing transaction -
+                    AllowNewSessionsPendingFirmwareUpdate is false
+Test case Id        TC_L_13_CSMS
+Use case Id(s)      L01
+Requirement(s)      L01.FR.01,L01.FR.11
+System under test   CSMS
 
-Description:
-    This test case covers the secure firmware update process where there is an ongoing transaction.
-    The Charging Station first reports DownloadScheduled, then makes the EVSE unavailable, waits for
-    the transaction to complete (StopAuthorized, EVConnectedPostSession, EVDisconnected), and then
-    proceeds with the firmware update lifecycle through to successful installation.
+Requirement Details:
+    L01.FR.01: The Charging Station SHALL send a FirmwareStatusNotificationRequest message to the CSMS with this new status. What reason to use is described in the description of FirmwareStatusEnumType.
+        Precondition: Whenever the Charging Station enters a new state in the firmware update process.
+    L01.FR.11: For security purposes the CSMS SHALL include the Firmware Signing certificate (see Keys used in OCPP) in the UpdateFirmwareRequest.
 
-Purpose:
-    To verify if the CSMS correctly handles a firmware update that arrives during an ongoing
-    transaction, with the CS properly transitioning to unavailable and completing the transaction
-    before proceeding with the firmware update.
+Description         The CSMS is able to request the Charging Station to securely download and install a new firmware by
+                    sending an UpdateFirmwareRequest with a signingCertificate.
+Purpose             To verify if the CSMS is able to handle a Charging Station setting connectors to Unavailable while
+                    preparing a firmware update when there is a transaction ongoing.
+Prerequisite(s)     The CSMS is able to request a new firmware update when there is a transaction ongoing on the
+                    Charging Station.
 
-Before:
-    State is EnergyTransferStarted
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     State is EnergyTransferStarted
 
-Main:
-    1. CSMS sends UpdateFirmwareRequest
-    2. CS responds Accepted
-    3. CS sends FirmwareStatusNotification(DownloadScheduled)
-    4. CS sends StatusNotification(Unavailable) and NotifyEvent(Unavailable)
-    5. Execute StopAuthorized, EVConnectedPostSession, EVDisconnected
-    6. CS sends FirmwareStatusNotification progression:
-       Downloading -> Downloaded -> SignatureVerified -> Installing -> InstallRebooting
-    7. CS sends BootNotification(FirmwareUpdate)
-    8. CS sends StatusNotification(Available)
-    9. CS sends FirmwareStatusNotification(Installed)
+Main (Test scenario)
+1. The CSMS sends a UpdateFirmwareRequest
+2. The Test System responds with a UpdateFirmwareResponse With status Accepted
+3. The Test System sends a FirmwareStatusNotificationRequest. With status DownloadScheduled
+4. The CSMS responds with a FirmwareStatusNotificationResponse.
+5. The Test System notifies the CSMS about the state change of all connectors that don't have a running transaction.
+    Message: StatusNotificationRequest
+        connectorStatus Unavailable
+    Message: NotifyEventRequest
+        trigger Delta
+        actualValue "Unavailable"
+        component.name "Connector"
+        variable.name "AvailabilityState"
+6. The CSMS responds accordingly.
+7. Execute Reusable State StopAuthorized
+    Note(s) Wait <configured transaction duration> before executing this step
+8. Execute Reusable State EVConnectedPostSession
+9. Execute Reusable State EVDisconnected
+10. The Test System sends a FirmwareStatusNotificationRequest. With status Downloading
+    Note(s):
+    - This step will be executed after the given retrieveDateTime from step 1 has been reached.
+11. The CSMS responds with a FirmwareStatusNotificationResponse.
+12. The Test System sends a FirmwareStatusNotificationRequest. With status Downloaded
+13. The CSMS responds with a FirmwareStatusNotificationResponse.
+14. The Test System sends a FirmwareStatusNotificationRequest. With status SignatureVerified
+15. The CSMS responds with a FirmwareStatusNotificationResponse.
+16. The Test System sends a FirmwareStatusNotificationRequest. With status Installing
+17. The CSMS responds with a FirmwareStatusNotificationResponse.
+18. The Test System sends a FirmwareStatusNotificationRequest. With status InstallRebooting
+19. The CSMS responds with a FirmwareStatusNotificationResponse.
+20. The Test System sends a BootNotificationRequest With reason FirmwareUpdate
+21. The CSMS responds with a BootNotificationResponse
+22. The Test System notifies the CSMS about the current state of all connectors.
+    Message: StatusNotificationRequest
+        connectorStatus Available
+    Message: NotifyEventRequest
+        trigger Delta
+        actualValue "Available"
+        component.name "Connector"
+        variable.name "AvailabilityState"
+23. The CSMS responds accordingly.
+24. The Test System sends a FirmwareStatusNotificationRequest. With status Installed
+25. The CSMS responds with a FirmwareStatusNotificationResponse.
 
-Tool validations:
-    * Step 1: UpdateFirmwareRequest
-      - firmware.signingCertificate is present
-    * Step 19: BootNotificationResponse
-      - status = Accepted
+Tool validations
+* Step 1:
+    Message UpdateFirmwareRequest
+    - firmware.signingCertificate <configured signingCertificate>
+* Step 19:
+    Message BootNotificationResponse
+    - status Accepted
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
-    VALID_ID_TOKEN            - Valid idToken value
-    VALID_ID_TOKEN_TYPE       - Valid idToken type
-    TRANSACTION_DURATION      - Duration of simulated transaction in seconds (default 5)
+Post scenario validations:
+N/a
+
+--- Not part of the official test case ---
+
+Following the specification: in step 9 (EVDisconnected) the connector becomes Unavailable, not Available: the firmware
+update is still pending, and AllowNewSessionsPendingFirmwareUpdate is false (general pre-condition), so "Until the
+firmware is installed, any EVSE that becomes available SHALL be set to UNAVAILABLE" (L01.FR.07).
+After the FirmwareStatusNotificationRequest with status Installed (step 24), the Test System also sends a
+SecurityEventNotificationRequest with type FirmwareUpdated, which the CSMS responds to. The test case has no such step,
+but a Charging Station that has installed the new firmware SHALL send it (L01.FR.31).
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1            - the address of security profile 1, at which the station connects
+                                  (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                 - the CA certificate that the station checks the CSMS's server certificate with, at a
+                                  wss:// address (default certs/ca.pem)
+    CP201_SP1                   - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD      - the station's Basic Auth password (default test1234test1234)
+    VALID_ID_TOKEN              - <Configured valid_idtoken_idtoken>, the idToken of the transaction (Authorized,
+                                  StopAuthorized), which the CSMS accepts (default AABBCC01)
+    VALID_ID_TOKEN_TYPE         - <Configured valid_idtoken_type> (default ISO14443)
+    TRANSACTION_DURATION        - <configured transaction duration>, in seconds: the wait before step 7, StopAuthorized
+                                  (default 5)
+    CONFIGURED_EVSE_ID          - <Configured evseId>, the EVSE of the transaction (default 1)
+    CONFIGURED_CONNECTOR_ID     - <Configured connectorId>, the connector of the transaction, and of each EVSE in steps
+                                  5 and 22 (default 1)
+    CONFIGURED_NUMBER_OF_EVSES  - the number of EVSEs, each with one connector: step 5 reports the connectors of the
+                                  EVSEs without the transaction (none by default), step 22 all of them (default 1)
+    <configured signingCertificate> is made for the test run (utils.py).
 """
 import asyncio
-import logging
 import os
-import sys
-import time
+from datetime import datetime, timezone
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
+from ocpp.v201.call import TransactionEvent
 from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
+    ChargingStateEnumType,
     ConnectorStatusEnumType,
     FirmwareStatusEnumType,
-    EventTriggerEnumType,
-    EventNotificationEnumType,
+    ReasonEnumType,
+    TransactionEventEnumType,
+    TriggerReasonEnumType,
 )
-from ocpp.v201.datatypes import EventDataType, ComponentType, VariableType
 
-from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station, finish_manual_action
-from utils import station_url
-from utils import firmware_signature
-from utils import firmware_signing_certificate
-from trigger import send_call
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
-from reusable_states.stop_authorized import stop_authorized
 from reusable_states.ev_connected_post_session import ev_connected_post_session
-from reusable_states.ev_disconnected import ev_disconnected
-
-logging.basicConfig(level=logging.INFO)
+from reusable_states.stop_authorized import stop_authorized
+from tzi_charge_point import CONFIGURED_CONNECTOR_ID, CONFIGURED_EVSE_ID, CONFIGURED_NUMBER_OF_EVSES, TziChargePoint
+from trigger import send_call
+from utils import firmware_signature, firmware_signing_certificate, get_basic_auth_headers, now_iso, same_certificate
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 VALID_ID_TOKEN = os.environ['VALID_ID_TOKEN']
 VALID_ID_TOKEN_TYPE = os.environ['VALID_ID_TOKEN_TYPE']
-TRANSACTION_DURATION = int(os.environ['TRANSACTION_DURATION'])
+
+
+def seconds_until(date_time):
+    """The seconds from now until an OCPP dateTime; negative once it has passed. A dateTime without an offset is
+    taken as UTC."""
+    moment = datetime.fromisoformat(date_time.upper().replace('Z', '+00:00'))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return (moment - datetime.now(timezone.utc)).total_seconds()
 
 
 @pytest.mark.asyncio
-async def test_tc_l_13():
-    """Secure Firmware Update - Ongoing transaction."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
+@pytest.mark.parametrize("connection", [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))],
+                         indirect=True)
+async def test_tc_l_13(connection):
+    """Secure Firmware Update - Unable to download/install firmware with ongoing transaction."""
+    assert connection.open
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
-    transaction_id = generate_transaction_id()
+    # Before: State is EnergyTransferStarted (EnergyTransferStarted runs Authorized first)
+    transaction_id = await authorized(cp, VALID_ID_TOKEN, VALID_ID_TOKEN_TYPE)
+    await energy_transfer_started(cp, transaction_id)
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
-
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
-
-    # Before: Execute Reusable State EnergyTransferStarted
-    await authorized(cp, id_token_id=VALID_ID_TOKEN, id_token_type=VALID_ID_TOKEN_TYPE,
-                     transaction_id=transaction_id, evse_id=EVSE_ID, connector_id=CONNECTOR_ID)
-    await energy_transfer_started(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                                  transaction_id=transaction_id)
-
-    # Step 1-2: Trigger CSMS to send UpdateFirmwareRequest
-    async def trigger_update_firmware():
-        await asyncio.sleep(1)
-        await send_call(cp_id, "UpdateFirmware", {
-            "requestId": 1,
-            "firmware": {
-                "location": "https://example.com/firmware-v2.0.bin",
-                "retrieveDateTime": now_iso(),
-                "signingCertificate": firmware_signing_certificate(),
-                "signature": firmware_signature(),
-            },
-        })
-    trigger_task = asyncio.create_task(trigger_update_firmware())
-    await asyncio.wait_for(
-        cp._received_update_firmware.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-
-    # Validate UpdateFirmwareRequest content
-    assert cp._update_firmware_data is not None
+    # Prerequisite: The CSMS is able to request a new firmware update when there is a transaction ongoing.
+    # 1. The CSMS sends a UpdateFirmwareRequest (Manual Action: the trigger API makes the CSMS send it)
+    # 2. The Test System responds with a UpdateFirmwareResponse With status Accepted
+    await cp.wait_for_request(cp._received_update_firmware, send_call(cp.id, 'UpdateFirmware', {
+        'requestId': 1,
+        'firmware': {
+            'location': 'https://example.com/firmware-v2.0.bin',
+            'retrieveDateTime': now_iso(),
+            'signingCertificate': firmware_signing_certificate(),
+            'signature': firmware_signature(),
+        },
+    }))
     firmware = cp._update_firmware_data['firmware']
+    # Tool validation step 1: firmware.signingCertificate <configured signingCertificate>
+    assert same_certificate(firmware.get('signing_certificate'), firmware_signing_certificate()), \
+        "Step 1: UpdateFirmwareRequest firmware.signingCertificate is not the configured signingCertificate"
+    retrieve_date_time = firmware['retrieve_date_time']
 
-    # Tool validation Step 1: firmware.signingCertificate must be present
-    assert firmware.get('signing_certificate') or firmware.get('signingCertificate'), \
-        "firmware.signingCertificate must be present in UpdateFirmwareRequest"
+    # 3. The Test System sends a FirmwareStatusNotificationRequest. With status DownloadScheduled: it does not
+    #    download while it is busy charging (L01.FR.13). Every FirmwareStatusNotificationRequest of the update carries
+    #    its requestId (L01.FR.10, L01.FR.20).
+    # 4. The CSMS responds with a FirmwareStatusNotificationResponse.
+    await cp.send_firmware_status_notification_request(FirmwareStatusEnumType.download_scheduled)
 
-    # CS responded with Accepted (default handler behavior)
+    # 5. The Test System notifies the CSMS about the state change of all connectors that don't have a running
+    #    transaction: StatusNotificationRequest connectorStatus Unavailable, NotifyEventRequest trigger Delta,
+    #    actualValue "Unavailable", component.name "Connector", variable.name "AvailabilityState". The transaction runs
+    #    on <Configured evseId>: these are the connectors of the other EVSEs (L01.FR.07).
+    # 6. The CSMS responds accordingly.
+    for evse_id in range(1, CONFIGURED_NUMBER_OF_EVSES + 1):
+        if evse_id != CONFIGURED_EVSE_ID:
+            await cp.send_connector_status(ConnectorStatusEnumType.unavailable, evse_id=evse_id)
 
-    # Step 3: FirmwareStatusNotification - DownloadScheduled
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.download_scheduled
-    )
-    assert resp is not None
+    # 7. Execute Reusable State StopAuthorized. Note(s): Wait <configured transaction duration> before executing this
+    #    step (the state waits it).
+    await stop_authorized(cp, transaction_id, VALID_ID_TOKEN, VALID_ID_TOKEN_TYPE)
 
-    # Step 5: CS sends StatusNotification(Unavailable)
-    await cp.send_status_notification(
-        connector_id=CONNECTOR_ID,
-        status=ConnectorStatusEnumType.unavailable,
-    )
+    # 8. Execute Reusable State EVConnectedPostSession
+    await ev_connected_post_session(cp, transaction_id)
 
-    # Step 7: CS sends NotifyEvent(Unavailable)
-    event_data = [
-        EventDataType(
-            trigger=EventTriggerEnumType.delta,
-            actual_value='Unavailable',
-            component=ComponentType(name='Connector', evse={"id": EVSE_ID}),
-            variable=VariableType(name='AvailabilityState'),
-            timestamp=now_iso(),
-            event_id=EVSE_ID,
-            event_notification_type=EventNotificationEnumType.custom_monitor,
-        )
-    ]
-    await cp.send_notify_event(data=event_data)
+    # 9. Execute Reusable State EVDisconnected:
+    #    1. The Test System notifies the CSMS about the status change of the connector: StatusNotificationRequest and
+    #       NotifyEventRequest (trigger Delta, component.name Connector, variable.name AvailabilityState), here with
+    #       Unavailable instead of Available: until the firmware is installed, an EVSE that becomes available SHALL be
+    #       set to UNAVAILABLE (L01.FR.07)
+    #    2. The CSMS responds accordingly.
+    await cp.send_connector_status(ConnectorStatusEnumType.unavailable)
+    #    3. The Test System sends a TransactionEventRequest With triggerReason is EVCommunicationLost,
+    #       transactionInfo.chargingState is Idle, transactionInfo.stoppedReason is EVDisconnected, eventType is Ended
+    #    4. The CSMS responds with a TransactionEventResponse
+    await cp.send_transaction_event_request(TransactionEvent(
+        event_type=TransactionEventEnumType.ended,
+        timestamp=now_iso(),
+        trigger_reason=TriggerReasonEnumType.ev_communication_lost,
+        seq_no=cp.next_seq_no(),
+        transaction_info={
+            'transaction_id': transaction_id,
+            'charging_state': ChargingStateEnumType.idle,
+            'stopped_reason': ReasonEnumType.ev_disconnected,
+        },
+        evse={'id': CONFIGURED_EVSE_ID, 'connector_id': CONFIGURED_CONNECTOR_ID},
+    ))
 
-    # Wait for transaction duration
-    await asyncio.sleep(TRANSACTION_DURATION)
+    # 10. The Test System sends a FirmwareStatusNotificationRequest. With status Downloading
+    #     Note(s): This step will be executed after the given retrieveDateTime from step 1 has been reached.
+    # 11.-19. The CSMS responds with a FirmwareStatusNotificationResponse; then the same for Downloaded,
+    #     SignatureVerified, Installing and InstallRebooting.
+    await asyncio.sleep(max(0.0, seconds_until(retrieve_date_time)))
+    for status in (FirmwareStatusEnumType.downloading, FirmwareStatusEnumType.downloaded,
+                   FirmwareStatusEnumType.signature_verified, FirmwareStatusEnumType.installing,
+                   FirmwareStatusEnumType.install_rebooting):
+        await cp.send_firmware_status_notification_request(status)
 
-    # Execute StopAuthorized
-    await stop_authorized(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                          transaction_id=transaction_id)
+    # 20. The Test System sends a BootNotificationRequest With reason FirmwareUpdate
+    # 21. The CSMS responds with a BootNotificationResponse
+    boot_response = await cp.send_boot_notification(reason='FirmwareUpdate')
+    # Tool validation "step 19" (of the BootNotificationResponse, which is step 21): status Accepted
+    assert boot_response.status == 'Accepted', \
+        f"Step 21: expected BootNotificationResponse status Accepted, got {boot_response.status}"
 
-    # Execute EVConnectedPostSession
-    await ev_connected_post_session(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                                    transaction_id=transaction_id)
+    # 22. The Test System notifies the CSMS about the current state of all connectors: StatusNotificationRequest
+    #     connectorStatus Available, NotifyEventRequest trigger Delta, actualValue "Available", component.name
+    #     "Connector", variable.name "AvailabilityState"
+    # 23. The CSMS responds accordingly.
+    await cp.send_all_connectors_status(ConnectorStatusEnumType.available)
 
-    # Execute EVDisconnected
-    await ev_disconnected(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                          transaction_id=transaction_id)
+    # 24. The Test System sends a FirmwareStatusNotificationRequest. With status Installed
+    # 25. The CSMS responds with a FirmwareStatusNotificationResponse.
+    await cp.send_firmware_status_notification_request(FirmwareStatusEnumType.installed)
 
-    # Now proceed with firmware update
-    # FirmwareStatusNotification - Downloading
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.downloading
-    )
-    assert resp is not None
+    # Following the specification: the Test System sends a SecurityEventNotificationRequest with type FirmwareUpdated
+    # after Installed (L01.FR.31), a step that the test case does not have. The CSMS responds with a
+    # SecurityEventNotificationResponse.
+    response = await cp.send_security_event_notification('FirmwareUpdated', now_iso())
+    assert response is not None, "No SecurityEventNotificationResponse to the FirmwareUpdated security event"
 
-    # FirmwareStatusNotification - Downloaded
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.downloaded
-    )
-    assert resp is not None
-
-    # FirmwareStatusNotification - SignatureVerified
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.signature_verified
-    )
-    assert resp is not None
-
-    # FirmwareStatusNotification - Installing
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.installing
-    )
-    assert resp is not None
-
-    # FirmwareStatusNotification - InstallRebooting
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.install_rebooting
-    )
-    assert resp is not None
-
-    # BootNotification with FirmwareUpdate reason
-    boot_response = await cp.send_boot_notification_with_reason('FirmwareUpdate')
-    assert boot_response.status == RegistrationStatusEnumType.accepted, \
-        f"Expected BootNotificationResponse status=Accepted, got {boot_response.status}"
-
-    # StatusNotification - Available + NotifyEvent
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
-
-    event_data = [
-        EventDataType(
-            trigger=EventTriggerEnumType.delta,
-            actual_value='Available',
-            component=ComponentType(name='Connector', evse={"id": EVSE_ID}),
-            variable=VariableType(name='AvailabilityState'),
-            timestamp=now_iso(),
-            event_id=EVSE_ID,
-            event_notification_type=EventNotificationEnumType.custom_monitor,
-        )
-    ]
-    await cp.send_notify_event(data=event_data)
-
-    # FirmwareStatusNotification - Installed
-    resp = await cp.send_firmware_status_notification_request(
-        FirmwareStatusEnumType.installed
-    )
-    assert resp is not None
-
-    logging.info("TC_L_13 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()

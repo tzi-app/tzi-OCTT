@@ -1,17 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_L_05_CSMS
-    Note over CS,CSMS: Secure Firmware Update - InvalidCertificate
-
+    Note over CS,CSMS: TC_L_05 - Secure Firmware Update - InvalidCertificate
+    Note over CS,CSMS: Use case: L01 | Requirements: L01.FR.01
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action (trigger API: call/UpdateFirmware)
     CSMS->>CS: 1. UpdateFirmwareRequest
-    Note left of CSMS: requestId<br/>firmware.location<br/>firmware.retrieveDateTime<br/>firmware.signingCertificate<br/>firmware.signature
-
-    CS-->>CSMS: 2. UpdateFirmwareResponse
-    Note right of CS: status = InvalidCertificate
-
-    CS->>CSMS: 3. SecurityEventNotificationRequest
-    Note right of CS: type = InvalidFirmwareSigningCertificate
-
+    CS-->>CSMS: 2. UpdateFirmwareResponse [status=InvalidCertificate]
+    CS->>CSMS: 3. SecurityEventNotificationRequest [type=InvalidFirmwareSigningCertificate]
     CSMS-->>CS: 4. SecurityEventNotificationResponse
