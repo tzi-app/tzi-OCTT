@@ -1,17 +1,10 @@
 sequenceDiagram
-    participant OCTT as OCTT (CS Simulator)
-    participant CSMS
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over OCTT,CSMS: TC_D_08_CSMS - Get Local List Version - Success
-
-    OCTT->>CSMS: BootNotificationRequest(reason=PowerUp)
-    CSMS-->>OCTT: BootNotificationResponse(status=Accepted)
-
-    OCTT->>CSMS: StatusNotificationRequest(connectorStatus=Available)
-    CSMS-->>OCTT: StatusNotificationResponse()
-
-    Note over CSMS: CSMS requests the current local list version from the CS
-    CSMS->>OCTT: GetLocalListVersionRequest()
-    OCTT-->>CSMS: GetLocalListVersionResponse(versionNumber=LOCAL_LIST_VERSION)
-
-    Note over OCTT,CSMS: Validation: CSMS received the configured version number from the CS
+    Note over CS,CSMS: TC_D_08 - Get Local List Version - Success
+    Note over CS,CSMS: Use case: D02 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action (trigger API: call/GetLocalListVersion)
+    CSMS->>CS: 1. GetLocalListVersionRequest
+    CS-->>CSMS: 2. GetLocalListVersionResponse [versionNumber=LOCAL_LIST_VERSION]

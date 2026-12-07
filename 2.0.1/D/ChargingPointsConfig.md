@@ -1,134 +1,67 @@
-# Charging Points Configuration - D (Local Authorization List Management) Test Suite
-
-## Overview
+# Charging Points Configuration - Test Set D (Local Authorization List Management)
 
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-All tests in the D test suite validate **CSMS** (Charging Station Management System) behavior for OCPP 2.0.1 Local Authorization List Management use cases. The tests simulate a mock Charging Point that connects to the CSMS under test.
+What the 6 tests of block D (TC_D_01 to TC_D_09) read and do. [CSMS_SETUP.md](../../CSMS_SETUP.md) describes the
+setup of your CSMS, and [docs/csms_setup.yaml](../../docs/csms_setup.yaml) has the same requirements as data. Every
+setting has a default in `pytest.ini`, and an environment variable of the same name overrides it.
 
----
+## Station
 
-## Charging Point Identity & Connection
+All tests of block D use one station. Register it as in
+[step 3 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-3--register-the-charging-stations).
 
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **Charging Point ID** | `BASIC_AUTH_CP` | `CP_1` | The identity used to connect to the CSMS |
-| **Password** | `BASIC_AUTH_CP_PASSWORD` | `0123456789123456` | Basic Auth password for CP_1 |
-| **CSMS Address** | `CSMS_ADDRESS` | `ws://localhost:9000` | WebSocket endpoint of the CSMS |
-| **Security Profile** | - | **1 (Basic Authentication)** | All D tests use HTTP Basic Auth over ws:// |
-| **WebSocket Subprotocol** | - | `ocpp2.0.1` | OCPP 2.0.1 protocol |
-
-### Boot Notification Parameters
-
-| Field | Value |
-|---|---|
-| `chargingStation.model` | `CP Model 1.0` |
-| `chargingStation.vendorName` | `tzi.app` |
-| `reason` | `PowerUp` |
-
----
-
-## Local Authorization List Configuration
-
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **Local List Version** | `LOCAL_LIST_VERSION` | `1` | Version number the CS reports for GetLocalListVersion |
-
----
-
-## Timeout Configuration
-
-| Parameter | Env Variable | Default Value | Used By |
-|---|---|---|---|
-| **CSMS Action Timeout** | `CSMS_ACTION_TIMEOUT` | `30` (seconds) | All tests |
-
----
-
-## CSMS Configuration Requirements Per Test
-
-### Send Local Authorization List Tests (Use Case D01)
-
-| Test | Name | CSMS Must Send | Update Type | List Content | Expected Response |
-|---|---|---|---|---|---|
-| **TC_D_01** | Full List | `SendLocalListRequest` | **Full** | Non-empty, all entries with idTokenInfo | Accepted |
-| **TC_D_02** | Differential Update | `SendLocalListRequest` | **Differential** | Non-empty, versionNumber > CS version | Accepted |
-| **TC_D_03** | Differential Remove | `SendLocalListRequest` | **Differential** | Entries with idToken only (no idTokenInfo) | Accepted |
-| **TC_D_04** | Full with Empty List | `SendLocalListRequest` | **Full** | Empty (no entries) — clears CS list | Accepted |
-
-### Get Local List Version Tests (Use Case D02)
-
-| Test | Name | CSMS Must Send | CS Responds With | Notes |
-|---|---|---|---|---|
-| **TC_D_08** | Success | `GetLocalListVersionRequest` | versionNumber = `LOCAL_LIST_VERSION` (default: 1) | CSMS queries current list version |
-| **TC_D_09** | No List Available | `GetLocalListVersionRequest` | versionNumber = **0** | Indicates no local list installed |
-
----
-
-## Requirements & Validations Per Test
-
-| Test | Requirements | Key Validations |
+| Item | Setting | Default |
 |---|---|---|
-| **TC_D_01** | D01.FR.01, D01.FR.06, D01.FR.18 | updateType=Full, versionNumber > 0, list not empty, all entries have idTokenInfo |
-| **TC_D_02** | D01.FR.01, D01.FR.06, D01.FR.18 | updateType=Differential, versionNumber > CS version, list not empty |
-| **TC_D_03** | D01.FR.01, D01.FR.06, D01.FR.17, D01.FR.18 | updateType=Differential, versionNumber > CS version, entries have idToken but NO idTokenInfo |
-| **TC_D_04** | D01.FR.01, D01.FR.06, D01.FR.18 | updateType=Full, localAuthorizationList is absent or empty |
-| **TC_D_08** | N/a | CSMS sends GetLocalListVersionRequest, CS responds with configured version |
-| **TC_D_09** | N/a | CSMS sends GetLocalListVersionRequest, CS responds with versionNumber=0 |
+| Station identity | `CP201_SP1` | `CP201_SP1` |
+| OCPP version, WebSocket subprotocol | – | 2.0.1, `ocpp2.0.1` |
+| Security profile | – | 1: HTTP Basic Auth, with the station identity as user name |
+| Basic Auth password | `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` |
+| Client certificate | – | None |
+| Address | `CSMS_ADDRESS_SP1`, or `CSMS_ADDRESS` when it is empty | `wss://localhost:9000`: the station connects to `wss://localhost:9000/CP201_SP1` |
+| CA certificate, at a `wss://` address | `TLS_CA_CERT` | `certs/ca.pem` |
 
----
+## EVSE and connectors
 
-## Pre-Requisite States Per Test
+The tests of block D send no EVSE or connector messages, and read no EVSE or connector settings.
 
-| Test | Boot | Available | Local List Version |
+## ID tokens
+
+The tests ask your CSMS for a Local Authorization List with these two tokens. They are tokens that your CSMS knows: a
+Local Authorization List holds idTokens as the CSMS manages them (C13). Add them as in
+[step 4 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-4--add-the-id-tokens).
+
+| Token setting | Type setting | Default | Status at the CSMS | Group | Tests |
+|---|---|---|---|---|---|
+| `VALID_ID_TOKEN` | `VALID_ID_TOKEN_TYPE` | `AABBCC01`, `ISO14443` | Accepted | `GROUP001` | TC_D_01, TC_D_02, TC_D_03 |
+| `VALID_ID_TOKEN_2` | `VALID_ID_TOKEN_TYPE_2` | `100000C39B`, `Central` | Accepted | `GROUP001` | TC_D_01, TC_D_02, TC_D_03 |
+
+TC_D_01 and TC_D_02 ask for both tokens with idTokenInfo status Accepted. TC_D_03 asks for them without idTokenInfo,
+which removes them from the station's list (D01.FR.17).
+
+## Settings of block D
+
+| Setting | Default | What it is | Tests |
 |---|---|---|---|
-| TC_D_01 | Yes | Yes | Configurable (default: 1) |
-| TC_D_02 | Yes | Yes | Configurable (default: 1) |
-| TC_D_03 | Yes | Yes | Configurable (default: 1) |
-| TC_D_04 | Yes | Yes | Configurable (default: 1) |
-| TC_D_08 | Yes | Yes | Configurable (default: 1) |
-| TC_D_09 | Yes | Yes | **0** (no list installed) |
+| `LOCAL_LIST_VERSION` | `1` | The versionNumber of the station's Local Authorization List, which it answers to a GetLocalListVersionRequest: `<Configured versionNumber>` in TC_D_08. The differential lists of TC_D_02 and TC_D_03 need a higher versionNumber | TC_D_01, TC_D_02, TC_D_03, TC_D_04, TC_D_08 |
 
----
+In TC_D_09 the station has no list: it answers versionNumber 0.
 
-## CSMS Charging Point Setup Checklist
+## Trigger API
 
-To run the full D test suite, the CSMS must have the following charging point configured:
+The tests call these endpoints, under `/api/octt/2.0.1/{stationId}/` at `CSMS_TRIGGER_ADDRESS`.
+[Step 7 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-7--implement-the-trigger-api) describes them.
 
-### 1. Charging Point Registration
+| Endpoint | Body | Tests |
+|---|---|---|
+| `call/SendLocalList` | `{"versionNumber": ..., "updateType": ..., "localAuthorizationList": [...]}` | TC_D_01 (Full, both tokens), TC_D_02 (Differential, both tokens), TC_D_03 (Differential, both tokens without idTokenInfo), TC_D_04 (Full, without `localAuthorizationList`) |
+| `call/GetLocalListVersion` | `{}` | TC_D_02 (before its SendLocalList call), TC_D_08, TC_D_09 |
 
-- **Charging Point ID:** `CP_1`
-- **Password:** `0123456789123456`
-- **Security Profile:** 1 (Basic Authentication over WebSocket)
-- **Protocol:** OCPP 2.0.1
+The versionNumber of each SendLocalList call is higher than any that the tests asked for before, also in an earlier
+run: the seconds since 1970 (`utils.new_local_list_version`). A CSMS may refuse to send a list whose versionNumber is
+not higher than that of the station's list, which the station would reject as a differential update (D01.FR.19).
 
-### 2. EVSE Configuration
+## Boots, and what step 10 restores
 
-- **EVSE 1** with **Connector 1** (at minimum)
-
-### 3. Local Authorization List Capabilities the CSMS Must Support
-
-| Capability | Required By Tests |
-|---|---|
-| Send `SendLocalListRequest` with updateType=Full and non-empty list | D01 |
-| Send `SendLocalListRequest` with updateType=Differential and non-empty list | D02, D03 |
-| Send `SendLocalListRequest` with updateType=Full and empty list | D04 |
-| Send `SendLocalListRequest` with entries without idTokenInfo (removal) | D03 |
-| Send `GetLocalListVersionRequest` | D08, D09 |
-| Include idTokenInfo in all Full list entries | D01 |
-| Use versionNumber > 0 in SendLocalListRequest | D01, D02, D03, D04 |
-| Use versionNumber > CS current version for Differential updates | D02, D03 |
-
-### 4. Environment Variables Summary
-
-```bash
-# Connection
-export CSMS_ADDRESS="ws://localhost:9000"
-export BASIC_AUTH_CP="CP_1"
-export BASIC_AUTH_CP_PASSWORD="0123456789123456"
-
-# Local Authorization List
-export LOCAL_LIST_VERSION="1"
-
-# Timeouts
-export CSMS_ACTION_TIMEOUT="30"
-```
+No test of block D boots the station, and none leaves a change that
+[step 10 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-10--reset-the-stations-before-a-rerun) restores.

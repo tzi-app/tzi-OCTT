@@ -1,17 +1,12 @@
 sequenceDiagram
-    participant OCTT as OCTT (CS Simulator)
-    participant CSMS
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over OCTT,CSMS: TC_D_04_CSMS - Send Local Authorization List - Full with empty list
-
-    OCTT->>CSMS: BootNotificationRequest(reason=PowerUp)
-    CSMS-->>OCTT: BootNotificationResponse(status=Accepted)
-
-    OCTT->>CSMS: StatusNotificationRequest(connectorStatus=Available)
-    CSMS-->>OCTT: StatusNotificationResponse()
-
-    Note over CSMS: CSMS sends full list with empty localAuthorizationList (clears the list)
-    CSMS->>OCTT: SendLocalListRequest(updateType=Full, versionNumber>0, localAuthorizationList=[])
-    OCTT-->>CSMS: SendLocalListResponse(status=Accepted)
-
-    Note over OCTT,CSMS: Validation: updateType=Full, localAuthorizationList is empty (clears all entries)
+    Note over CS,CSMS: TC_D_04 - Send Local Authorization List - Full with empy list
+    Note over CS,CSMS: Use case: D01 | Requirements: D01.FR.01, D01.FR.06, D01.FR.18
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action (trigger API: call/SendLocalList, updateType Full, a new versionNumber, no localAuthorizationList)
+    CSMS->>CS: 1. SendLocalListRequest [updateType=Full, versionNumber, no localAuthorizationList]
+    Note over CS,CSMS: Validation: updateType Full, localAuthorizationList empty: no field, as the schema allows no empty array
+    Note over CS,CSMS: Validation: versionNumber bigger than 0 (D01.FR.18)
+    CS-->>CSMS: 2. SendLocalListResponse [status=Accepted]
