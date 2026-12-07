@@ -67,6 +67,9 @@ secure WebSocket endpoint; the default is `wss://localhost:9000` (`CSMS_ADDRESS`
      CSMS checks the CN against the station's serial number (A00.FR.405, B01.FR.12), give the security profile 3
      stations serial number CP_1.
    - The CSMS must refuse `certs/invalid_client.pem`, which is self-signed (TC_A_08).
+   - In TC_A_13 the station reconnects with the combined certificate that your CSMS signed for it (A02.FR.08). That
+     certificate leads to the configured V2G certificate chain (step 6), so accept client certificates of that chain
+     too: trust its root, `certs/v2g_root_ca.pem` by default (`CONFIGURED_V2G_ROOT_CERT`).
 3. **TLS versions.** Accept TLS 1.2 and higher only, and terminate a handshake with a lower version (TC_A_06).
 
 **Check:** the two server certificates, verified as the tests do, against `certs/ca.pem` and the host name. Give the
@@ -118,8 +121,8 @@ Register these six stations in your CSMS. The login of a Basic Auth station is i
   `CP202_SP2` and `CP202_SP3`.
 - **Accept each station only with its own security profile.** Block A checks that other profiles are refused.
 - **The simulated station has one EVSE with one connector:** EVSE 1, connector 1, connector type `cType2`
-  (`CONFIGURED_EVSE_ID`, `CONFIGURED_CONNECTOR_ID`, `CONFIGURED_CONNECTOR_TYPE`). If your CSMS needs EVSEs registered in
-  advance, register this one.
+  (`CONFIGURED_EVSE_ID`, `CONFIGURED_CONNECTOR_ID`, `CONFIGURED_CONNECTOR_TYPE`). TC_C_47 and TC_C_49 also use EVSE 2,
+  as their test cases do. If your CSMS needs EVSEs registered in advance, register both.
 
 **Check:** the tests of logins, TLS handshakes and a boot, none of which needs the trigger API:
 
@@ -141,12 +144,17 @@ They print `10 passed`, then `6 passed`. TC_A_04 and TC_A_06 run once for securi
 | `AABBCC02` | ISO14443 | Invalid (or unknown) | – | `INVALID_ID_TOKEN`, `INVALID_ID_TOKEN_TYPE` | C, E; 1.6 |
 | `100000C06` | Central | Blocked | – | `BLOCKED_ID_TOKEN`, `BLOCKED_ID_TOKEN_TYPE` | C; 1.6 |
 | `100000C07` | Central | Expired | – | `EXPIRED_ID_TOKEN`, `EXPIRED_ID_TOKEN_TYPE` | C; 1.6 |
-| `MASTERC47` | Central | Accepted (master pass) | GROUP001 | `MASTERPASS_ID_TOKEN`, `MASTERPASS_ID_TOKEN_TYPE`, `MASTERPASS_GROUP_ID` | C |
+| `MASTERC47` | Central | Accepted (master pass) | MASTERPASS01 | `MASTERPASS_ID_TOKEN`, `MASTERPASS_ID_TOKEN_TYPE` | C |
 | `GROUP001` | Central | Accepted (the group token) | – | `GROUP_ID` | C, H |
+| `MASTERPASS01` | Central | Accepted (the group token of the master pass) | – | – | C |
 | `NLTZIC00000001` | eMAID | Accepted (contract; step 6) | – | `EMAID_ID_TOKEN`, `EMAID_ID_TOKEN_TYPE` | C (TC_C_50–52) |
 
 - **ISO14443 tokens are card UIDs**: 4 or 7 bytes in hexadecimal, so 8 or 14 characters (Part 2, IdTokenEnumType).
   If you use tokens of your own, keep to that.
+- **The master pass has a group of its own.** `MASTERPASS01` is an example: the master pass group is your CSMS's
+  choice. Only `MASTERC47` is in it, because the tokens of the master pass group may not start a transaction
+  (C16.FR.03). TC_C_47–49 have your CSMS set this group on the station as `AuthCtrlr.MasterPassGroupId`
+  (`set-master-pass-group-id`, step 7). They then check that your CSMS answers this group for `MASTERC47`.
 - **The eMAID is an ISO 15118 eMAID** (Part 2, IdTokenEnumType): country code, provider ID, `C`, an 8-character
   instance and an optional check digit, so 14 or 15 characters. It is also the CN of the contract certificate: to use
   another one, regenerate the chain with `CONTRACT_EMAID=<eMAID> ./generate_contract_certs.sh`.
@@ -160,7 +168,8 @@ They print `10 passed`, then `6 passed`. TC_A_04 and TC_A_06 run once for securi
 ```
 
 They print `5 passed`, then `2 passed`. They cover every token except `100000C01` (block O uses it with the trigger
-API), the eMAID (step 6), and the two that 1.6 tests create (step 7).
+API), the eMAID (step 6), and the two that 1.6 tests create (step 7). TC_C_47 also needs the trigger API: its Manual
+Action is `set-master-pass-group-id` (step 7).
 
 ## Step 5 — Configure a tariff (block I)
 
@@ -196,13 +205,16 @@ v2g_root_ca.pem  ->  contract_sub_ca.pem  ->  contract_leaf.pem  (CN = NLTZIC000
 
    | Service | Port | Tests | What your CSMS does with it |
    |---|---|---|---|
-   | Mock OCSP responder (`mock_ocsp_responder.py`) | 19080 | TC_C_50, TC_M_24 | POSTs RFC 6960 OCSP requests to the `responderURL` it was given |
+   | Mock OCSP responder (`mock_ocsp_responder.py`) | 19080 | TC_C_50, TC_M_24 | Sends RFC 6960 OCSP requests to the `responderURL` it was given, by POST or GET |
    | | 19081 | TC_C_51 | |
    | | 19082 | TC_C_52 | Same, at the URL the certificates name in their AIA extension (`http://localhost:19082/ocsp`) |
    | Mock CPS proxy (`mock_cps_proxy.py`) | 19081 | TC_M_26, TC_M_28; 2.1: TC_M_100 | Forwards Get15118EVCertificate: POST JSON `{stationId, chargePointId, request: {action, iso15118SchemaVersion, exiRequest}}`, answer `{status, exiResponse}`. For ISO 15118-20 the request also has `maximumContractCertificateChains` and `prioritizedEMAIDs`, the answer `remainingContracts` |
 
-   - The OCSP responder answers like a CA's responder: about the requested certificate, signed by the CA that issued it.
-     A sub-CA answer carries the sub-CA certificate.
+   - The OCSP responder answers like a CA's responder: about each requested certificate, signed by the CA that issued
+     it. A sub-CA answer carries the sub-CA certificate.
+   - It takes a request by POST or by GET (RFC 6960, Appendix A), with one CertID or several. It refuses a request
+     about certificates of more than one issuer (`unauthorized`): one response has one signer, and a CA answers only
+     for the certificates it issued. Ask about such certificates in a request each.
    - The CPS proxy interface is the one tzi-csms uses (`CPS_PROXY_URL`). If your CSMS reaches its certificate
      provisioning service differently, TC_M_26 and TC_M_28 need an adapter.
 4. **The EV's requests in TC_M_26, TC_M_28 and TC_M_100 (2.1) are real ISO 15118 messages**, EXI encoded and
@@ -229,8 +241,10 @@ v2g_root_ca.pem  ->  contract_sub_ca.pem  ->  contract_leaf.pem  (CN = NLTZIC000
    chain, TC_M_26 and TC_M_28 send them as they are and warn that they carry or name the earlier certificates, and so
    does TC_M_100 with another `CONFIGURED_PRIORITIZED_EMAIDS`. The OEM certificates and `v2g_root_ca_20.pem` are
    sample files that no script here regenerates.
-6. **TC_A_12 and TC_A_112 (2.1) check the chain of the V2G certificate that your CSMS has signed for the station:**
-   it has to lead to "the configured V2G certificate chain", by default `v2g_root_ca.pem` and `contract_sub_ca.pem`.
+6. **TC_A_12, TC_A_13 and TC_A_112 (2.1) check the chain of the V2G certificate that your CSMS has signed for the
+   station** (in TC_A_13 the combined certificate, whose SignCertificateRequest has no certificateType): it has to lead
+   to "the configured V2G certificate chain", by default `v2g_root_ca.pem` and `contract_sub_ca.pem`. In TC_A_13 the
+   station then reconnects with that certificate (step 2).
    If your CSMS has its V2G certificates signed by another PKI, set `CONFIGURED_V2G_ROOT_CERT` to that PKI's root
    certificate, and `CONFIGURED_V2G_SUB_CA_CERTS` to its sub-CA certificates that your CSMS does not send in the
    chain (comma separated; empty when it sends them all).
@@ -292,12 +306,13 @@ a JSON schema for each request body, and the experimental OCPP 2.1 endpoints as 
 | `call/{Action}` | The OCPP request payload | Sends a CALL with that action and payload to the station. 165 of the 252 test files use it, for the 36 actions listed below |
 | `trigger-message` | TriggerMessageRequest payload | Sends TriggerMessage |
 | `update-basic-auth-password` | none | Generates a new Basic Auth password and sets it on the station (SetVariables `SecurityCtrlr.BasicAuthPassword`, A01) |
-| `get-variables` | `{"getVariableData": [...]}` | Sends GetVariablesRequest(s), split by the station's ItemsPerMessageGetVariables |
-| `set-variables` | `{"setVariableData": [...]}` | Sends SetVariablesRequest(s), split by the station's ItemsPerMessageSetVariables |
-| `clear-variable-monitoring` | `{"id": [...]}` | Clears these monitors: sends ClearVariableMonitoringRequest(s), split by the station's ItemsPerMessageClearVariableMonitoring (N06.FR.04). Answer once the station has answered them all. TC_N_18 first has your CSMS read that limit through `get-variables` |
-| `set-items-per-message` | `{"get_variables": n, "set_variables": n, "get_report": n}`, any of them | Records the station's ItemsPerMessage limits. No OCPP message |
-| `set-pending-boot` | `{"pending": true}` or `false` | The station's next BootNotification is answered Pending (`true`) or Accepted (`false`). No OCPP message |
-| `set-security-profile` | `{"security_profile": n}` | Records that the station now uses that profile, as after a completed upgrade, and refuses lower profiles from it. No OCPP message |
+| `get-variables` | `{"getVariableData": [...]}` | Sends GetVariablesRequest(s), split by the station's ItemsPerMessageGetVariables (B06.FR.05). TC_B_08 first has your CSMS read that limit through `get-variables` |
+| `set-variables` | `{"setVariableData": [...]}` | Sends SetVariablesRequest(s), split by the station's ItemsPerMessageSetVariables (B05.FR.11) |
+| `clear-variable-monitoring` | `{"id": [...]}` | Clears these monitors: sends ClearVariableMonitoringRequest(s), split by the station's ItemsPerMessageClearVariableMonitoring (N06.FR.04). Answer once the station has answered them all. TC_N_18 first has your CSMS read that limit through `get-variables`, as TC_N_01, TC_N_02, TC_N_03 and TC_N_60 do in their memory state |
+| `set-master-pass-group-id` | none | Sets your CSMS's master pass group (step 4) on the station: a SetVariablesRequest for `AuthCtrlr.MasterPassGroupId`. TC_C_47, TC_C_48 and TC_C_49: since errata 2026-09, the CSMS provides the MasterPassGroupId |
+| `set-pending-boot` | `{"pending": true}` or `false` | The station's BootNotifications, from the next one on, are answered Pending (`true`) or Accepted (`false`), until it is called again. No OCPP message |
+| `set-security-profile` | `{"security_profile": n}` | Records that the station now uses that profile, as after a completed upgrade, and refuses lower profiles from it. No OCPP message. No 2.0.1 test calls it: after the upgrade of TC_A_19 (SetNetworkProfile, NetworkConfigurationPriority, Reset), your CSMS refuses lower profiles by itself (A05.FR.07). The 2.1 tests use it |
+| `delete-certificate` | `{"certificateType": "CSMSRootCertificate"}`, a GetCertificateIdUseEnumType value | Deletes the station's installed certificate of that type: sends a GetInstalledCertificateIdsRequest for the type, then a DeleteCertificateRequest with the certificateHashData that the station reported for it, with the same hashAlgorithm (M04.FR.07). Answer once the station has answered the DeleteCertificateRequest, and with an error status when it reports no certificate of the type. TC_M_20 and TC_M_21 |
 
 The actions sent through `call/{Action}`:
 
@@ -395,6 +410,10 @@ listed in the [reference](#reference-all-settings).
   been quiet for `CSMS_CLOSE_QUIET` seconds. The next test so starts without an open transaction, also when your
   CSMS allows an idToken in one transaction at a time (ConcurrentTx). In the `--log-messages` trace these messages
   are marked `(end of test)`.
+- **A 2.0.1 test also frees its connectors.** The 2.0.1 tests do not boot the station unless their test case does. So
+  after ending the transactions, the station reports each connector that it last reported in another status than
+  Available (Occupied, Reserved, Unavailable, Faulted) as Available: a StatusNotification and a NotifyEvent of its
+  AvailabilityState. These messages are marked `(end of test)` as well.
 
 **Check:** a run of a whole suite ends with `254 passed` for `./2.0.1`, and `76 passed` for `./1.6`. Each failure is a
 finding about your CSMS or its setup.
@@ -402,10 +421,11 @@ finding about your CSMS or its setup.
 ## Step 10 — Reset the stations before a rerun
 
 Some tests change a station's configuration in your CSMS: its Basic Auth password (TC_A_09, TC_A_10, 1.6 TC_073) or its
-security profile (TC_A_19; 1.6 TC_083, which leaves `CP16_SP2` at profile 3). Before you rerun, restore the stations of step 3: the password `test1234test1234`, the
-original security profiles, and no pending boot. Otherwise a later test inherits the change, typically as a refused
-login. A run that was stopped halfway may also leave a transaction open in your CSMS (step 9): end it, or a later
-start with the same idToken may get ConcurrentTx.
+security profile (TC_A_19, which leaves `CP202_SP2` at profile 3, or `CP201_SP1` at profile 2 when
+`CONFIGURED_SECURITY_PROFILE` is 1; 1.6 TC_083, which leaves `CP16_SP2` at profile 3). Before you rerun, restore the
+stations of step 3: the password `test1234test1234`, the original security profiles, and no pending boot. Otherwise a
+later test inherits the change, typically as a refused login. A run that was stopped halfway may also leave a
+transaction open in your CSMS (step 9): end it, or a later start with the same idToken may get ConcurrentTx.
 
 **Check:** the checks of step 3 pass again.
 
@@ -423,6 +443,7 @@ For any failure, run the test alone with `--log-messages` and compare the messag
 | TC_A_04 / TC_A_07 / 1.6 TC_086 / TC_087: a required TLS 1.2 cipher suite is not supported | The CSMS does not offer both an EC and an RSA server certificate (step 2) |
 | A test fails right after "trigger" with connection refused / 404 / timeout | The trigger API endpoint is missing or not running at `CSMS_TRIGGER_ADDRESS` (step 7) |
 | TC_C_50–52: `certificateStatus` is `CertChainError` | The CSMS does not trust `certs/v2g_root_ca.pem`, or cannot reach ports 19080–19082 (step 6) |
+| TC_C_50: requests "that are not RFC 6960 OCSP requests", or the CSMS "did not ask about the contract certificate" | The CSMS's OCSP request is empty or malformed, or it asks only about other certificates than the contract certificate of the hash data (step 6) |
 | A login fails in a test that passed before | The station state changed in an earlier test (step 10) |
 | TC_I_01 times out waiting for CostUpdated | The CSMS sends no running cost after a periodic meter value (step 5) |
 
@@ -443,7 +464,7 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 | `CSMS_TRIGGER_ADDRESS` | `http://localhost:5001` | All tests that use the trigger API (step 7) |
 | `CSMS_ACTION_TIMEOUT` | `30` | Seconds to wait for a CSMS-initiated action: A–I, K–O; 1.6 |
 | `CSMS_CONNECT_ATTEMPTS` | `4` | How often a station tries to connect when the CSMS refuses the WebSocket handshake (OCPP-J 5.4): all tests, except those that check a refusal, which try once |
-| `CSMS_CONNECT_BACKOFF` | `0.5` | Seconds before the second attempt, plus a random part; twice as long before every next one |
+| `CSMS_CONNECT_BACKOFF` | `0.5` | Seconds before the second attempt, plus a random part; twice as long before every next one. A connection that a test expects your CSMS to refuse comes at least this long after the station's previous connection closed, so that your CSMS does not refuse it only because it still holds that connection |
 | `CSMS_CLOSE_QUIET` | `0.5` | At the end of a test, the station goes on answering the CSMS until it has answered every request and nothing has come in or gone out for this many seconds, so that a request the CSMS sends right after the last message is still answered |
 | `CSMS_CLOSE_MAX_WAIT` | `5` | The longest the station goes on answering at the end of a test |
 
@@ -470,10 +491,10 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 | `BLOCKED_ID_TOKEN`, `BLOCKED_ID_TOKEN_TYPE` | `100000C06`, `Central` | C; 1.6 |
 | `EXPIRED_ID_TOKEN`, `EXPIRED_ID_TOKEN_TYPE` | `100000C07`, `Central` | C; 1.6 |
 | `GROUP_ID` | `GROUP001` | C, H |
-| `MASTERPASS_ID_TOKEN`, `MASTERPASS_ID_TOKEN_TYPE` | `MASTERC47`, `Central` | C |
-| `MASTERPASS_GROUP_ID` | `GROUP001` | C |
+| `MASTERPASS_ID_TOKEN`, `MASTERPASS_ID_TOKEN_TYPE` | `MASTERC47`, `Central` | C: the master pass, in a group of its own at your CSMS (step 4) |
+| `MASTERPASS_GROUP_ID` | `GROUP001` | 2.1 C: the masterPassGroupId that the 2.1 tests ask your CSMS to set. The 2.0.1 tests do not read it: your CSMS sets its own (step 4) |
 | `EMAID_ID_TOKEN`, `EMAID_ID_TOKEN_TYPE` | `NLTZIC00000001`, `eMAID` | C |
-| `LOCAL_LIST_VERSION` | `1` | D, N |
+| `LOCAL_LIST_VERSION` | `1` | D |
 
 ### Station hardware
 
@@ -481,9 +502,9 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 |---|---|---|
 | `CONFIGURED_EVSE_ID` | `1` | B, E–L, N–P |
 | `CONFIGURED_CONNECTOR_ID` | `1` | B, E–P; 1.6 |
-| `CONFIGURED_CONNECTOR_TYPE` | `cType2` | H |
-| `CONFIGURED_NUMBER_OF_EVSES` | `1` | H |
-| `CONFIGURED_NUMBER_PHASES` | `3` | K |
+| `CONFIGURED_CONNECTOR_TYPE` | `cType2` | B, H |
+| `CONFIGURED_NUMBER_OF_EVSES` | `1` | A–C, F–H, J–L: every test that reports all connectors, and "all EVSE" |
+| `CONFIGURED_NUMBER_PHASES` | `3` | B, K |
 
 ### Timing and metering
 
@@ -493,15 +514,46 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 | `SAMPLED_METER_VALUES_INTERVAL` | `1` | I, J |
 | `CLOCK_ALIGNED_METER_VALUES_INTERVAL` | `1` | J |
 | `TX_ENDED_METER_VALUES_INTERVAL` | `1` | J |
+| `CONFIGURED_EV_CONNECTION_TIMEOUT` | `5` | E (TC_E_39: seconds the station waits for the EV before it ends the transaction), B (TC_B_12, TC_B_13: the TxCtrlr.EVConnectionTimeOut that the station reports) |
 
-### Network profile (block B) and data transfer (block P)
+### Smart charging (block K)
+
+The values of the charging profiles that the K tests ask your CSMS to send. The tests check them in your CSMS's
+requests.
 
 | Variable | Default | Used by |
 |---|---|---|
-| `CONFIGURED_CONFIGURATION_SLOT` | `1` | B |
-| `CONFIGURED_MESSAGE_TIMEOUT` | `30` | B |
-| `CONFIGURED_OCPP_INTERFACE` | `Wired0` | B |
-| `CONFIGURED_SECURITY_PROFILE` | `2` | B |
+| `CONFIGURED_CHARGING_PROFILE_ID` | `1` | K |
+| `CONFIGURED_STACK_LEVEL` | `0` | K |
+| `CONFIGURED_CHARGING_PROFILE_PURPOSE` | `TxDefaultProfile` | K (TC_K_29–TC_K_36) |
+| `CONFIGURED_CHARGING_RATE_UNIT` | `A` | K |
+| `CONFIGURED_CHARGING_SCHEDULE_DURATION` | `300` | K |
+| `CONFIGURED_RECURRENCY_KIND` | `Daily` | K (TC_K_19) |
+| `CONFIGURED_CHARGING_LIMIT_SOURCE` | `CSO` | K (TC_K_34) |
+
+### Firmware (block L)
+
+| Variable | Default | Used by |
+|---|---|---|
+| `CONFIGURED_FIRMWARE_LOCATION` | `https://firmware.example.com/tzi/firmware-2.1.0.bin` | L (TC_L_17, TC_L_19, TC_L_20, TC_L_24): the location of the firmware in the PublishFirmwareRequests that the tests ask your CSMS to send |
+
+### Display messages (block O)
+
+| Variable | Default | Used by |
+|---|---|---|
+| `CONFIGURED_DISPLAY_MESSAGE_ID` | `1` | O: the id of the display message that the tests ask your CSMS to set, or that the station holds (Memory State) |
+| `CONFIGURED_DISPLAY_MESSAGE_PRIORITY` | `NormalCycle` | O: its priority |
+| `CONFIGURED_DISPLAY_MESSAGE_FORMAT` | `UTF8` | O: the format of its content |
+| `CONFIGURED_DISPLAY_MESSAGE_STATE` | `Idle` | O (TC_O_01, TC_O_09, TC_O_18, TC_O_25): the state in which it is shown |
+
+### Network profile (TC_A_19 and block B) and data transfer (block P)
+
+| Variable | Default | Used by |
+|---|---|---|
+| `CONFIGURED_CONFIGURATION_SLOT` | `1` | A (TC_A_19), B |
+| `CONFIGURED_MESSAGE_TIMEOUT` | `30` | A (TC_A_19), B |
+| `CONFIGURED_OCPP_INTERFACE` | `Wired0` | A (TC_A_19), B |
+| `CONFIGURED_SECURITY_PROFILE` | `2` | A (TC_A_19: 1 or 2, the profile it upgrades from), B |
 | `CONFIGURED_VENDOR_ID` | `tzi.app` | P |
 | `CONFIGURED_MESSAGE_ID` | `TestMessage` | P |
 
@@ -512,4 +564,4 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 | `TLS_CA_CERT` | `certs/ca.pem` | A, 1.6, and every `wss://` connection |
 | `TLS_CLIENT_CERT`, `TLS_CLIENT_KEY` | `certs/client.pem`, `certs/client.key` | A, 1.6 (security profile 3) |
 | `TLS_INVALID_CLIENT_CERT`, `TLS_INVALID_CLIENT_KEY` | `certs/invalid_client.pem`, `certs/invalid_client.key` | A (TC_A_08) |
-| `CONFIGURED_V2G_ROOT_CERT`, `CONFIGURED_V2G_SUB_CA_CERTS` | `certs/v2g_root_ca.pem`, `certs/contract_sub_ca.pem` | 2.1 TC_A_12, TC_A_112: the chain that your CSMS's V2G certificates are signed by (step 6) |
+| `CONFIGURED_V2G_ROOT_CERT`, `CONFIGURED_V2G_SUB_CA_CERTS` | `certs/v2g_root_ca.pem`, `certs/contract_sub_ca.pem` | TC_A_12, TC_A_13; 2.1 TC_A_12, TC_A_112: the chain that your CSMS's V2G certificates are signed by (step 6) |

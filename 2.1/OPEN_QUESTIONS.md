@@ -79,7 +79,7 @@ The conventions are those of 2.0.1 (`CSMS_SETUP.md`, step 7): a `POST` with a JS
 | `update-basic-auth-password` | none | Generates a new Basic Auth password and sets it on the station (A01) | A_09, A_10 |
 | `get-variables` | `{"getVariableData": [...]}` | Sends GetVariablesRequest(s), split by ItemsPerMessageGetVariables | B_06, B_07, B_08, N |
 | `set-variables` | `{"setVariableData": [...]}` | Sends SetVariablesRequest(s), split by ItemsPerMessageSetVariables | B_09, B_10, C_47, C_48, C_49, K_109, Q_124 |
-| `set-pending-boot` | `{"pending": true}` or `false` | Answers the station's next BootNotification Pending or Accepted. No OCPP message | B_02, B_30, B_31 |
+| `set-pending-boot` | `{"pending": true}` or `false` | Answers the station's BootNotifications, from the next one on, Pending or Accepted, until it is called again. No OCPP message | B_02, B_30, B_31 |
 | `set-security-profile` | `{"security_profile": n}` | Records that the station now uses that profile. No OCPP message | A_19 |
 | `clear-variable-monitoring` | `{"id": [...]}` | Sends ClearVariableMonitoringRequest(s), split by ItemsPerMessageClearVariableMonitoring (N06.FR.04) | N_18 |
 | `set-network-configuration` **new** | `{"configurationSlot": n, "connectionData": {...}}` | Sets a network profile through the device model: SetVariables on `NetworkConfiguration[slot]`, with ApnEnabled and VpnEnabled chosen by the CSMS (B09.FR.29, B09.FR.30) | B_105 |
@@ -89,8 +89,8 @@ The conventions are those of 2.0.1 (`CSMS_SETUP.md`, step 7): a `POST` with a JS
 | `get-log` **new** | `{"logType", "scheme": "http" \| "https", "requestId"}` | Sends GetLog with the `remoteLocation` of its own log server, with userinfo. The test then uploads there: first without credentials (expects 401, errata 6.3.17), then with | N_102, N_103 |
 | `update-dynamic-schedule` **new** | `{"chargingProfileId", "interval", "scheduleUpdate": {...}}` | From now on sends UpdateDynamicSchedule for that profile every `interval` seconds, until the profile is cleared (K28, Q04) | Q_109, Q_117 |
 
-2.0.1's `set-items-per-message` is not used: the CSMS reads the limits with a GetVariablesRequest, as the descriptions
-say ("Configure (using getVariablesRequest)").
+The CSMS reads the ItemsPerMessage limits with a GetVariablesRequest, as the descriptions say ("Configure (using
+getVariablesRequest)"); there is no endpoint that hands them to it.
 
 ### Other endpoints
 
@@ -159,7 +159,7 @@ All are defaults in `pytest.ini`; an environment variable of the same name overr
 
 ### A, B: security and provisioning
 
-- **TC_B_08**: the CSMS learns ItemsPerMessage from a GetVariablesRequest (see `set-items-per-message` in part 2).
+- **TC_B_08**: the CSMS learns ItemsPerMessage from a GetVariablesRequest (part 2).
 - **TC_B_105** uses `set-network-configuration`. With plain `set-variables` the test would give ApnEnabled and
   VpnEnabled itself, and the validation could not fail.
 - **Reset tests (TC_B_20 and others)** send the BootNotification on the same connection, without a reconnect, as

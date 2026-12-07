@@ -109,7 +109,8 @@ paths:
       summary: Send GetVariablesRequests
       description: >-
         The CSMS sends GetVariablesRequests for these items, as many as the station's ItemsPerMessageGetVariables
-        requires, and answers once the station has answered them all.
+        requires (B06.FR.05), and answers once the station has answered them all. TC_B_08 first has the CSMS read that
+        limit through this endpoint.
       parameters:
         - $ref: '#/components/parameters/StationId'
       requestBody:
@@ -127,7 +128,7 @@ paths:
       summary: Send SetVariablesRequests
       description: >-
         The CSMS sends SetVariablesRequests for these items, as many as the station's ItemsPerMessageSetVariables
-        requires, and answers once the station has answered them all.
+        requires (B05.FR.11), and answers once the station has answered them all.
       parameters:
         - $ref: '#/components/parameters/StationId'
       requestBody:
@@ -146,7 +147,8 @@ paths:
       description: >-
         The CSMS clears these monitors: it sends ClearVariableMonitoringRequests, as many as the station's
         ItemsPerMessageClearVariableMonitoring requires (N06.FR.04), and answers once the station has answered them
-        all. TC_N_18 first has the CSMS read that limit through get-variables.
+        all. TC_N_18 first has the CSMS read that limit through get-variables, as TC_N_01, TC_N_02, TC_N_03 and
+        TC_N_60 do in their memory state.
       parameters:
         - $ref: '#/components/parameters/StationId'
       requestBody:
@@ -157,50 +159,15 @@ paths:
         default:
           $ref: '#/components/responses/Failed'
 
-  /api/octt/2.0.1/{stationId}/set-items-per-message:
-    post:
-      tags: [OCPP 2.0.1]
-      operationId: setItemsPerMessage201
-      summary: Record the station's ItemsPerMessage limits
-      description: >-
-        The CSMS records how many items the station takes in one GetVariablesRequest, SetVariablesRequest or
-        GetReportRequest. No OCPP message. Used by TC_B_08.
-      parameters:
-        - $ref: '#/components/parameters/StationId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              description: Field names in snake_case. Any of the three.
-              properties:
-                get_variables:
-                  type: integer
-                  minimum: 1
-                set_variables:
-                  type: integer
-                  minimum: 1
-                get_report:
-                  type: integer
-                  minimum: 1
-              minProperties: 1
-              additionalProperties: false
-            example:
-              get_variables: 4
-      responses:
-        '200':
-          $ref: '#/components/responses/Done'
-        default:
-          $ref: '#/components/responses/Failed'
-
   /api/octt/2.0.1/{stationId}/set-pending-boot:
     post:
       tags: [OCPP 2.0.1]
       operationId: setPendingBoot201
-      summary: Answer the station's next BootNotification Pending or Accepted
+      summary: Answer the station's BootNotifications Pending or Accepted, from the next one on
       description: >-
-        No OCPP message. The station may be offline when this is called. Used by TC_B_02, TC_B_30 and TC_B_31.
+        No OCPP message. The station may be offline when this is called. The CSMS answers the station's
+        BootNotifications so (Pending for true, Accepted for false) until it is called again. Used by TC_B_02, TC_B_30
+        and TC_B_31, which set it back to false at their end.
       parameters:
         - $ref: '#/components/parameters/StationId'
       requestBody:
@@ -218,12 +185,56 @@ paths:
       summary: Record the station's security profile
       description: >-
         The CSMS records that the station now uses this security profile, as after a completed upgrade, and refuses
-        lower profiles from it. No OCPP message. TC_A_19 calls it to upgrade CP202_SP2 to profile 3, and again at its
-        end to restore profile 2.
+        lower profiles from it. No OCPP message. No OCPP 2.0.1 test calls it: after the upgrade of TC_A_19
+        (SetNetworkProfile, NetworkConfigurationPriority, Reset), the CSMS refuses lower profiles by itself
+        (A05.FR.07). The OCPP 2.1 tests use it.
       parameters:
         - $ref: '#/components/parameters/StationId'
       requestBody:
         $ref: '#/components/requestBodies/SetSecurityProfile'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.0.1/{stationId}/delete-certificate:
+    post:
+      tags: [OCPP 2.0.1]
+      operationId: deleteCertificate201
+      summary: Delete an installed certificate of the station
+      description: >-
+        The Manual Action "Request the CSMS to send a DeleteCertificateRequest" (M04). The CSMS asks the station for
+        its installed certificates of this type, a GetInstalledCertificateIdsRequest with this certificateType, and
+        then deletes the one the station reports: a DeleteCertificateRequest with the certificateHashData from the
+        GetInstalledCertificateIdsResponse, hashed with the same hashAlgorithm (M04.FR.07). The CSMS answers once the
+        station has answered the DeleteCertificateRequest, whatever it answered. When the station reports no
+        installed certificate of the type, the CSMS answers with an error status. Used by TC_M_20 and TC_M_21.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/DeleteCertificate'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.0.1/{stationId}/set-master-pass-group-id:
+    post:
+      tags: [OCPP 2.0.1]
+      operationId: setMasterPassGroupId201
+      summary: Set the CSMS's master pass group on the station
+      description: >-
+        The Manual Action "trigger CSMS to set the masterPassGroupId" (errata 2026-09, 6.3.1: the CSMS provides the
+        MasterPassGroupId). The CSMS sends a SetVariablesRequest for AuthCtrlr.MasterPassGroupId with its master pass
+        group: the group of its master pass idToken (MASTERC47), which no idToken that starts a transaction is in
+        (C16.FR.03). The CSMS answers once the station has answered. Used by TC_C_47, TC_C_48 and TC_C_49, which take
+        the masterPassGroupId from the SetVariablesRequest.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/Empty'
       responses:
         '200':
           $ref: '#/components/responses/Done'
@@ -443,7 +454,7 @@ paths:
     post:
       tags: [OCPP 2.1 (experimental)]
       operationId: setPendingBoot21
-      summary: Answer the station's next BootNotification Pending or Accepted
+      summary: Answer the station's BootNotifications Pending or Accepted, from the next one on
       description: As in OCPP 2.0.1. No OCPP message.
       parameters:
         - $ref: '#/components/parameters/StationId'
@@ -1021,6 +1032,27 @@ components:
             additionalProperties: false
           example:
             pending: true
+
+    DeleteCertificate:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [certificateType]
+            properties:
+              certificateType:
+                type: string
+                description: The type of the certificate to delete, a GetCertificateIdUseEnumType value.
+                enum:
+                  - V2GRootCertificate
+                  - MORootCertificate
+                  - CSMSRootCertificate
+                  - V2GCertificateChain
+                  - ManufacturerRootCertificate
+            additionalProperties: false
+          example:
+            certificateType: CSMSRootCertificate
 
     SetSecurityProfile:
       required: true

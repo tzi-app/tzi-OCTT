@@ -90,31 +90,8 @@ async def set_pending_boot(station_id, pending=True):
     return json.loads(resp.read().decode())
 
 
-async def set_items_per_message(station_id, get_variables=None, set_variables=None, get_report=None):
-    """Set ItemsPerMessage limits for a connected station."""
-    body = {}
-    if get_variables is not None:
-        body['get_variables'] = get_variables
-    if set_variables is not None:
-        body['set_variables'] = set_variables
-    if get_report is not None:
-        body['get_report'] = get_report
-    url = f"{CSMS_TRIGGER_ADDRESS}/api/octt/2.0.1/{station_id}/set-items-per-message"
-    data = json.dumps(body).encode()
-    req = urllib.request.Request(
-        url, data=data,
-        headers={'Content-Type': 'application/json'},
-        method='POST',
-    )
-    loop = asyncio.get_event_loop()
-    resp = await loop.run_in_executor(
-        None, lambda: urllib.request.urlopen(req, timeout=30)
-    )
-    return json.loads(resp.read().decode())
-
-
 async def get_variables(station_id, get_variable_data):
-    """Send batched GetVariablesRequest(s) respecting ItemsPerMessage limits."""
+    """Send batched GetVariablesRequest(s) respecting the station's ItemsPerMessageGetVariables (B06.FR.05)."""
     url = f"{CSMS_TRIGGER_ADDRESS}/api/octt/2.0.1/{station_id}/get-variables"
     data = json.dumps({"getVariableData": get_variable_data}).encode()
     req = urllib.request.Request(
@@ -148,7 +125,7 @@ async def clear_variable_monitoring(station_id, monitor_ids):
 
 
 async def set_variables(station_id, set_variable_data):
-    """Send batched SetVariablesRequest(s) respecting ItemsPerMessage limits."""
+    """Send batched SetVariablesRequest(s) respecting the station's ItemsPerMessageSetVariables (B05.FR.11)."""
     url = f"{CSMS_TRIGGER_ADDRESS}/api/octt/2.0.1/{station_id}/set-variables"
     data = json.dumps({"setVariableData": set_variable_data}).encode()
     req = urllib.request.Request(
@@ -161,6 +138,23 @@ async def set_variables(station_id, set_variable_data):
         None, lambda: urllib.request.urlopen(req, timeout=30)
     )
     return json.loads(resp.read().decode())
+
+
+async def set_master_pass_group_id(station_id):
+    """Ask the CSMS to set its master pass group on the station, the Manual Action "trigger CSMS to set the
+    masterPassGroupId" of TC_C_47, TC_C_48 and TC_C_49 (errata 2026-09, 6.3.1: the CSMS provides the MasterPassGroupId).
+    The CSMS sends a SetVariablesRequest for AuthCtrlr.MasterPassGroupId with the group of its master pass idTokens,
+    and answers once the station has answered."""
+    return await trigger_v201(station_id, 'set-master-pass-group-id')
+
+
+async def delete_certificate(station_id, certificate_type):
+    """Ask the CSMS to delete the station's installed certificate of this type (GetCertificateIdUseEnumType), the
+    Manual Action "Request the CSMS to send a DeleteCertificateRequest" (TC_M_20, TC_M_21). The CSMS asks the station
+    for its installed certificates (GetInstalledCertificateIdsRequest) and sends a DeleteCertificateRequest with the
+    certificateHashData that the station reported for the certificate (M04.FR.07). It answers once the station has
+    answered the DeleteCertificateRequest."""
+    return await trigger_v201(station_id, 'delete-certificate', {"certificateType": certificate_type})
 
 
 async def reset(station_id, reset_type, evse_id=None):

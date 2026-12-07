@@ -11,6 +11,9 @@
   "CSMS_SERVER_RSA_KEY": "certs/server_rsa.key",
   "CSMS_CA_CERT": "certs/ca.pem",
   "CSMS_CA_KEY": "certs/ca.key",
+  "CSMS_V2G_SUB_CA_CERT": "certs/contract_sub_ca.pem",
+  "CSMS_V2G_SUB_CA_KEY": "certs/contract_sub_ca.key",
+  "CSMS_V2G_ROOT_CERT": "certs/v2g_root_ca.pem",
   "CSMS_WSS_URL": "wss://localhost:9000",
   "CSMS_MESSAGE_TIMEOUT": 30,
   "CSMS_OCPP_INTERFACE": "Wired0",
@@ -37,7 +40,7 @@
   "COST_PER_KWH": 0.35,
   "LOCAL_LIST_VERSION": 1,
   "GROUP_ID": "GROUP001",
-  "MASTERPASS_GROUP_ID": "GROUP001",
+  "MASTERPASS_GROUP_ID": "MASTERPASS01",
   "ISO15118_REVOKED_CERT_HASH_DATA_FILE": "certs/iso15118_revoked_cert_hash_data.json",
   "CSMS_SP3_STATION_IDS": ["CP202_SP3", "CP16_SP3"]
 }

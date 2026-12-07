@@ -63,7 +63,7 @@ Each message is a header line, then its JSON payload:
 | `[CALL_RESULT]` | The response to the request with the same id |
 | `[CALL_ERROR] <code>: <description>` | An error response to the request with the same id |
 | `(id=…)` | The OCPP message id. A response carries the id of the request it answers |
-| `(end of test)` | After the test's last step: the station ends a transaction that the test left running, and your CSMS answers ([setup guide, step 9](CSMS_SETUP.md#step-9--run-the-tests)) |
+| `(end of test)` | After the test's last step: the station ends a transaction that the test left running, or (2.0.1) reports a connector that the test left in another status (Occupied, Reserved, Unavailable, Faulted) as Available, and your CSMS answers ([setup guide, step 9](CSMS_SETUP.md#step-9--run-the-tests)) |
 
 **Read the trace next to the test description** at the top of the test file. In TC_B_20:
 

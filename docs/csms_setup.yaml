@@ -82,6 +82,12 @@ tls:
       key: certs/invalid_client.key
       settings: {certificate: TLS_INVALID_CLIENT_CERT, key: TLS_INVALID_CLIENT_KEY}
       notes: Self-signed (TC_A_08).
+    accept_v2g_chain:
+      trusted_root: certs/v2g_root_ca.pem
+      settings: {trusted_root: CONFIGURED_V2G_ROOT_CERT}
+      notes: >-
+        TC_A_13 (2.0.1): the station reconnects with the combined certificate that the CSMS signed for it (A02.FR.08),
+        which leads to the V2G certificate chain (iso15118.v2g_certificate_chain).
 
 stations:
   step: 3
@@ -99,8 +105,9 @@ stations:
       CP202_SP2, CP16_SP2 and CP21_SP2, which tests upgrade to profile 3.
   security_profiles: >-
     Accept each station only with its own security profile: block A checks that the others are refused. TC_A_19
-    (2.0.1 and 2.1) and 1.6 TC_083 upgrade a station to profile 3; in 2.0.1 and 2.1 the test tells the CSMS through
-    the trigger API (set-security-profile).
+    (2.0.1 and 2.1) and 1.6 TC_083 upgrade a station to profile 3. In 2.0.1 the CSMS knows the new profile from the
+    upgrade it made (SetNetworkProfile, NetworkConfigurationPriority, Reset) and then refuses lower ones by itself
+    (A05.FR.07); in 2.1 the test tells the CSMS through the trigger API (set-security-profile).
   evse:
     evse_id: 1
     connector_id: 1
@@ -111,7 +118,9 @@ stations:
       connector_id: CONFIGURED_CONNECTOR_ID
       connector_type: CONFIGURED_CONNECTOR_TYPE
       number_of_evses: CONFIGURED_NUMBER_OF_EVSES
-    notes: Every test station has this one EVSE. Register it if the CSMS needs EVSEs in advance.
+    notes: >-
+      Every test station has this one EVSE. TC_C_47 and TC_C_49 also use EVSE 2, as their test cases do. Register
+      both if the CSMS needs EVSEs in advance.
   list:
     - id: CP201_SP1
       settings: {id: CP201_SP1}
@@ -212,16 +221,26 @@ id_tokens:
     - id_token: MASTERC47
       type: Central
       status: Accepted
-      group: GROUP001
+      group: MASTERPASS01
       master_pass: true
-      settings: {id_token: MASTERPASS_ID_TOKEN, type: MASTERPASS_ID_TOKEN_TYPE, group: MASTERPASS_GROUP_ID}
+      notes: >-
+        In a group of its own, the CSMS's master pass group (its name is the CSMS's choice): the tokens that start
+        transactions are not in it (C16.FR.03). The 2.0.1 tests have the CSMS set that group on the station as
+        AuthCtrlr.MasterPassGroupId (trigger API, set-master-pass-group-id). The 2.1 tests ask the CSMS to set
+        MASTERPASS_GROUP_ID (default GROUP001) instead, through set-variables.
+      settings: {id_token: MASTERPASS_ID_TOKEN, type: MASTERPASS_ID_TOKEN_TYPE}
       used_by: C
     - id_token: GROUP001
       type: Central
       status: Accepted
-      notes: The group token of the tokens above.
+      notes: The group token of the valid tokens above.
       settings: {id_token: GROUP_ID}
       used_by: C, H
+    - id_token: MASTERPASS01
+      type: Central
+      status: Accepted
+      notes: The group token of the master pass, MASTERC47.
+      used_by: C (TC_C_47 – TC_C_49)
     - id_token: NLTZIC00000001
       type: eMAID
       status: Accepted
@@ -265,13 +284,16 @@ iso15118:
     sub_cas: [certs/contract_sub_ca.pem]
     settings: {root: CONFIGURED_V2G_ROOT_CERT, sub_cas: CONFIGURED_V2G_SUB_CA_CERTS}
     notes: >-
-      2.1 TC_A_12 and TC_A_112: the V2G certificate that the CSMS has signed for the station leads to this chain. For
-      a CSMS whose V2G certificates another PKI signs, set the root to that PKI's root, and the sub-CAs to those that
-      the CSMS does not send in the chain (comma separated; empty when it sends them all).
+      TC_A_12 and TC_A_13 (2.0.1), TC_A_12 and TC_A_112 (2.1): the V2G certificate that the CSMS has signed for the
+      station leads to this chain (in 2.0.1 TC_A_13, the combined certificate). For a CSMS whose V2G certificates
+      another PKI signs, set the root to that PKI's root, and the sub-CAs to those that the CSMS does not send in the
+      chain (comma separated; empty when it sends them all).
   mock_services:
     notes: >-
       The tests start these on the localhost of the machine they run on, over plain HTTP. The CSMS has to reach them
-      there. It sends RFC 6960 OCSP requests to the responderURL that the station gives.
+      there. It sends RFC 6960 OCSP requests to the responderURL that the station gives, by POST or GET, with one
+      CertID or several. The responder refuses a request about certificates of more than one issuer (unauthorized):
+      one response has one signer.
     services:
       - service: OCSP responder
         port: 19080
@@ -337,10 +359,11 @@ changed_by_tests:
       tests: TC_A_09, TC_A_10 (2.0.1 and 2.1); 1.6 TC_073
       restore: The password of stations.basic_auth.
     - what: Security profile
-      stations: [CP16_SP2]
-      tests: 1.6 TC_083
+      stations: [CP202_SP2, CP16_SP2]
+      tests: TC_A_19 (2.0.1); 1.6 TC_083
       restore: >-
-        Security profile 2. TC_A_19 (2.0.1 and 2.1) restores its station itself, through set-security-profile.
+        Security profile 2. 2.0.1 TC_A_19 leaves CP202_SP2 at profile 3 (CP201_SP1 at profile 2 when
+        CONFIGURED_SECURITY_PROFILE is 1). 2.1 TC_A_19 restores its station itself, through set-security-profile.
     - what: Open transactions
       tests: A run that was stopped halfway
       restore: >-

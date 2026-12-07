@@ -139,6 +139,9 @@ REQUIRED_CONFIG_KEYS = (
     'CSMS_SERVER_RSA_KEY',
     'CSMS_CA_CERT',
     'CSMS_CA_KEY',
+    'CSMS_V2G_SUB_CA_CERT',
+    'CSMS_V2G_SUB_CA_KEY',
+    'CSMS_V2G_ROOT_CERT',
     'CSMS_WSS_URL',
     'CSMS_MESSAGE_TIMEOUT',
     'CSMS_OCPP_INTERFACE',
@@ -254,6 +257,12 @@ SERVER_RSA_CERT = _cfg_path('CSMS_SERVER_RSA_CERT')
 SERVER_RSA_KEY = _cfg_path('CSMS_SERVER_RSA_KEY')
 CA_CERT = _cfg_path('CSMS_CA_CERT')
 CA_KEY_PATH = _cfg_path('CSMS_CA_KEY')
+# The sub-CA of the V2G certificate chain, which signs the station's V2G and combined certificates
+V2G_SUB_CA_CERT = _cfg_path('CSMS_V2G_SUB_CA_CERT')
+V2G_SUB_CA_KEY = _cfg_path('CSMS_V2G_SUB_CA_KEY')
+# The root of the V2G certificate chain: the WSS server trusts it for client certificates too, since a station
+# reconnects with the combined certificate that the sub-CA signed for it (TC_A_13, A02.FR.08)
+V2G_ROOT_CERT = _cfg_path('CSMS_V2G_ROOT_CERT')
 
 # Profile upgrade configuration
 CSMS_WSS_URL = _cfg_str('CSMS_WSS_URL')
@@ -427,6 +436,13 @@ for _sp3_id in CONFIG.get('CSMS_SP3_STATION_IDS', []):
     cp_min_security_profile[_sp3_id] = 3
 cp_test_state = {}               # cp_id -> test flow state (profile_upgrade)
 cp_action_fired = {}             # cp_id -> set of action types already executed
+# The ItemsPerMessage limits that a station reported in its GetVariablesResponses: cp_id -> {(component name,
+# variable instance): limit}, e.g. ('DeviceDataCtrlr', 'GetVariables'): 4. The trigger API splits its requests by
+# them (B05.FR.11, B06.FR.05, N06.FR.04).
+cp_items_per_message = {}
+# The securityProfile of a SetNetworkProfileRequest that the station accepted, until it accepts a reset: it then
+# reconnects with that profile, and the CSMS no longer accepts a lower one (A05.FR.05 - A05.FR.07).
+cp_pending_security_profile = {}
 
 # Auto-detect mode: per-(cp_id, security_profile) action counters
 # Tracks how many "no-boot" connections have been handled per profile
@@ -1429,14 +1445,19 @@ def get_test_mode_for_cp(cp_id):
 
 # ─── Certificate Signing ─────────────────────────────────────────────────────
 
-def sign_csr_with_ca(csr_pem_str):
-    """Sign a CSR with our CA and return the certificate chain as PEM string."""
+def sign_csr_with_ca(csr_pem_str, certificate_type=None):
+    """Sign a CSR and return the certificate chain as PEM string. A ChargingStationCertificate is signed by our CA (the
+    Charging Station Operator hierarchy); a V2GCertificate, and a CSR without certificateType (a combined certificate,
+    TC_A_13), by the sub-CA of the V2G certificate chain (V2G_SUB_CA_CERT), as 2.1/csms.py does (TC_A_12)."""
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
 
-    with open(CA_CERT, 'rb') as f:
+    certificate_type = None if certificate_type is None else _enum_text(certificate_type)
+    issuer_cert_path, issuer_key_path = ((V2G_SUB_CA_CERT, V2G_SUB_CA_KEY)
+                                         if certificate_type in (None, 'V2GCertificate') else (CA_CERT, CA_KEY_PATH))
+    with open(issuer_cert_path, 'rb') as f:
         ca_cert = x509.load_pem_x509_certificate(f.read())
-    with open(CA_KEY_PATH, 'rb') as f:
+    with open(issuer_key_path, 'rb') as f:
         ca_key = serialization.load_pem_private_key(f.read(), password=None)
 
     csr = x509.load_pem_x509_csr(csr_pem_str.encode())
@@ -2080,7 +2101,7 @@ class ChargePointHandler(ChargePoint):
         """Sign the CSR and send CertificateSignedRequest back to the CP."""
         await asyncio.sleep(0.5)
         try:
-            cert_chain = sign_csr_with_ca(csr_pem)
+            cert_chain = sign_csr_with_ca(csr_pem, certificate_type)
             logging.info(f"Sending CertificateSignedRequest to {self.id} "
                          f"(chain length={len(cert_chain)})")
             await self.call(call.CertificateSigned(
@@ -4747,8 +4768,11 @@ def create_server_ssl_context():
     else:
         logging.warning("RSA server cert not found - TLS_RSA_WITH_AES_* ciphers won't work")
     ctx.load_verify_locations(cafile=CA_CERT)
+    # The V2G root as well: a station reconnects with the combined certificate that V2G_SUB_CA_CERT signed for it
+    # (TC_A_13, A02.FR.08)
+    ctx.load_verify_locations(cafile=V2G_ROOT_CERT)
     # CERT_OPTIONAL: accept with or without client cert;
-    # if cert IS provided, it must be valid (signed by our CA)
+    # if cert IS provided, it must be valid (signed by our CA, or by the sub-CA of the V2G chain)
     ctx.verify_mode = ssl.CERT_OPTIONAL
     return ctx
 
@@ -4867,12 +4891,16 @@ async def _route_trigger(method, path, body):
         return await _trigger_set_security_profile(station_id, body)
     elif action_path == 'set-pending-boot':
         return await _trigger_set_pending_boot(station_id, body)
-    elif action_path == 'set-items-per-message':
-        return await _trigger_set_items_per_message(station_id, body)
     elif action_path == 'get-variables':
         return await _trigger_get_variables(station_id, body)
     elif action_path == 'set-variables':
         return await _trigger_set_variables(station_id, body)
+    elif action_path == 'clear-variable-monitoring':
+        return await _trigger_clear_variable_monitoring(station_id, body)
+    elif action_path == 'delete-certificate':
+        return await _trigger_delete_certificate(station_id, body)
+    elif action_path == 'set-master-pass-group-id':
+        return await _trigger_set_master_pass_group_id(station_id, body)
     else:
         return {'status': 404, 'body': {'error': f'Unknown action: {action_path}'}}
 
@@ -4961,10 +4989,41 @@ async def _trigger_send_call(station_id, action_name, body):
         else:
             resp_data = {'response': str(response)}
         logging.info(f"Trigger: {action_name} response from {station_id}: {resp_data}")
+        _note_security_profile_upgrade(station_id, action_name, snake_body, response)
         return {'status': 200, 'body': resp_data}
     except (asyncio.TimeoutError, Exception) as e:
         logging.warning(f"Trigger: {action_name} did not complete for {station_id}: {e}")
         return {'status': 200, 'body': {'result': 'timeout', 'message': str(e)}}
+
+
+def _note_security_profile_upgrade(station_id, action_name, request, response):
+    """Follows a security profile upgrade (A05) through the requests of the trigger API: a SetNetworkProfileRequest
+    that the station accepts, a SetVariablesRequest that puts its configurationSlot first in
+    OCPPCommCtrlr.NetworkConfigurationPriority, and a ResetRequest of the whole station. After the reset the station
+    connects with the new securityProfile (A05.FR.05), and the CSMS no longer accepts a lower one (A05.FR.07)."""
+    if action_name == 'SetNetworkProfile':
+        profile = (request.get('connection_data') or {}).get('security_profile')
+        if _enum_text(getattr(response, 'status', '')) == 'Accepted' and profile is not None:
+            cp_pending_security_profile[station_id] = {
+                'slot': str(request.get('configuration_slot')), 'profile': int(profile), 'first': False}
+    elif action_name == 'SetVariables' and station_id in cp_pending_security_profile:
+        def is_priority(data):
+            return (isinstance(data, dict) and (data.get('component') or {}).get('name') == 'OCPPCommCtrlr'
+                    and (data.get('variable') or {}).get('name') == 'NetworkConfigurationPriority')
+        item = next((data for data in request.get('set_variable_data') or [] if is_priority(data)), None)
+        result = next((data for data in getattr(response, 'set_variable_result', None) or [] if is_priority(data)),
+                      None)
+        if item is not None and result is not None and _enum_text(result.get('attribute_status')) == 'Accepted':
+            pending = cp_pending_security_profile[station_id]
+            pending['first'] = str(item.get('attribute_value', '')).split(',')[0].strip() == pending['slot']
+    elif action_name == 'Reset' and request.get('evse_id') is None:
+        pending = cp_pending_security_profile.get(station_id)
+        if (pending and pending['first']
+                and _enum_text(getattr(response, 'status', '')) in ('Accepted', 'Scheduled')):
+            cp_min_security_profile[station_id] = pending['profile']
+            del cp_pending_security_profile[station_id]
+            logging.info(f"Trigger: {station_id} reconnects with security profile {pending['profile']}; the CSMS "
+                         f"refuses lower profiles from it (A05.FR.07)")
 
 
 async def _trigger_set_security_profile(station_id, body):
@@ -5001,51 +5060,50 @@ async def _trigger_set_pending_boot(station_id, body):
     return {'status': 200, 'body': {'ok': True}}
 
 
-async def _trigger_set_items_per_message(station_id, body):
-    """Handle set-items-per-message: store ItemsPerMessage limits."""
-    # Store limits for the station (used by get-variables/set-variables handlers)
-    key = f'{station_id}_items_per_message'
-    cp_test_state[key] = body
-    logging.info(f"Trigger: Set items per message for {station_id}: {body}")
-    return {'status': 200, 'body': {'ok': True}}
+def _items_per_message(station_id, component, instance):
+    """The ItemsPerMessage limit that the station reported for a kind of request (cp_items_per_message), or 0 when it
+    reported none."""
+    return cp_items_per_message.get(station_id, {}).get((component, instance), 0)
+
+
+def _note_items_per_message(station_id, get_variable_results):
+    """Notes the ItemsPerMessage limits (DeviceDataCtrlr, MonitoringCtrlr) that a GetVariablesResponse reports."""
+    for result in get_variable_results:
+        if not isinstance(result, dict) or _enum_text(result.get('attribute_status')) != 'Accepted':
+            continue
+        variable = result.get('variable') or {}
+        if variable.get('name') != 'ItemsPerMessage' or not variable.get('instance'):
+            continue
+        try:
+            limit = int(result.get('attribute_value'))
+        except (TypeError, ValueError):
+            continue
+        component = (result.get('component') or {}).get('name')
+        cp_items_per_message.setdefault(station_id, {})[(component, variable['instance'])] = limit
+        logging.info(f"Trigger: {station_id} takes {limit} items per {variable['instance']} request ({component})")
+
+
+def _batches(items, limit):
+    """The items in lists of at most `limit` items, or in one list when there is no limit (0)."""
+    return [items[i:i + limit] for i in range(0, len(items), limit)] if limit > 0 else [items]
 
 
 async def _trigger_get_variables(station_id, body):
-    """Handle get-variables: send batched GetVariablesRequest(s)."""
+    """Handle get-variables: send GetVariablesRequest(s), as many as the ItemsPerMessageGetVariables that the station
+    reported requires (B06.FR.05; TC_B_08), and note the ItemsPerMessage limits that the station reports."""
     cp = _find_cp(station_id)
-    get_variable_data = body.get('getVariableData', [])
-    snake_data = _convert_keys_to_snake(get_variable_data)
-    logging.info(f"Trigger: Sending GetVariablesRequest to {station_id} ({len(snake_data)} items)")
-
-    # Check for items-per-message limit
-    limit_key = f'{station_id}_items_per_message'
-    limits = cp_test_state.get(limit_key, {})
-    items_limit = limits.get('get_variables', 0)
+    snake_data = _convert_keys_to_snake(body.get('getVariableData', []))
+    limit = _items_per_message(station_id, 'DeviceDataCtrlr', 'GetVariables')
+    logging.info(f"Trigger: Sending GetVariablesRequest to {station_id} ({len(snake_data)} items, "
+                 f"ItemsPerMessageGetVariables {limit or 'not reported'})")
 
     all_results = []
-    if items_limit and items_limit > 0:
-        # Split into batches
-        for i in range(0, len(snake_data), items_limit):
-            batch = snake_data[i:i + items_limit]
-            try:
-                response = await asyncio.wait_for(
-                    cp.call(call.GetVariables(get_variable_data=batch)),
-                    timeout=10,
-                )
-                if hasattr(response, 'get_variable_result'):
-                    for r in response.get_variable_result:
-                        all_results.append(r if isinstance(r, dict) else str(r))
-            except (asyncio.TimeoutError, Exception) as e:
-                logging.warning(f"Trigger: GetVariables batch failed for {station_id}: {e}")
-    else:
+    for batch in _batches(snake_data, limit):
         try:
-            response = await asyncio.wait_for(
-                cp.call(call.GetVariables(get_variable_data=snake_data)),
-                timeout=10,
-            )
-            if hasattr(response, 'get_variable_result'):
-                for r in response.get_variable_result:
-                    all_results.append(r if isinstance(r, dict) else str(r))
+            response = await asyncio.wait_for(cp.call(call.GetVariables(get_variable_data=batch)), timeout=10)
+            results = list(getattr(response, 'get_variable_result', None) or [])
+            _note_items_per_message(station_id, results)
+            all_results.extend(r if isinstance(r, dict) else str(r) for r in results)
         except (asyncio.TimeoutError, Exception) as e:
             logging.warning(f"Trigger: GetVariables failed for {station_id}: {e}")
 
@@ -5053,44 +5111,90 @@ async def _trigger_get_variables(station_id, body):
 
 
 async def _trigger_set_variables(station_id, body):
-    """Handle set-variables: send batched SetVariablesRequest(s)."""
+    """Handle set-variables: send SetVariablesRequest(s), as many as the ItemsPerMessageSetVariables that the station
+    reported requires (B05.FR.11)."""
     cp = _find_cp(station_id)
-    set_variable_data = body.get('setVariableData', [])
-    snake_data = _convert_keys_to_snake(set_variable_data)
-    logging.info(f"Trigger: Sending SetVariablesRequest to {station_id} ({len(snake_data)} items)")
-
-    # Check for items-per-message limit
-    limit_key = f'{station_id}_items_per_message'
-    limits = cp_test_state.get(limit_key, {})
-    items_limit = limits.get('set_variables', 0)
+    snake_data = _convert_keys_to_snake(body.get('setVariableData', []))
+    limit = _items_per_message(station_id, 'DeviceDataCtrlr', 'SetVariables')
+    logging.info(f"Trigger: Sending SetVariablesRequest to {station_id} ({len(snake_data)} items, "
+                 f"ItemsPerMessageSetVariables {limit or 'not reported'})")
 
     all_results = []
-    if items_limit and items_limit > 0:
-        for i in range(0, len(snake_data), items_limit):
-            batch = snake_data[i:i + items_limit]
-            try:
-                response = await asyncio.wait_for(
-                    cp.call(call.SetVariables(set_variable_data=batch)),
-                    timeout=10,
-                )
-                if hasattr(response, 'set_variable_result'):
-                    for r in response.set_variable_result:
-                        all_results.append(r if isinstance(r, dict) else str(r))
-            except (asyncio.TimeoutError, Exception) as e:
-                logging.warning(f"Trigger: SetVariables batch failed for {station_id}: {e}")
-    else:
+    for batch in _batches(snake_data, limit):
         try:
-            response = await asyncio.wait_for(
-                cp.call(call.SetVariables(set_variable_data=snake_data)),
-                timeout=10,
-            )
-            if hasattr(response, 'set_variable_result'):
-                for r in response.set_variable_result:
-                    all_results.append(r if isinstance(r, dict) else str(r))
+            response = await asyncio.wait_for(cp.call(call.SetVariables(set_variable_data=batch)), timeout=10)
+            results = list(getattr(response, 'set_variable_result', None) or [])
+            all_results.extend(r if isinstance(r, dict) else str(r) for r in results)
         except (asyncio.TimeoutError, Exception) as e:
             logging.warning(f"Trigger: SetVariables failed for {station_id}: {e}")
 
     return {'status': 200, 'body': {'setVariableResult': all_results}}
+
+
+async def _trigger_clear_variable_monitoring(station_id, body):
+    """Handle clear-variable-monitoring: clear these monitors with ClearVariableMonitoringRequest(s), as many as the
+    ItemsPerMessageClearVariableMonitoring that the station reported requires (N06.FR.04; TC_N_18). Answers once the
+    station has answered them all."""
+    cp = _find_cp(station_id)
+    ids = body.get('id') or []
+    if not ids:
+        return {'status': 400, 'body': {'error': 'Missing id'}}
+    limit = _items_per_message(station_id, 'MonitoringCtrlr', 'ClearVariableMonitoring')
+    logging.info(f"Trigger: clearing monitors {ids} of {station_id} "
+                 f"(ItemsPerMessageClearVariableMonitoring {limit or 'not reported'})")
+    all_results = []
+    try:
+        for batch in _batches([int(monitor_id) for monitor_id in ids], limit):
+            response = await asyncio.wait_for(cp.call(call.ClearVariableMonitoring(id=batch)), timeout=10)
+            all_results.extend(getattr(response, 'clear_monitoring_result', None) or [])
+    except (asyncio.TimeoutError, Exception) as e:
+        logging.warning(f"Trigger: clear-variable-monitoring did not complete for {station_id}: {e}")
+        return {'status': 502, 'body': {'error': str(e)}}
+    return {'status': 200, 'body': {'clearMonitoringResult': all_results}}
+
+
+async def _trigger_delete_certificate(station_id, body):
+    """Handle delete-certificate: delete the station's installed certificate of a type (TC_M_20, TC_M_21). Asks the
+    station for its installed certificates of that type (GetInstalledCertificateIdsRequest) and sends a
+    DeleteCertificateRequest with the certificateHashData that the station reported for it (M04.FR.07)."""
+    cp = _find_cp(station_id)
+    certificate_type = body.get('certificateType')
+    if not certificate_type:
+        return {'status': 400, 'body': {'error': 'Missing certificateType'}}
+    logging.info(f"Trigger: deleting the {certificate_type} of {station_id}")
+    try:
+        installed = await asyncio.wait_for(
+            cp.call(call.GetInstalledCertificateIds(certificate_type=[certificate_type])), timeout=10)
+        hash_data = None
+        if _enum_text(getattr(installed, 'status', '')) == 'Accepted':
+            hash_data = _m_extract_hash_data_from_response(installed, [certificate_type])
+        if hash_data is None:
+            return {'status': 409, 'body': {'error': f'{station_id} reported no installed {certificate_type}'}}
+        response = await asyncio.wait_for(
+            cp.call(call.DeleteCertificate(certificate_hash_data=hash_data)), timeout=10)
+        logging.info(f"Trigger: DeleteCertificateResponse from {station_id}: {response}")
+        return {'status': 200, 'body': {'status': _enum_text(getattr(response, 'status', ''))}}
+    except (asyncio.TimeoutError, Exception) as e:
+        logging.warning(f"Trigger: delete-certificate did not complete for {station_id}: {e}")
+        return {'status': 502, 'body': {'error': str(e)}}
+
+
+async def _trigger_set_master_pass_group_id(station_id, body):
+    """Handle set-master-pass-group-id: set the simulator's master pass group (MASTERPASS_GROUP_ID in config.json, the
+    group of MASTERC47) on the station, with a SetVariablesRequest for AuthCtrlr.MasterPassGroupId (TC_C_47-49, errata
+    6.3.1: the CSMS provides the MasterPassGroupId)."""
+    cp = _find_cp(station_id)
+    logging.info(f"Trigger: setting AuthCtrlr.MasterPassGroupId {MASTERPASS_GROUP_ID} on {station_id}")
+    try:
+        response = await asyncio.wait_for(cp.call(call.SetVariables(set_variable_data=[{
+            'component': {'name': 'AuthCtrlr'},
+            'variable': {'name': 'MasterPassGroupId'},
+            'attribute_value': MASTERPASS_GROUP_ID,
+        }])), timeout=10)
+        return {'status': 200, 'body': {'setVariableResult': list(response.set_variable_result or [])}}
+    except (asyncio.TimeoutError, Exception) as e:
+        logging.warning(f"Trigger: set-master-pass-group-id did not complete for {station_id}: {e}")
+        return {'status': 502, 'body': {'error': str(e)}}
 
 
 # ─── Main ────────────────────────────────────────────────────────────────────
