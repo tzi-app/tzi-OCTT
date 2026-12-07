@@ -17,6 +17,7 @@ for _path in (str(_VERSION_ROOT), str(_PROJECT_ROOT)):
 
 from utils import build_default_ssl_context, close_station_connection, close_station_connections, connect_station
 from utils import station_url
+from tzi_charge_point import forget_reboots
 
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 
@@ -37,9 +38,21 @@ class MockConnection:
 
 @pytest_asyncio.fixture(autouse=True)
 async def close_connections_after_test():
-    """Closes the connections a test opened with connect_station(), also when the test failed."""
+    """Closes the connections a test opened with connect_station(), also when the test failed, and forgets the
+    resets that its stations accepted (tzi_charge_point.forget_reboots)."""
     yield
     await close_station_connections()
+    forget_reboots()
+
+
+@pytest_asyncio.fixture
+async def boots_accepted_after_test():
+    """For a test that has the CSMS answer the station's boots Pending (trigger API set-pending-boot, TC_B_02, B_30,
+    B_31): has the CSMS answer them Accepted again at the end of the test, also when the test failed, as the tests
+    after it expect. set-pending-boot sends no OCPP message."""
+    yield
+    from trigger import set_pending_boot
+    await set_pending_boot(os.environ['CP201_SP1'], pending=False)
 
 
 @pytest_asyncio.fixture

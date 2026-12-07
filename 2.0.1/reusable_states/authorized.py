@@ -10,10 +10,10 @@ Before
 
 Main
 
-1. The OCTT sends an AuthorizeRequest With idToken.idToken <Configured valid_idtoken_idtoken>
+1. The Test System sends an AuthorizeRequest With idToken.idToken <Configured valid_idtoken_idtoken>
    idToken.type <Configured valid_idtoken_type>
 2. The CSMS responds with an AuthorizeResponse
-3. The OCTT sends a TransactionEventRequest With triggerReason is Authorized
+3. The Test System sends a TransactionEventRequest With triggerReason is Authorized
    idToken.idToken <Configured valid_idtoken_idtoken> idToken.type <Configured valid_idtoken_type>
 
 If State is EVConnectedPreSession
@@ -30,69 +30,61 @@ Tool validations
 Post condition State is Authorized
 """
 
+from ocpp.v201.call import TransactionEvent
 from ocpp.v201.enums import (
-    AuthorizationStatusEnumType as AuthorizationStatusType,
-    IdTokenEnumType as IdTokenType,
+    ChargingStateEnumType as ChargingStateType,
     TransactionEventEnumType as TransactionEventType,
     TriggerReasonEnumType as TriggerReasonType,
 )
-from ocpp.v201.call import TransactionEvent
 
-from tzi_charge_point import TziChargePoint
-from utils import now_iso
+from tzi_charge_point import CONFIGURED_CONNECTOR_ID, CONFIGURED_EVSE_ID, TziChargePoint
+from utils import generate_transaction_id, now_iso
 
 
-async def authorized(cp: TziChargePoint, id_token_id: str, id_token_type: IdTokenType,
-                     transaction_id: str = "transaction_id", evse_id: int = 1, connector_id: int = 1,
-                     ev_connected_pre_session=False):
+async def authorized(cp: TziChargePoint, id_token_id: str, id_token_type: str, transaction_id: str = None,
+                     evse_id: int = CONFIGURED_EVSE_ID, connector_id: int = CONFIGURED_CONNECTOR_ID) -> str:
+    """Returns the id of the transaction.
 
-    # 1. The OCTT sends an AuthorizeRequest
-    authorize_response = await cp.send_authorization_request(
-        id_token=id_token_id, token_type=id_token_type
-    )
-
+    transaction_id: the transaction that EVConnectedPreSession started, when State is EVConnectedPreSession: the
+    TransactionEventRequest is then an Updated one of that transaction. None when no transaction has started yet:
+    the Authorized event then starts one (eventType Started, a new transactionId), as TxStartPoint
+    "EVConnected,Authorized" has it (E01.FR.03). A Started event carries the charging state, Idle: no EV is connected
+    yet (E01.FR.18; Part 2 E: "a TransactionEventRequest(eventType = Started) always has a chargingState").
+    """
+    # 1. The Test System sends an AuthorizeRequest With idToken.idToken <Configured valid_idtoken_idtoken>
+    #    idToken.type <Configured valid_idtoken_type>
     # 2. The CSMS responds with an AuthorizeResponse
-    assert authorize_response is not None
-    id_token_info = authorize_response.id_token_info
-    if isinstance(id_token_info, dict):
-        assert id_token_info['status'] == 'Accepted', \
-            f"Expected AuthorizeResponse.idTokenInfo.status=Accepted, got {id_token_info['status']}"
-    else:
-        assert id_token_info.status == AuthorizationStatusType.accepted
+    authorize_response = await cp.send_authorization_request(id_token=id_token_id, token_type=id_token_type)
+    assert authorize_response is not None, "No AuthorizeResponse"
+    # Tool validation step 2: idTokenInfo.status must be Accepted
+    assert authorize_response.id_token_info.status == 'Accepted', \
+        f"Expected AuthorizeResponse.idTokenInfo.status Accepted, got {authorize_response.id_token_info.status}"
 
-    # 3. The OCTT sends a TransactionEventRequest
-    if ev_connected_pre_session:
+    # 3. The Test System sends a TransactionEventRequest With triggerReason is Authorized and the idToken.
+    #    If State is EVConnectedPreSession then eventType is Updated, else eventType is Started.
+    # 4. The CSMS responds with a TransactionEventResponse
+    if transaction_id is None:
+        # The charging state goes from none to Idle, so the Started event includes it (E01.FR.18)
+        event_type, transaction_id = TransactionEventType.started, generate_transaction_id()
+        transaction_info = {'transaction_id': transaction_id, 'charging_state': ChargingStateType.idle}
+    else:
+        # The charging state of EVConnectedPreSession, EVConnected, does not change
         event_type = TransactionEventType.updated
-    else:
-        event_type = TransactionEventType.started
-
-    transaction_event = TransactionEvent(
+        transaction_info = {'transaction_id': transaction_id}
+    response = await cp.send_transaction_event_request(TransactionEvent(
         event_type=event_type,
         timestamp=now_iso(),
         trigger_reason=TriggerReasonType.authorized,
         seq_no=cp.next_seq_no(),
-        transaction_info={
-            "transaction_id": transaction_id,
-        },
-        id_token={
-            "id_token": id_token_id,
-            "type": id_token_type
-        },
-        evse={
-            "id": evse_id,
-            "connector_id": connector_id,
-        }
-    )
-    transaction_event_response = await cp.send_transaction_event_request(
-        transaction_event
-    )
-
-    # 4. The CSMS responds with a TransactionEventResponse
-    assert transaction_event_response is not None
-    if transaction_event_response.id_token_info is not None:
-        te_id_token_info = transaction_event_response.id_token_info
-        if isinstance(te_id_token_info, dict):
-            assert te_id_token_info['status'] == 'Accepted', \
-                f"Expected TransactionEventResponse.idTokenInfo.status=Accepted, got {te_id_token_info['status']}"
-        else:
-            assert te_id_token_info.status == AuthorizationStatusType.accepted
+        transaction_info=transaction_info,
+        id_token={'id_token': id_token_id, 'type': id_token_type},
+        evse={'id': evse_id, 'connector_id': connector_id},
+    ))
+    assert response is not None, "No TransactionEventResponse"
+    # Tool validation step 4: idTokenInfo.status must be Accepted. The request carries an idToken, so the CSMS SHALL
+    # send idTokenInfo with an authorization status (E01.FR.12, E02.FR.02, E03.FR.02).
+    assert response.id_token_info is not None, \
+        "TransactionEventResponse has no idTokenInfo, which is required when the request has an idToken (E01.FR.12)"
+    assert response.id_token_info.status == 'Accepted', \
+        f"Expected TransactionEventResponse.idTokenInfo.status Accepted, got {response.id_token_info.status}"
+    return transaction_id

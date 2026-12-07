@@ -1,28 +1,22 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Precondition checks
-    alt State is NOT Authorized
-        CS->>CSMS: Execute Reusable State "Authorized"
+    Note over CS,CSMS: Reusable State EnergyTransferStarted
+    Note over CS,CSMS: Energy is transferred between the EV and the EVSE
+    Note over CS,CSMS: Before: If State is NOT Authorized then execute Reusable State Authorized
+    Note over CS,CSMS: The caller runs Authorized first, and passes its transactionId
+    Note over CS,CSMS: evse: evse.id CONFIGURED_EVSE_ID and evse.connectorId CONFIGURED_CONNECTOR_ID, unless the caller passes others
+    opt Part 1, when EVConnected is false (the caller passes ev_connected=True to skip it)
+        CS->>CSMS: 1. StatusNotificationRequest [evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID, connectorStatus=Occupied]
+        CSMS-->>CS: 2. StatusNotificationResponse
+        CS->>CSMS: 1. NotifyEventRequest [trigger=Delta, actualValue=Occupied, component.name=Connector, variable.name=AvailabilityState]
+        CSMS-->>CS: 2. NotifyEventResponse
+        Note over CS,CSMS: The NotifyEventRequest also has component.evse and eventNotificationType HardWiredNotification
+        CS->>CSMS: 3. TransactionEventRequest [eventType=Updated, triggerReason=CablePluggedIn, chargingState=EVConnected, evse]
+        CSMS-->>CS: 4. TransactionEventResponse
     end
-    
-    alt EVConnected is false
-        Note over CS,CSMS: Part 1: Initial connection
-        CS->>CSMS: StatusNotificationRequest (connectorStatus: Occupied)
-        CSMS-->>CS: StatusNotificationResponse
-        
-        CS->>CSMS: NotifyEventRequest (trigger: Delta, actualValue: Occupied, component.name: Connector, variable.name: AvailabilityState)
-        CSMS-->>CS: NotifyEventResponse
-        
-        CS->>CSMS: TransactionEventRequest (triggerReason: CablePluggedIn, transactionInfo.chargingState: EVConnected, eventType: Updated)
-        CSMS-->>CS: TransactionEventResponse
-        
-        Note over CS: EVConnected = true
-    end
-    
-    Note over CS,CSMS: Part 2: Energy transfer start
-    CS->>CSMS: TransactionEventRequest (triggerReason: ChargingStateChanged, transactionInfo.chargingState: Charging, eventType: Updated) 
-    CSMS-->>CS: TransactionEventResponse
-    
-    Note over CS,CSMS: Post condition: State is EnergyTransferStarted, EVConnected is true
+    Note over CS,CSMS: Part 2
+    CS->>CSMS: 5. TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=Charging, evse]
+    CSMS-->>CS: 6. TransactionEventResponse
+    Note over CS,CSMS: Tool validations: N/a. Post condition: State is EnergyTransferStarted, EVConnected is true

@@ -1,17 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station
-    participant CSMS
-    Note over CS, CSMS: State: EVConnectedPostSession
-    Note over CS, CSMS: System under test: CSMS
-    Note over CS, CSMS: Description: Charging Station is in a state where<br/>energy transfer has been stopped and transaction is NOT<br/>authorized to resume without re-authorization
-    
-    Note over CS, CSMS: Before (Preparations)
-    Note over CS, CSMS: If State is NOT StopAuthorized<br/>then execute Reusable State StopAuthorized
-    
-    Note over CS, CSMS: Main (Scenario)
-    CS->>CSMS: 1. TransactionEventRequest
-    Note right of CS: triggerReason = ChargingStateChanged<br/>transactionInfo.chargingState = EVConnected<br/>eventType = Updated
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
+
+    Note over CS,CSMS: Reusable State EVConnectedPostSession
+    Note over CS,CSMS: The energy transfer has stopped, and the transaction is NOT authorized to resume it without re-authorization
+    Note over CS,CSMS: Before: If State is NOT StopAuthorized then execute Reusable State StopAuthorized
+    Note over CS,CSMS: The caller runs StopAuthorized first, and passes its transactionId
+    Note over CS,CSMS: evse: evse.id CONFIGURED_EVSE_ID and evse.connectorId CONFIGURED_CONNECTOR_ID, unless the caller passes others
+    CS->>CSMS: 1. TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=EVConnected, evse]
     CSMS-->>CS: 2. TransactionEventResponse
-    
-    Note over CS, CSMS: Tool validations: N/a
-    Note over CS, CSMS: Post condition: State is EVConnectedPostSession
+    Note over CS,CSMS: Tool validations: N/a. Post condition: State is EVConnectedPostSession

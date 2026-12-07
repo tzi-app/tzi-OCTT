@@ -1,23 +1,20 @@
 sequenceDiagram
-    participant EV as EV
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System under Test)
-    
-    Note over CS, CSMS: EVConnectedPreSession State
-    
-    EV->>CS: Cable Plugged In
-    
-    CS->>CSMS: StatusNotificationRequest
-    Note right of CS: connectorStatus = Occupied
-    CSMS-->>CS: StatusNotificationResponse
-    
-    CS->>CSMS: NotifyEventRequest
-    Note right of CS: trigger = Delta<br>actualValue = Occupied<br>component.name = Connector<br>variable.name = AvailabilityState
-    CSMS-->>CS: NotifyEventResponse
-    
-    CS->>CSMS: TransactionEventRequest
-    Note right of CS: triggerReason = CablePluggedIn<br>transactionInfo.chargingState = EVConnected<br>evse.id = <Configured evseId><br>evse.connectorId = <Configured connectorId><br>eventType = Started/Updated
-    Note right of CS: If State is Authorized then<br>eventType = Updated<br>else<br>eventType = Started
-    CSMS-->>CS: TransactionEventResponse
-    
-    Note over CS, CSMS: Post condition: State is EVConnectedPreSession
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
+
+    Note over CS,CSMS: Reusable State EVConnectedPreSession
+    Note over CS,CSMS: The EV and the EVSE are connected
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: evse: evse.id CONFIGURED_EVSE_ID and evse.connectorId CONFIGURED_CONNECTOR_ID, unless the caller passes others
+    CS->>CSMS: 1. StatusNotificationRequest [evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID, connectorStatus=Occupied]
+    CSMS-->>CS: 2. StatusNotificationResponse
+    CS->>CSMS: 1. NotifyEventRequest [trigger=Delta, actualValue=Occupied, component.name=Connector, variable.name=AvailabilityState]
+    CSMS-->>CS: 2. NotifyEventResponse
+    Note over CS,CSMS: The NotifyEventRequest also has component.evse and eventNotificationType HardWiredNotification
+    alt State is Authorized: the caller passes the transactionId of Authorized
+        CS->>CSMS: 3. TransactionEventRequest [eventType=Updated, triggerReason=CablePluggedIn, chargingState=EVConnected, evse]
+    else No transaction yet
+        CS->>CSMS: 3. TransactionEventRequest [eventType=Started, a new transactionId, triggerReason=CablePluggedIn, chargingState=EVConnected, evse]
+    end
+    CSMS-->>CS: 4. TransactionEventResponse
+    Note over CS,CSMS: Tool validations: N/a. Post condition: State is EVConnectedPreSession. The module returns the transactionId

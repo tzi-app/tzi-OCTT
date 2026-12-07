@@ -1,18 +1,17 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System under Test)
-    
-    Note over CS, CSMS: Precondition: Execute Reusable State EVConnectedPostSession if not already in that state
-    
-    Note over CS, CSMS: Main Scenario
-    
-    CS->>CSMS: StatusNotificationRequest<br/>(connectorStatus: Available)
-    CSMS-->>CS: StatusNotificationResponse
-    
-    CS->>CSMS: NotifyEventRequest<br/>(trigger: Delta,<br/>actualValue: Available,<br/>component.name: Connector,<br/>variable.name: AvailabilityState)
-    CSMS-->>CS: NotifyEventResponse
-    
-    CS->>CSMS: TransactionEventRequest<br/>(triggerReason: EVCommunicationLost,<br/>transactionInfo.chargingState: Idle,<br/>transactionInfo.stoppedReason: EVDisconnected,<br/>eventType: Ended)
-    CSMS-->>CS: TransactionEventResponse
-    
-    Note over CS, CSMS: Post condition: State is EVDisconnected
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
+
+    Note over CS,CSMS: Reusable State EVDisconnected
+    Note over CS,CSMS: The EV and the EVSE are disconnected, after the charging session is authorized to stop
+    Note over CS,CSMS: Before: If State is NOT EVConnectedPostSession then execute Reusable State EVConnectedPostSession
+    Note over CS,CSMS: The caller runs EVConnectedPostSession first, and passes its transactionId
+    Note over CS,CSMS: evse: evse.id CONFIGURED_EVSE_ID and evse.connectorId CONFIGURED_CONNECTOR_ID, unless the caller passes others
+    CS->>CSMS: 1. StatusNotificationRequest [evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID, connectorStatus=Available]
+    CSMS-->>CS: 2. StatusNotificationResponse
+    CS->>CSMS: 1. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+    CSMS-->>CS: 2. NotifyEventResponse
+    Note over CS,CSMS: The NotifyEventRequest also has component.evse and eventNotificationType HardWiredNotification
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Ended, triggerReason=EVCommunicationLost, chargingState=Idle, stoppedReason=EVDisconnected, evse]
+    CSMS-->>CS: 4. TransactionEventResponse
+    Note over CS,CSMS: Tool validations: N/a. Post condition: State is EVDisconnected. The module returns the response of step 4

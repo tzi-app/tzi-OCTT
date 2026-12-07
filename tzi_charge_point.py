@@ -1,10 +1,14 @@
 import asyncio
 import dataclasses
+import itertools
 import json
+import os
 from typing import List
 import logging
 import sys
 
+from ocpp.charge_point import remove_nones, serialize_as_dict, snake_to_camel_case
+from ocpp.messages import Call, validate_payload
 from ocpp.routing import after, on
 from ocpp.v201 import call, call_result
 from ocpp.v201 import ChargePoint
@@ -42,7 +46,41 @@ from ocpp.v201.enums import (
     ClearMessageStatusEnumType,
 )
 
-from utils import StopsWhenQuiet, now_iso
+from utils import (
+    StationConnection, StopsWhenQuiet, finish_manual_action, now_iso, station_serial_number, station_transactions,
+)
+
+# The station hardware of the test cases (pytest.ini): <Configured evseId>, <Configured connectorId> and the number of
+# EVSEs, each with one connector.
+CONFIGURED_EVSE_ID = int(os.environ.get('CONFIGURED_EVSE_ID', '1'))
+CONFIGURED_CONNECTOR_ID = int(os.environ.get('CONFIGURED_CONNECTOR_ID', '1'))
+CONFIGURED_NUMBER_OF_EVSES = int(os.environ.get('CONFIGURED_NUMBER_OF_EVSES', '1'))
+
+# The configuration variables of the general pre-conditions of the CSMS test cases (Part 6, "General pre
+# conditions"), with the values they define, by "<component.name>.<variable.name>": what the station answers when
+# the CSMS reads them. The names are those of Part 2, "Referenced Components and Variables": AuthEnabled is the
+# variable Enabled of AuthCtrlr, AlignedDataSendDuringIdle the variable SendDuringIdle of AlignedDataCtrlr.
+GENERAL_PRECONDITION_VARIABLES = {
+    'TxCtrlr.TxStartPoint': 'EVConnected,Authorized',
+    'TxCtrlr.TxStopPoint': 'EVConnected',
+    'AuthCtrlr.Enabled': 'true',
+    'AuthCtrlr.AuthorizeRemoteStart': 'false',
+    'SecurityCtrlr.AdditionalRootCertificateCheck': 'false',
+    'ChargingStation.AllowNewSessionsPendingFirmwareUpdate': 'false',
+    'AlignedDataCtrlr.SendDuringIdle': 'false',
+}
+
+# What a station remembers across a reboot, by station ID: the reason of its next BootNotificationRequest after a
+# ResetRequest of the CSMS. A test that reconnects after the reset makes a new TziChargePoint for the same station,
+# so it is kept here; forget_reboots() clears it at the end of every test (conftest.py).
+_reboot_reasons = {}
+
+
+def forget_reboots():
+    """Forgets the resets that the stations accepted: called at the end of every test, so that a reset that one
+    test leaves pending does not give the next test's boot its reason."""
+    _reboot_reasons.clear()
+
 
 _MSG_TYPE_NAMES = {2: 'CALL', 3: 'CALL_RESULT', 4: 'CALL_ERROR'}
 _LOG_MESSAGES = '--log-messages' in sys.argv
@@ -85,13 +123,38 @@ def _wrap_dicts(obj):
     return obj
 
 
+def _transaction_id(request):
+    """The transactionId of a transaction-related request (the transactionInfo of a TransactionEventRequest), or
+    None."""
+    info = getattr(request, 'transaction_info', None)
+    if isinstance(info, dict):
+        return info.get('transaction_id', info.get('transactionId'))
+    return getattr(info, 'transaction_id', None)
+
+
 class TziChargePoint(StopsWhenQuiet, ChargePoint):
     seq_no = 0
-    notify_event_sent = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # At the end of a test, the connection reports the connectors that the test left in another status as Available, with
+        # the requests of this station's builders (connector_status_requests)
+        if isinstance(self._connection, StationConnection):
+            self._connection.station = self
         self._pending_signals = []
+        # NotifyEventRequest: the seqNo of the next message, which counts from 0 per sequence of messages (a report
+        # split over messages with tbc), and the eventId of the next event
+        self._notify_event_seq_no = 0
+        self._event_ids = itertools.count(1)
+        # The ids that the station gives the monitors it accepts (SetVariableMonitoringResponse)
+        self._monitor_ids = itertools.count(1)
+        # The requestId of the firmware update that the station carries out: the last UpdateFirmwareRequest it
+        # accepted (FirmwareStatusNotificationRequest.requestId). _firmware_update_calls: message ID of an
+        # UpdateFirmwareRequest that is being answered -> its requestId.
+        self.firmware_update_request_id = None
+        self._firmware_update_calls = {}
+        # SetChargingProfileRequests of the CSMS, oldest first (on_set_charging_profile)
+        self._set_charging_profile_requests = []
         self._received_set_variables = asyncio.Event()
         self._received_trigger_message = asyncio.Event()
         self._received_certificate_signed = asyncio.Event()
@@ -127,8 +190,10 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
         self._request_stop_transaction_response_status = RequestStartStopStatusEnumType.accepted
         self._received_get_transaction_status = asyncio.Event()
         self._get_transaction_status_data = None
-        self._get_transaction_status_messages_in_queue = False
-        self._get_transaction_status_ongoing_indicator = None
+        # The transaction-related requests that the station has queued and not delivered yet, oldest first: those it
+        # queued while it was offline (queue_transaction_message), until it has sent them (call). The station answers
+        # a GetTransactionStatusRequest from them (on_get_transaction_status).
+        self._queued_transaction_messages = []
         self._received_unlock_connector = asyncio.Event()
         self._unlock_connector_data = None
         self._unlock_connector_response_status = UnlockStatusEnumType.unlocked
@@ -216,19 +281,27 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
         self.seq_no += 1
         return self.seq_no
 
-    def get_notify_event_type(self):
-        if self.notify_event_sent:
-            return 'Updated'
-
-        self.notify_event_sent = True
-        return 'Started'
-
     async def call(self, payload, suppress=False, unique_id=None, skip_schema_validation=True):
+        """Sends a request of the station and returns the CSMS's response. The request is first validated against
+        its OCPP 2.0.1 JSON schema ("All messages shall comply with the OCPP 2.0.1 schemas", Part 6 conventions):
+        a request that does not comply raises an OCPP error here, before it is sent. skip_schema_validation=False
+        also validates the CSMS's response, as the ocpp library does. A queued transaction-related request
+        (queue_transaction_message) has been delivered once the CSMS has answered it."""
+        await self._validate_own_request(payload)
         response = await super().call(
             payload, suppress=suppress, unique_id=unique_id,
             skip_schema_validation=skip_schema_validation,
         )
+        self._queued_transaction_messages = [queued for queued in self._queued_transaction_messages
+                                             if queued is not payload]
         return _wrap_dicts(response)
+
+    async def _validate_own_request(self, payload):
+        """Validates a request of the station against its OCPP 2.0.1 JSON schema, as ChargePoint.call does with
+        skip_schema_validation=False (the schemas of the ocpp library, which are the official ones)."""
+        request = Call(unique_id='validation', action=payload.__class__.__name__,
+                       payload=remove_nones(snake_to_camel_case(serialize_as_dict(payload))))
+        await validate_payload(request, self._ocpp_version)
 
     def _format_ocpp_message(self, direction, raw_msg):
         """Format an OCPP message for logging."""
@@ -268,6 +341,7 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
             # The ocpp library runs no @after handler for a CALLERROR answer: the signals of the handler that
             # raised it are set here, now that the answer has been sent.
             self.release_signals()
+        self._note_firmware_update_answer(message)
 
     @staticmethod
     def _is_call_error(message):
@@ -275,6 +349,30 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
             return json.loads(message)[0] == 4  # OCPP-J MessageTypeId of a CALLERROR
         except (ValueError, TypeError, IndexError, KeyError):
             return False
+
+    async def _handle_call(self, msg):
+        if msg.action == Action.update_firmware and isinstance(msg.payload, dict):
+            self._firmware_update_calls[msg.unique_id] = msg.payload.get('requestId')
+        return await super()._handle_call(msg)
+
+    def _note_firmware_update_answer(self, message):
+        """When the station has accepted an UpdateFirmwareRequest (status Accepted, or AcceptedCanceled for an update
+        that replaces the one in progress), that update is the one it carries out: its
+        FirmwareStatusNotificationRequests carry the update's requestId. Whichever handler answered: test subclasses
+        have handlers of their own."""
+        if not self._firmware_update_calls:
+            return
+        try:
+            parsed = json.loads(message)
+        except (ValueError, TypeError):
+            return
+        if not isinstance(parsed, list) or len(parsed) < 3 or parsed[1] not in self._firmware_update_calls:
+            return
+        request_id = self._firmware_update_calls.pop(parsed[1])
+        accepted = parsed[0] == 3 and isinstance(parsed[2], dict) and parsed[2].get('status') in (
+            'Accepted', 'AcceptedCanceled')
+        if accepted:
+            self.firmware_update_request_id = request_id
 
     async def route_message(self, raw_msg):
         if _LOG_MESSAGES:
@@ -307,49 +405,135 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
             elif attr.endswith('_data') and attr.startswith('_') and not callable(getattr(self, attr)):
                 setattr(self, attr, None)
 
-    async def send_boot_notification(self, drain=True):
-        payload = call.BootNotification(
-            charging_station={
-                'model': 'CP Model 1.0',
-                'vendor_name': 'tzi.app'
-            },
-            reason="PowerUp"
-        )
-        response = await self.call(payload)
-        if drain and hasattr(response, 'status') and response.status == 'Accepted':
-            await self.drain_post_boot()
+    def security_profile(self):
+        """The security profile of the station's connection: 1 without TLS, 2 with TLS and Basic Auth, 3 with TLS and
+        no Basic Auth (the station authenticates with its client certificate)."""
+        connection = getattr(self, '_connection', None)
+        transport = getattr(connection, 'transport', None)
+        if transport is None or transport.get_extra_info('ssl_object') is None:
+            return 1
+        headers = getattr(connection, 'request_headers', None) or {}
+        return 2 if 'Authorization' in headers else 3
+
+    async def send_boot_notification(self, drain=True, reason=None, serial_number=None):
+        """Sends a BootNotificationRequest with the station's model and vendorName.
+
+        reason: by default the reason of this boot, which the station SHALL indicate (B01.FR.09): RemoteReset after a
+        ResetRequest of the CSMS that the station accepted, ScheduledReset after one it scheduled (on_reset), and
+        PowerUp otherwise.
+        serial_number: by default, on a security profile 3 connection, the station's serial number: the CN of its
+        client certificate (utils.station_serial_number()), which the CSMS checks against the certificate (B01.FR.11,
+        B01.FR.12); none on the other profiles.
+        drain: after an Accepted boot, wait for the CSMS's post-boot requests and forget them (drain_post_boot)."""
+        if reason is None:
+            reason = _reboot_reasons.get(self.id, 'PowerUp')
+        if serial_number is None and self.security_profile() == 3:
+            serial_number = station_serial_number()
+        charging_station = {'model': 'CP Model 1.0', 'vendor_name': 'tzi.app'}
+        if serial_number is not None:
+            charging_station['serial_number'] = serial_number
+        response = await self.call(call.BootNotification(charging_station=charging_station, reason=reason))
+        if hasattr(response, 'status') and response.status == 'Accepted':
+            _reboot_reasons.pop(self.id, None)
+            if drain:
+                await self.drain_post_boot()
         return response
 
     async def send_boot_notification_with_serial(self, serial_number, drain=True):
-        payload = call.BootNotification(
-            charging_station={
-                'model': 'CP Model 1.0',
-                'vendor_name': 'tzi.app',
-                'serial_number': serial_number,
-            },
-            reason="PowerUp"
-        )
-        response = await self.call(payload)
-        if drain and hasattr(response, 'status') and response.status == 'Accepted':
-            await self.drain_post_boot()
-        return response
+        return await self.send_boot_notification(drain=drain, serial_number=serial_number)
 
-    async def send_status_notification(self, connector_id, status, evse_id=1):
-        logging.info(f"Sending StatusNotification for evse {evse_id} connector {connector_id} with status {status}...")
-
-        payload = call.StatusNotification(
+    @staticmethod
+    def status_notification(connector_id, status, evse_id=None):
+        """A StatusNotificationRequest for a connector of an EVSE, by default of <Configured evseId>, now."""
+        return call.StatusNotification(
             timestamp=now_iso(),
             connector_id=connector_id,
-            evse_id=evse_id,
-            connector_status=status
+            evse_id=CONFIGURED_EVSE_ID if evse_id is None else evse_id,
+            connector_status=status,
         )
 
-        logging.info("Received StatusNotification response.")
-        return await self.call(payload)
+    async def send_status_notification(self, connector_id, status, evse_id=None):
+        """Sends a StatusNotificationRequest for a connector of an EVSE, by default of <Configured evseId>."""
+        evse_id = CONFIGURED_EVSE_ID if evse_id is None else evse_id
+        logging.info(f"Sending StatusNotification for evse {evse_id} connector {connector_id} with status {status}...")
+        return await self.call(self.status_notification(connector_id, status, evse_id))
 
-    async def send_notify_event(self, data: List[EventDataType]):
-        payload = call.NotifyEvent(generated_at=now_iso(), seq_no=1231230, event_data=data)
-        return await self.call(payload)
+    def notify_event(self, data: List[EventDataType], tbc=False, seq_no=None):
+        """A NotifyEventRequest with these events. Its seqNo counts from 0 per sequence of messages: a
+        NotifyEventRequest that is not the continuation of an earlier one (tbc true) has seqNo 0 ("First message
+        starts at 0"), and each continuation the next number. seq_no: another seqNo for this message."""
+        if seq_no is None:
+            seq_no = self._notify_event_seq_no
+        self._notify_event_seq_no = seq_no + 1 if tbc else 0
+        return call.NotifyEvent(generated_at=now_iso(), seq_no=seq_no, event_data=data, tbc=tbc or None)
+
+    async def send_notify_event(self, data: List[EventDataType], tbc=False, seq_no=None):
+        """Sends a NotifyEventRequest with these events (notify_event, which gives its seqNo)."""
+        return await self.call(self.notify_event(data, tbc=tbc, seq_no=seq_no))
+
+    def next_event_id(self):
+        """A new eventId for an event of a NotifyEventRequest."""
+        return next(self._event_ids)
+
+    def availability_event(self, status, evse_id=None, connector_id=None):
+        """The event of a change of a connector's AvailabilityState, for a NotifyEventRequest: trigger Delta,
+        actualValue <status>, component Connector with the EVSE and connector it is (evse.id, evse.connectorId:
+        E02.FR.05, G01), variable AvailabilityState, raised by the station itself (HardWiredNotification), now.
+        status: a ConnectorStatusEnumType value, which is also a value of AvailabilityState."""
+        return {
+            'event_id': self.next_event_id(),
+            'timestamp': now_iso(),
+            'trigger': 'Delta',
+            'actual_value': str(getattr(status, 'value', status)),
+            'event_notification_type': 'HardWiredNotification',
+            'component': {
+                'name': 'Connector',
+                'evse': {
+                    'id': CONFIGURED_EVSE_ID if evse_id is None else evse_id,
+                    'connector_id': CONFIGURED_CONNECTOR_ID if connector_id is None else connector_id,
+                },
+            },
+            'variable': {'name': 'AvailabilityState'},
+        }
+
+    async def send_connector_status(self, status, evse_id=None, connector_id=None, status_notification=True):
+        """Notifies the CSMS about the state of a connector, by default <Configured connectorId> of <Configured
+        evseId>, with both messages that the test cases have for it:
+            StatusNotificationRequest - connectorStatus <status>
+            NotifyEventRequest - trigger Delta, actualValue <status>, component.name Connector,
+                                 variable.name AvailabilityState (availability_event)
+        status_notification=False sends the NotifyEventRequest only."""
+        evse_id = CONFIGURED_EVSE_ID if evse_id is None else evse_id
+        connector_id = CONFIGURED_CONNECTOR_ID if connector_id is None else connector_id
+        if status_notification:
+            await self.send_status_notification(connector_id, status, evse_id=evse_id)
+        await self.send_notify_event([self.availability_event(status, evse_id, connector_id)])
+
+    async def send_all_connectors_status(self, status='Available', other_status=None):
+        """Notifies the CSMS about the current state of all connectors: <Configured connectorId> of each EVSE
+        1..CONFIGURED_NUMBER_OF_EVSES (send_connector_status). other_status: {evse_id: status} for the EVSEs whose
+        connector is in another state."""
+        for evse_id in range(1, CONFIGURED_NUMBER_OF_EVSES + 1):
+            await self.send_connector_status((other_status or {}).get(evse_id, status), evse_id=evse_id)
+
+    async def connector_status_requests(self, status, evse_id, connector_id):
+        """The requests with which the station notifies the CSMS about the state of a connector, as
+        send_connector_status sends them (StatusNotificationRequest, NotifyEventRequest of availability_event), each
+        as (action, payload) in OCPP-J form, validated against its schema. utils.StationConnection sends them with
+        status Available at the end of a test, for each connector that the test left in another status than Available."""
+        requests = []
+        for payload in (self.status_notification(connector_id, status, evse_id),
+                        self.notify_event([self.availability_event(status, evse_id, connector_id)])):
+            await self._validate_own_request(payload)
+            requests.append((payload.__class__.__name__,
+                             remove_nones(snake_to_camel_case(serialize_as_dict(payload)))))
+        return requests
+
+    def rebooting(self):
+        """Whether the station has accepted a ResetRequest of the whole station and not booted since: it then closes
+        its connection to reboot, and an EV that is plugged in stays connected (utils.StationConnection reports no
+        connector Available then)."""
+        return self.id in _reboot_reasons
 
     async def send_authorization_request(self, id_token, token_type, skip_schema_validation=False):
         payload = call.Authorize(id_token=dict(id_token=id_token, type=token_type))
@@ -380,6 +564,27 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
         response = await self.call(event)
         return response
 
+    def queue_transaction_message(self, request):
+        """Queues a transaction-related request that the station is to deliver later, such as a
+        TransactionEventRequest that it queued while it was offline; the test sends it with call() or
+        send_transaction_event_request(). Until then, the station answers a GetTransactionStatusRequest about the
+        request's transaction, or without a transactionId, with messagesInQueue true (on_get_transaction_status).
+        Returns the request."""
+        self._queued_transaction_messages.append(request)
+        return request
+
+    def transaction_ongoing(self, transaction_id):
+        """Whether the station's transaction with this transactionId has started and not stopped: the station has sent
+        or queued a TransactionEventRequest of it, and no Ended one. What it sent is what its connections noted in
+        this test, also over an earlier connection (utils.station_transactions)."""
+        open_ids, ended_ids = station_transactions(self.id)
+        queued = [request for request in self._queued_transaction_messages
+                  if _transaction_id(request) == transaction_id]
+        started = transaction_id in open_ids or bool(queued)
+        ended = transaction_id in ended_ids or any(getattr(request, 'event_type', None) == 'Ended'
+                                                   for request in queued)
+        return started and not ended
+
     async def send_clear_cache_request(self, req: ClearCache) -> StatusInfoType:
         response = await self.call(req)
         return response
@@ -395,17 +600,7 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
         return response
 
     async def send_boot_notification_with_reason(self, reason, drain=True):
-        payload = call.BootNotification(
-            charging_station={
-                'model': 'CP Model 1.0',
-                'vendor_name': 'tzi.app'
-            },
-            reason=reason
-        )
-        response = await self.call(payload)
-        if drain and hasattr(response, 'status') and response.status == 'Accepted':
-            await self.drain_post_boot()
-        return response
+        return await self.send_boot_notification(drain=drain, reason=reason)
 
     async def send_notify_report(self, request_id, seq_no, report_data, tbc=False):
         payload = call.NotifyReport(
@@ -417,6 +612,42 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
         )
         response = await self.call(payload)
         return response
+
+    async def wait_for_request(self, received, manual_action=None, timeout=None, until=None):
+        """Performs a Manual Action and waits for the CSMS's request: starts the trigger API call `manual_action` (a
+        coroutine, or None for a request the CSMS sends by itself), waits until `received`, the event that the
+        station's handler of the request sets once it has answered (a _received_... event), is set, and then until
+        the trigger API call has returned (utils.finish_manual_action). A trigger API call that fails before the
+        request has arrived fails the test at once. timeout: default CSMS_ACTION_TIMEOUT.
+        until: a function that tells whether the request that has arrived is the one to wait for; by default any
+        request that sets `received` is. The station answers the others as well, and goes on waiting, within the
+        same timeout."""
+        timeout = int(os.environ.get('CSMS_ACTION_TIMEOUT', '30')) if timeout is None else timeout
+        received.clear()
+        task = asyncio.ensure_future(manual_action) if manual_action is not None else None
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while True:
+            waiter = asyncio.ensure_future(received.wait())
+            pending = {waiter} | ({task} if task is not None and not task.done() else set())
+            while not waiter.done():
+                if task is not None and task.done() and task.exception() is not None:
+                    waiter.cancel()
+                    raise AssertionError(f"The trigger API call failed: {task.exception()!r}") from task.exception()
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    break
+                done, pending = await asyncio.wait(pending, timeout=remaining, return_when=asyncio.FIRST_COMPLETED)
+                if not pending:
+                    break
+            if not waiter.done():
+                waiter.cancel()
+                raise AssertionError(f"The CSMS did not send the request within {timeout} s")
+            if until is None or until():
+                break
+            received.clear()
+        if task is not None:
+            await finish_manual_action(task)
 
     def signal_after_answer(self, event):
         """Sets `event` once the answer to the request being handled has been sent: the @after handler of the
@@ -440,6 +671,8 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
             component = item.get('component', item) if isinstance(item, dict) else item
             variable = item.get('variable', item) if isinstance(item, dict) else item
             results.append({
+                # The attributeType of the request, Actual when it has none (B05.FR.03, B05.FR.12)
+                'attribute_type': (item.get('attribute_type') if isinstance(item, dict) else None) or 'Actual',
                 'attribute_status': self._set_variables_response_status,
                 'component': component,
                 'variable': variable,
@@ -483,6 +716,9 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
 
     @on(Action.get_variables)
     async def on_get_variables(self, get_variable_data, **kwargs):
+        """Answers each variable with its value: the one the test gave in _get_variables_values, else the one of the
+        general pre-conditions (GENERAL_PRECONDITION_VARIABLES), both by "<component.name>.<variable.name>". A
+        variable that the station does not know is answered UnknownVariable, without attributeValue (B06.FR.07)."""
         logging.info(f"Received GetVariablesRequest: {get_variable_data}")
         self._get_variables_data = get_variable_data
         self.signal_after_answer(self._received_get_variables)
@@ -492,12 +728,19 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
             component = item.get('component', {}) if isinstance(item, dict) else {}
             variable = item.get('variable', {}) if isinstance(item, dict) else {}
             key = f"{component.get('name', '')}.{variable.get('name', '')}"
-            results.append({
+            value = self._get_variables_values.get(key, GENERAL_PRECONDITION_VARIABLES.get(key))
+            result = {
+                # The attributeType of the request, Actual when it has none (B06.FR.03, B06.FR.11)
+                'attribute_type': (item.get('attribute_type') if isinstance(item, dict) else None) or 'Actual',
                 'attribute_status': GetVariableStatusEnumType.accepted,
-                'attribute_value': self._get_variables_values.get(key, '0'),
                 'component': component,
                 'variable': variable,
-            })
+            }
+            if value is None:
+                result['attribute_status'] = GetVariableStatusEnumType.unknown_variable
+            else:
+                result['attribute_value'] = value
+            results.append(result)
 
         return call_result.GetVariables(get_variable_result=results)
 
@@ -536,6 +779,13 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
         logging.info(f"Received ResetRequest: type={type}, evse_id={evse_id}")
         self._reset_data = {'type': type, 'evse_id': evse_id}
         self.signal_after_answer(self._received_reset)
+        # A reset of the whole station (no evseId) that it accepts or schedules is a reboot: the station's next
+        # BootNotificationRequest gives it as its reason (B01.FR.09, send_boot_notification)
+        if evse_id is None:
+            reboot_reason = {ResetStatusEnumType.accepted: 'RemoteReset',
+                             ResetStatusEnumType.scheduled: 'ScheduledReset'}.get(self._reset_response_status)
+            if reboot_reason is not None:
+                _reboot_reasons[self.id] = reboot_reason
         return call_result.Reset(
             status=self._reset_response_status
         )
@@ -601,12 +851,21 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
 
     @on(Action.get_transaction_status)
     async def on_get_transaction_status(self, transaction_id=None, **kwargs):
+        """Answers from the station's transactions and the transaction-related requests it has queued
+        (queue_transaction_message), E14. With a transactionId: ongoingIndicator true for a transaction that has not
+        stopped (E14.FR.02), false for one that has stopped or that the station does not know (E14.FR.03,
+        E14.FR.01); messagesInQueue whether a queued request is about that transaction (E14.FR.04, E14.FR.05).
+        Without a transactionId: no ongoingIndicator (E14.FR.06), and messagesInQueue whether the station has queued
+        requests at all (E14.FR.07, E14.FR.08)."""
         logging.info(f"Received GetTransactionStatusRequest: transaction_id={transaction_id}")
         self._get_transaction_status_data = {'transaction_id': transaction_id}
         self.signal_after_answer(self._received_get_transaction_status)
+        if transaction_id is None:
+            return call_result.GetTransactionStatus(messages_in_queue=bool(self._queued_transaction_messages))
         return call_result.GetTransactionStatus(
-            messages_in_queue=self._get_transaction_status_messages_in_queue,
-            ongoing_indicator=self._get_transaction_status_ongoing_indicator,
+            messages_in_queue=any(_transaction_id(request) == transaction_id
+                                  for request in self._queued_transaction_messages),
+            ongoing_indicator=self.transaction_ongoing(transaction_id),
         )
 
     @after(Action.get_transaction_status)
@@ -746,8 +1005,13 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
         payload = call.LogStatusNotification(status=status)
         return await self.call(payload)
 
-    async def send_firmware_status_notification_request(self, status='Idle'):
-        payload = call.FirmwareStatusNotification(status=status)
+    async def send_firmware_status_notification_request(self, status='Idle', request_id=None):
+        """Sends a FirmwareStatusNotificationRequest. Unless status is Idle, it carries the requestId of the firmware
+        update (L01.FR.20): by default that of the UpdateFirmwareRequest that the station accepted last
+        (firmware_update_request_id)."""
+        if request_id is None and str(getattr(status, 'value', status)) != 'Idle':
+            request_id = self.firmware_update_request_id
+        payload = call.FirmwareStatusNotification(status=status, request_id=request_id)
         return await self.call(payload)
 
     async def send_data_transfer(self, vendor_id, message_id=None, data=None):
@@ -941,10 +1205,13 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
                 set_monitoring_result=self._set_variable_monitoring_response_results
             )
 
+        # Every monitor is accepted, with its id: the one of the request, or one that the station generates for a
+        # new monitor (N04.FR.11)
         results = []
         for item in set_monitoring_data:
             if isinstance(item, dict):
                 results.append({
+                    'id': item['id'] if item.get('id') is not None else next(self._monitor_ids),
                     'status': SetMonitoringStatusEnumType.accepted,
                     'type': item.get('type', 'Delta'),
                     'severity': item.get('severity', 0),
@@ -953,6 +1220,7 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
                 })
             else:
                 results.append({
+                    'id': next(self._monitor_ids),
                     'status': SetMonitoringStatusEnumType.accepted,
                     'type': 'Delta',
                     'severity': 0,
@@ -1033,8 +1301,15 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
             'retry_interval': retry_interval,
         }
         self.signal_after_answer(self._received_get_log)
+        # With the log available (Accepted, or AcceptedCanceled for a new upload that cancels the one in progress), the
+        # station names the file it uploads, which it appends to a remoteLocation that ends with "/" (N01.FR.21)
+        filename = None
+        if str(getattr(self._get_log_response_status, 'value', self._get_log_response_status)) in (
+                'Accepted', 'AcceptedCanceled'):
+            filename = f"{getattr(log_type, 'value', log_type)}-{request_id}.log"
         return call_result.GetLog(
-            status=self._get_log_response_status
+            status=self._get_log_response_status,
+            filename=filename,
         )
 
     @after(Action.get_log)
@@ -1109,6 +1384,22 @@ class TziChargePoint(StopsWhenQuiet, ChargePoint):
     @after(Action.clear_display_message)
     def after_clear_display_message(self, **kwargs):
         self.release_signals()
+
+    @on(Action.set_charging_profile)
+    async def on_set_charging_profile(self, evse_id, charging_profile, **kwargs):
+        """Answers a SetChargingProfileRequest with _set_charging_profile_response_status, and keeps it in
+        _set_charging_profile_data and _set_charging_profile_requests (reusable state ISO15118SmartCharging, the smart
+        charging tests). A profile with chargingProfilePurpose ChargingStationExternalConstraints, which a CSMS may not
+        send, is answered Rejected, with statusInfo.reasonCode UnsupportedPurpose (K01.FR.62, errata 2026-09 2.15)."""
+        logging.info(f"Received SetChargingProfileRequest: evse_id={evse_id}, charging_profile={charging_profile}")
+        self._set_charging_profile_data = {'evse_id': evse_id, 'charging_profile': charging_profile}
+        self._set_charging_profile_requests.append(self._set_charging_profile_data)
+        self.signal_after_answer(self._received_set_charging_profile)
+        purpose = charging_profile.get('charging_profile_purpose') if isinstance(charging_profile, dict) else None
+        if purpose == 'ChargingStationExternalConstraints':
+            return call_result.SetChargingProfile(status=ChargingProfileStatusEnumType.rejected,
+                                                  status_info={'reason_code': 'UnsupportedPurpose'})
+        return call_result.SetChargingProfile(status=self._set_charging_profile_response_status)
 
     # The handlers of these requests are in the test files, in subclasses: their signals too are
     # set once the answer has been sent.

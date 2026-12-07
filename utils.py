@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 import uuid
 import re
 import sys
+import time
 import websockets
 from websockets.exceptions import InvalidHandshake
 from websockets.legacy.client import WebSocketClientProtocol
@@ -120,15 +121,17 @@ def _remove_nones(data, depth=0):
     return data
 
 def build_default_ssl_context():
-    """Build an SSL context for wss:// connections using TLS_CA_CERT env var.
+    """Build an SSL context for wss:// connections using TLS_CA_CERT env var: the station verifies the CSMS's
+    certificate against it (A00.FR.308) and checks that it is the certificate of the host it connects to
+    (A00.FR.309: "The Charging Station SHALL verify that the commonName matches the CSMS's FQDN").
     Falls back to no cert verification for local dev when TLS_CA_CERT is unset."""
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ca_cert = os.environ.get('TLS_CA_CERT')
     if ca_cert:
         ctx.load_verify_locations(_resolve_path(ca_cert))
     else:
+        ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-    ctx.check_hostname = False
     return ctx
 
 
@@ -281,13 +284,15 @@ def save_cert_chain_to_temp(cert_chain_pem):
 # The certificates that tests have the CSMS send, as the test cases name them: "<The configured certificate of the
 # specified certificateType>", and the configured signingCertificate and signature of a firmware update. OCPP requires
 # a PEM encoded X.509 certificate in all of them (OCPP 2.0.1 Part 2; the 1.6 security whitepaper). The CSMS root
-# certificate (OCPP 1.6: Central System root certificate) is certs/ca.pem, which issued the CSMS's server certificate,
-# and the V2G root certificate is certs/v2g_root_ca.pem. The other root certificates, and a firmware signing certificate
-# issued by the Manufacturer root certificate, are made for the test run.
+# certificate (OCPP 1.6: Central System root certificate) is the one that issued the CSMS's server certificate, which the
+# station verifies it with (TLS_CA_CERT, default certs/ca.pem), and the V2G root certificate is the root of the
+# configured V2G certificate chain (CONFIGURED_V2G_ROOT_CERT, default certs/v2g_root_ca.pem). The other root
+# certificates, and a firmware signing certificate issued by the Manufacturer root certificate, are made for the test
+# run. Setting -> default file, by certificateType:
 _ROOT_CERTIFICATE_FILES = {
-    'CSMSRootCertificate': 'certs/ca.pem',
-    'CentralSystemRootCertificate': 'certs/ca.pem',
-    'V2GRootCertificate': 'certs/v2g_root_ca.pem',
+    'CSMSRootCertificate': ('TLS_CA_CERT', 'certs/ca.pem'),
+    'CentralSystemRootCertificate': ('TLS_CA_CERT', 'certs/ca.pem'),
+    'V2GRootCertificate': ('CONFIGURED_V2G_ROOT_CERT', 'certs/v2g_root_ca.pem'),
 }
 _GENERATED_ROOT_CERTIFICATES = {
     'ManufacturerRootCertificate': 'TZI OCTT Manufacturer Root CA',
@@ -352,7 +357,8 @@ def configured_certificate(certificate_type):
     """<The configured certificate of the specified certificateType>: a PEM encoded X.509 root certificate."""
     if certificate_type in _ROOT_CERTIFICATE_FILES:
         from cryptography import x509
-        with open(_resolve_path(_ROOT_CERTIFICATE_FILES[certificate_type]), 'rb') as f:
+        setting, default = _ROOT_CERTIFICATE_FILES[certificate_type]
+        with open(_resolve_path(os.environ.get(setting) or default), 'rb') as f:
             return _pem(x509.load_pem_x509_certificate(f.read()))
     return _pem(_generated_root(certificate_type)[0])
 
@@ -424,6 +430,104 @@ def same_certificate(pem, expected_pem):
         return False
 
 
+# The V2G certificate chain that the Test System reports as installed (certificateType V2GCertificateChain): a
+# certificate, the sub-CA certificate that issued it, and the V2G root certificate (the chain of 2.1/certificates.py).
+_V2G_CHAIN_FILES = ('certs/contract_leaf.pem', 'certs/contract_sub_ca.pem', 'certs/v2g_root_ca.pem')
+_HASH_ALGORITHMS = ('SHA256', 'SHA384', 'SHA512')
+
+
+def certificate_hash_data(certificate_pem, issuer_pem, hash_algorithm='SHA256'):
+    """The CertificateHashDataType of a certificate (snake_case keys, as the station sends it): hashAlgorithm,
+    issuerNameHash ("The hash of the issuer's distinguished name (DN), that must be calculated over the DER encoding
+    of the issuer's name field in the certificate being checked"), issuerKeyHash ("The hash of the DER encoded public
+    key: the value (excluding tag and length) of the subject public key field in the issuer's certificate") and
+    serialNumber ("The string representation of the hexadecimal value of the serial number without the prefix "0x"
+    and without leading zeroes"). hash_algorithm: SHA256, SHA384 or SHA512 (HashAlgorithmEnumType)."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.x509 import ocsp
+    assert hash_algorithm in _HASH_ALGORITHMS, f"hashAlgorithm is one of {_HASH_ALGORITHMS}, not {hash_algorithm}"
+    certificate = x509.load_pem_x509_certificate(certificate_pem.encode())
+    issuer = x509.load_pem_x509_certificate(issuer_pem.encode())
+    request = ocsp.OCSPRequestBuilder().add_certificate(
+        certificate, issuer, getattr(hashes, hash_algorithm)()).build()
+    return {
+        'hash_algorithm': hash_algorithm,
+        'issuer_name_hash': request.issuer_name_hash.hex(),
+        'issuer_key_hash': request.issuer_key_hash.hex(),
+        'serial_number': format(certificate.serial_number, 'X'),
+    }
+
+
+def certificate_hash_data_chain(certificate_type, hash_algorithm='SHA256'):
+    """The CertificateHashDataChainType (snake_case keys) that the Test System reports for its installed certificate
+    of a certificateType: "<HashData from the configured certificate of the specified certificateType>" (reusable
+    state GetInstalledCertificates), hashed with `hash_algorithm`. A root certificate (configured_certificate) is its
+    own issuer. For V2GCertificateChain it is the V2G certificate with its sub-CA certificate as child certificate
+    (M03.FR.05)."""
+    if certificate_type == 'V2GCertificateChain':
+        leaf, sub_ca, root = (_read_text(path) for path in _V2G_CHAIN_FILES)
+        return {
+            'certificate_type': certificate_type,
+            'certificate_hash_data': certificate_hash_data(leaf, sub_ca, hash_algorithm),
+            'child_certificate_hash_data': [certificate_hash_data(sub_ca, root, hash_algorithm)],
+        }
+    root = configured_certificate(certificate_type)
+    return {
+        'certificate_type': certificate_type,
+        'certificate_hash_data': certificate_hash_data(root, root, hash_algorithm),
+    }
+
+
+def _read_text(path):
+    with open(_resolve_path(path)) as f:
+        return f.read()
+
+
+def validate_signed_certificate(certificate_chain, private_key, root_certificate_path,
+                                sub_ca_certificate_paths=()):
+    """Checks the certificateChain of a CertificateSignedRequest: "<Certificate generated from the received CSR ...
+    and signed by the configured CSMS Root certificate>" (reusable state RenewChargingStationCertificate). Its first
+    certificate is for the key of the station's CSR (private_key: the key the CSR was made with), and it is signed by
+    the root certificate: directly, or through sub-CA certificates, the ones that follow it in the chain and the
+    configured ones (sub_ca_certificate_paths). Returns the certificates of the chain. The same check as
+    validate_signed_certificate of 2.1/security.py."""
+    import pytest
+    from cryptography import x509
+
+    try:
+        certificates = x509.load_pem_x509_certificates(certificate_chain.encode())
+    except ValueError as error:
+        pytest.fail(f"certificateChain is not a chain of PEM encoded X.509 certificates: {error}")
+    root = x509.load_pem_x509_certificate(_read_text(root_certificate_path).encode())
+
+    certificate = certificates[0]
+    assert certificate.public_key().public_numbers() == private_key.public_key().public_numbers(), \
+        "The certificate is not generated from the CSR of the SignCertificateRequest: " \
+        "its public key is not the key of the CSR"
+
+    # Walk up from the certificate to the configured root.
+    issuers = (certificates[1:]
+               + [x509.load_pem_x509_certificate(_read_text(path).encode()) for path in sub_ca_certificate_paths]
+               + [root])
+    for _ in range(len(issuers)):
+        for issuer in issuers:
+            try:
+                certificate.verify_directly_issued_by(issuer)
+            except Exception:
+                continue
+            if issuer == root:
+                return certificates
+            certificate = issuer
+            break
+        else:
+            break
+    pytest.fail(
+        f"The certificate chain is not signed by the configured root certificate "
+        f"({root.subject.rfc4514_string()}); the certificate "
+        f"{certificate.subject.rfc4514_string()} is issued by {certificate.issuer.rfc4514_string()}")
+
+
 class LocalHTTPServer(HTTPServer):
     """An HTTPServer for the mock services of the Test System.
 
@@ -444,6 +548,17 @@ _OCPP_MESSAGE_TYPE = re.compile(r'\s*\[\s*(\d+)')
 # it takes. A test ends them at its end (StopsWhenQuiet.stop_when_quiet), or close_station_connections() does after
 # a test that failed before its end.
 _open_transactions = {}
+# The IDs of the transactions that the test stations have ended, by station ID: an event that a station sends after
+# the Ended event of its transaction (a queued event, as in TC_E_31) does not open it again.
+_ended_transactions = {}
+# The state of each connector as the test stations last reported it, in a StatusNotificationRequest or in a
+# NotifyEventRequest of its AvailabilityState (OCPP 2.0.1 and 2.1), by station ID: (evse ID, connector ID) -> status.
+# At the end of a test, the station reports the connectors that it left in another status than Available as Available
+# (StationConnection.report_connectors_available).
+_connector_status = {}
+# When each test station's last connection to the CSMS closed (time.monotonic()), by station ID. A connection that the
+# CSMS is to refuse comes a reconnection back-off after that (connect_station).
+_last_closed = {}
 
 
 def _ocpp_message_type(message):
@@ -452,8 +567,8 @@ def _ocpp_message_type(message):
     return int(match.group(1)) if match else None
 
 
-# The OCPP message log of the station classes (pytest --log-messages): end_open_transactions writes its messages
-# to it too, in the same form.
+# The OCPP message log of the station classes (pytest --log-messages): the requests of the end of a test
+# (end_open_transactions, report_connectors_available) and their answers go to it too, in the same form.
 _LOG_MESSAGES = '--log-messages' in sys.argv
 _MESSAGE_TYPE_NAMES = {2: 'CALL', 3: 'CALL_RESULT', 4: 'CALL_ERROR'}
 
@@ -501,19 +616,29 @@ class StationConnection(WebSocketClientProtocol):
     """The WebSocket connection of a test station. It keeps count of the station's OCPP traffic: when the station last
     received or sent a message, and how many requests (CALLs) of the CSMS it has not answered yet. It also notes the
     transactions that the station starts and ends (_open_transactions), so that a test can end the ones its scenario
-    leaves running (end_open_transactions)."""
+    leaves running (end_open_transactions), and the state of each connector that the station reports
+    (_connector_status), so that a test can report the connectors it leaves Occupied as Available
+    (report_connectors_available)."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.last_traffic = 0.0  # event loop time
         self.unanswered_calls = 0
         self._starts = {}      # message ID of an OCPP 1.6 StartTransaction.req -> its payload
-        self._own_calls = {}   # message ID of a request of end_open_transactions -> the future of its answer
+        self._own_calls = {}   # message ID of a request of the end of a test -> the future of its answer
+        # The station object on this connection, which sets itself here when it has the builders of the requests
+        # that report a connector's state (connector_status_requests: the OCPP 2.0.1 station)
+        self.station = None
 
     @property
     def station_id(self):
         """The station ID: the last part of the path of the connection's URL."""
         return (getattr(self, 'path', None) or '').rstrip('/').rsplit('/', 1)[-1] or None
+
+    def connection_lost(self, exc):
+        if self.station_id:
+            _last_closed[self.station_id] = time.monotonic()
+        super().connection_lost(exc)
 
     async def recv(self):
         while True:
@@ -545,7 +670,8 @@ class StationConnection(WebSocketClientProtocol):
         self.last_traffic = asyncio.get_running_loop().time()
 
     def _note_request(self, message):
-        """Notes the transactions that a request of the station starts, ends, or reports a meter value of."""
+        """Notes the transactions that a request of the station starts, ends, or reports a meter value of, and the
+        state of the connectors that it reports."""
         parsed = _ocpp_message(message)
         if not parsed or len(parsed) < 4 or not isinstance(parsed[3], dict):
             return
@@ -563,15 +689,29 @@ class StationConnection(WebSocketClientProtocol):
                         transactions[payload['transactionId']]['meter'] = wh
         elif action == 'TransactionEvent':
             transaction_id = (payload.get('transactionInfo') or {}).get('transactionId')
-            if transaction_id is None:
+            ended = _ended_transactions.setdefault(self.station_id, set())
+            if transaction_id is None or transaction_id in ended:
                 return
             if payload.get('eventType') == 'Ended':
                 transactions.pop(transaction_id, None)
+                ended.add(transaction_id)
                 return
             transaction = transactions.setdefault(transaction_id, {'version': '2', 'seq_no': -1})
             transaction['seq_no'] = max(transaction['seq_no'], payload.get('seqNo', -1))
             if payload.get('evse'):
                 transaction.setdefault('evse', payload['evse'])
+        elif action == 'StatusNotification' and 'evseId' in payload:  # OCPP 2.0.1 and 2.1
+            self._note_connector_status(payload['evseId'], payload.get('connectorId'), payload.get('connectorStatus'))
+        elif action == 'NotifyEvent':
+            for event in payload.get('eventData') or []:
+                component, variable = event.get('component') or {}, event.get('variable') or {}
+                evse = component.get('evse') or {}
+                if (component.get('name') == 'Connector' and variable.get('name') == 'AvailabilityState'
+                        and 'id' in evse and 'connectorId' in evse):
+                    self._note_connector_status(evse['id'], evse['connectorId'], event.get('actualValue'))
+
+    def _note_connector_status(self, evse_id, connector_id, status):
+        _connector_status.setdefault(self.station_id, {})[(evse_id, connector_id)] = status
 
     async def end_open_transactions(self, timeout=5):
         """Ends the transactions that the station has started and not ended, as when the driver unplugs: a
@@ -597,26 +737,67 @@ class StationConnection(WebSocketClientProtocol):
                     'transactionInfo': {'transactionId': transaction_id, 'stoppedReason': 'EVDisconnected'}}
                 if transaction.get('evse'):
                     payload['evse'] = transaction['evse']
-            message_id = str(uuid.uuid4())
-            answer = asyncio.get_running_loop().create_future()
-            self._own_calls[message_id] = answer
             logging.info(f"{self.station_id}: ending transaction {transaction_id}, which the test left running")
             try:
-                _log_ocpp_message('\nCP  >>> (end of test)', [2, message_id, action, payload])
-                await self.send(json.dumps([2, message_id, action, payload]))
-                result = await asyncio.wait_for(answer, timeout)
-                _log_ocpp_message('\nCSMS >>> (end of test)', result)
-                if result[0] == 4:
-                    logging.warning(f"{self.station_id}: the CSMS refused to end transaction {transaction_id}: "
-                                    f"{result[2:4]}")
-            except asyncio.TimeoutError:
-                logging.warning(f"{self.station_id}: no answer within {timeout} s to the end of transaction "
-                                f"{transaction_id}")
-            except Exception as error:
-                logging.warning(f"{self.station_id}: ending transaction {transaction_id} failed: {error!r}")
+                await self._send_end_of_test_request(action, payload, timeout,
+                                                     f"the end of transaction {transaction_id}")
             finally:
-                self._own_calls.pop(message_id, None)
                 transactions.pop(transaction_id, None)
+                _ended_transactions.setdefault(self.station_id, set()).add(transaction_id)
+
+    def connectors_left_occupied(self):
+        """The connectors, (evse ID, connector ID), that the station last reported in a status other than Available
+        (Occupied, Reserved, Unavailable, Faulted), when its station object has the builders to report them Available
+        (connector_status_requests) and is not about to reboot: a station that stops its connection to reboot keeps its
+        EVs connected, and reports its connectors after the boot."""
+        station = self.station
+        if getattr(station, 'connector_status_requests', None) is None or getattr(station, 'rebooting', bool)():
+            return []
+        return [connector for connector, status in (_connector_status.get(self.station_id) or {}).items()
+                if status != 'Available']
+
+    async def report_connectors_available(self, timeout=5):
+        """Reports each connector that the station left in another status than Available (Occupied, Reserved,
+        Unavailable, Faulted) as Available, as the next test's boot used to: with the
+        requests that the station's own builders make (connector_status_requests: a StatusNotificationRequest and a
+        NotifyEventRequest of the AvailabilityState, OCPP 2.0.1). The tests do not boot the station, so a CSMS would
+        otherwise keep that status into the next test. A station object without these builders (OCPP 1.6
+        and 2.1) reports nothing. As end_open_transactions does, it gets the answers from the station's message loop,
+        and the requests and answers are in the OCPP message log, marked "(end of test)"."""
+        for evse_id, connector_id in self.connectors_left_occupied():
+            if not self.open:
+                return
+            logging.info(f"{self.station_id}: reporting connector {connector_id} of EVSE {evse_id}, which the test "
+                         f"left {_connector_status[self.station_id][(evse_id, connector_id)]}, as Available")
+            try:
+                requests = await self.station.connector_status_requests('Available', evse_id, connector_id)
+            except Exception as error:
+                logging.warning(f"{self.station_id}: no requests for connector {connector_id} of EVSE {evse_id}: "
+                                f"{error!r}")
+                continue
+            for action, payload in requests:
+                await self._send_end_of_test_request(
+                    action, payload, timeout, f"the {action}Request for connector {connector_id} of EVSE {evse_id}")
+
+    async def _send_end_of_test_request(self, action, payload, timeout, what):
+        """Sends a request of the end of a test (end_open_transactions, report_connectors_available) and waits up to
+        `timeout` seconds for the answer, which recv() hands over. A refusal, no answer or an error is logged."""
+        message_id = str(uuid.uuid4())
+        answer = asyncio.get_running_loop().create_future()
+        self._own_calls[message_id] = answer
+        try:
+            _log_ocpp_message('\nCP  >>> (end of test)', [2, message_id, action, payload])
+            await self.send(json.dumps([2, message_id, action, payload]))
+            result = await asyncio.wait_for(answer, timeout)
+            _log_ocpp_message('\nCSMS >>> (end of test)', result)
+            if result[0] == 4:
+                logging.warning(f"{self.station_id}: the CSMS refused {what}: {result[2:4]}")
+        except asyncio.TimeoutError:
+            logging.warning(f"{self.station_id}: no answer within {timeout} s to {what}")
+        except Exception as error:
+            logging.warning(f"{self.station_id}: {what} failed: {error!r}")
+        finally:
+            self._own_calls.pop(message_id, None)
 
     async def wait_until_quiet(self, message_loop, quiet=None, max_wait=None):
         """Returns once the station has answered every request of the CSMS and nothing has come in or gone out for
@@ -644,7 +825,8 @@ class StopsWhenQuiet:
 
     async def stop_when_quiet(self, message_loop):
         """Stops the station's message loop, the task of its start(), at the end of a test: it first ends the
-        transactions that the test left running (StationConnection.end_open_transactions), and then waits until the
+        transactions that the test left running (StationConnection.end_open_transactions) and reports the connectors
+        that it left in another status than Available as Available (StationConnection.report_connectors_available), and then waits until the
         CSMS has gone quiet (StationConnection.wait_until_quiet). Cancelling the task right away would leave a
         request that the CSMS sends right after the station's last message unanswered, and a CSMS that waits for that
         answer holds back its requests to the station's next connection, in the next test."""
@@ -652,6 +834,7 @@ class StopsWhenQuiet:
         if isinstance(connection, StationConnection):
             if connection.open and not message_loop.done():
                 await connection.end_open_transactions()
+                await connection.report_connectors_available()
             await connection.wait_until_quiet(message_loop)
         message_loop.cancel()
 
@@ -732,10 +915,18 @@ async def connect_station(uri, attempts=None, **kwargs):
     twice as long after every attempt, at most `attempts` times in all (default CSMS_CONNECT_ATTEMPTS). A test that
     checks that the CSMS refuses the connection passes attempts=1. A TLS error is not retried.
 
+    Such a connection, which the CSMS is to refuse, comes at least CSMS_CONNECT_BACKOFF seconds after the station's
+    previous connection closed, as a Charging Station reconnects after a back-off (Part 4, 5.4). The CSMS has then let
+    go of the previous connection, so that it does not refuse this one only because the station is still connected.
+
     close_station_connections() closes the connection at the end of the test."""
     attempts = int(os.environ.get('CSMS_CONNECT_ATTEMPTS', '4')) if attempts is None else attempts
     backoff = float(os.environ.get('CSMS_CONNECT_BACKOFF', '0.5'))
     kwargs.setdefault('create_protocol', StationConnection)
+    if attempts == 1:
+        closed = _last_closed.get(urlparse(uri).path.rstrip('/').rsplit('/', 1)[-1])
+        if closed is not None and time.monotonic() - closed < backoff:
+            await asyncio.sleep(backoff - (time.monotonic() - closed))
     for attempt in range(1, attempts + 1):
         try:
             connection = await websockets.connect(uri, **kwargs)
@@ -751,15 +942,23 @@ async def connect_station(uri, attempts=None, **kwargs):
             return connection
 
 
+def station_transactions(station_id):
+    """The transactions of a test station in this test, as its connections noted them from the requests it sent, also
+    over an earlier connection: (the IDs of those it has started and not ended, the IDs of those it has ended)."""
+    return set(_open_transactions.get(station_id) or {}), set(_ended_transactions.get(station_id) or ())
+
+
 async def close_station_connection(connection):
     """Closes a station's connection at the end of a test. A test that failed before its end has not ended the
-    transactions it started: they are ended first, while its station may still be answering, and the CSMS gets a
-    moment to go quiet. The fixtures that open a connection for a test close it with this; their teardown comes
-    before that of the autouse fixture that calls close_station_connections()."""
+    transactions it started, nor reported the connectors it left in another status as Available: that is done first, while its
+    station may still be answering, and the CSMS gets a moment to go quiet. The fixtures that open a connection for a
+    test close it with this; their teardown comes before that of the autouse fixture that calls
+    close_station_connections()."""
     try:
         if (isinstance(connection, StationConnection) and connection.open
-                and _open_transactions.get(connection.station_id)):
+                and (_open_transactions.get(connection.station_id) or connection.connectors_left_occupied())):
             await connection.end_open_transactions(timeout=2)
+            await connection.report_connectors_available(timeout=2)
             await connection.wait_until_quiet(None, max_wait=2)
         await connection.close()
     except Exception as error:
@@ -773,6 +972,8 @@ async def close_station_connections():
     while _station_connections:
         await close_station_connection(_station_connections.pop())
     _open_transactions.clear()
+    _ended_transactions.clear()
+    _connector_status.clear()
 
 
 async def finish_manual_action(task, timeout=None):
