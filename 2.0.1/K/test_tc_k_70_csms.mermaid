@@ -1,20 +1,22 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_70_CSMS
-    Note over CS,CSMS: Set Charging Profile - Multiple Profiles
+    Note over CS,CSMS: TC_K_70 - Set Charging Profile - Multiple Profiles
+    Note over CS,CSMS: Use case: n/a | Requirements: n/a
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted (State is not Authorized, so Authorized first)
 
-    Note over CS,CSMS: Reusable State: EnergyTransferStarted
-
-    CSMS->>CS: 1. SetChargingProfileRequest
-    Note left of CSMS: chargingProfilePurpose = TxDefaultProfile<br/>chargingProfileKind = Absolute or Recurring<br/>chargingSchedule.startSchedule = <Not omitted>
-
-    CS-->>CSMS: 2. SetChargingProfileResponse
-    Note right of CS: status = Accepted
-
-    CSMS->>CS: 3. SetChargingProfileRequest
-    Note left of CSMS: chargingProfile.id = <different id from step 1><br/>chargingProfilePurpose = ChargingStationMaxProfile<br/>chargingProfileKind = Absolute<br/>chargingSchedule.startSchedule = <Not omitted>
-
-    CS-->>CSMS: 4. SetChargingProfileResponse
-    Note right of CS: status = Accepted
+    Note over CS,CSMS: Manual Action (trigger API: call/SetChargingProfile)
+    Note over CS,CSMS: It asks for a TxDefaultProfile, Absolute, for <Configured evseId>, limit 6.0 or 6000.0
+    CSMS->>CS: 1. SetChargingProfileRequest [chargingProfilePurpose=TxDefaultProfile]
+    Note over CS,CSMS: Validation (step 1): chargingProfilePurpose TxDefaultProfile, chargingProfileKind Absolute or Recurring
+    Note over CS,CSMS: Validation (step 1): startSchedule not omitted, recurrencyKind not omitted if Recurring
+    CS-->>CSMS: 2. SetChargingProfileResponse [status=Accepted]
+    Note over CS,CSMS: Manual Action (trigger API: call/SetChargingProfile)
+    Note over CS,CSMS: It asks for a ChargingStationMaxProfile, Absolute, for evseId 0, with another id, limit 8.0 or 8000.0
+    CSMS->>CS: 3. SetChargingProfileRequest [chargingProfilePurpose=ChargingStationMaxProfile]
+    Note over CS,CSMS: Validation (step 3): chargingProfile.id other than at step 1, chargingProfilePurpose ChargingStationMaxProfile
+    Note over CS,CSMS: Validation (step 3): chargingProfileKind Absolute, startSchedule not omitted
+    CS-->>CSMS: 4. SetChargingProfileResponse [status=Accepted]
+    Note over CS,CSMS: Validation (steps 1 and 3): the received profiles comply with the requirements of Part 2 (K01)
+    Note over CS,CSMS: Validation (steps 1 and 3): general tool rules (startPeriods ascending, phaseToUse only with numberPhases 1)

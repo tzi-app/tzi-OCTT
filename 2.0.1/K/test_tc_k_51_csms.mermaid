@@ -1,18 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_51_CSMS
-    Note over CS,CSMS: Reset / release external charging limit - With ongoing transaction
+    Note over CS,CSMS: TC_K_51 - EMS Control - Reset / release external charging limit - With ongoing transaction
+    Note over CS,CSMS: Use case: K13 | Requirements: N/a
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted (State is not Authorized, so Authorized first)
 
-    Note over CS,CSMS: Reusable State: EnergyTransferStarted
-
-    CS->>CSMS: 1. ClearedChargingLimitRequest
-    Note right of CS: chargingLimitSource = EMS
-
+    CS->>CSMS: 1. ClearedChargingLimitRequest [chargingLimitSource=EMS]
     CSMS-->>CS: 2. ClearedChargingLimitResponse
-
-    CS->>CSMS: 3. TransactionEventRequest
-    Note right of CS: eventType = Updated<br/>triggerReason = ChargingRateChanged
-
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Updated, triggerReason=ChargingRateChanged, chargingState=Charging]
     CSMS-->>CS: 4. TransactionEventResponse

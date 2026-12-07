@@ -1,14 +1,16 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_60_CSMS
-    Note over CS,CSMS: Set Charging Profile - TxProfile with<br/>ongoing transaction on the specified EVSE
+    Note over CS,CSMS: TC_K_60 - Set Charging Profile - TxProfile with ongoing transaction on the specified EVSE
+    Note over CS,CSMS: Use case: K01 | Requirements: K01.FR.03, K01.FR.31
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted (State is not Authorized, so Authorized first)
 
-    Note over CS,CSMS: Reusable State: EnergyTransferStarted
-
+    Note over CS,CSMS: Manual Action (trigger API: call/SetChargingProfile)
+    Note over CS,CSMS: It asks for a Relative TxProfile for <Configured evseId> and the ongoing transaction, limit 7.0 or 7000.0
     CSMS->>CS: 1. SetChargingProfileRequest
-    Note left of CSMS: chargingProfilePurpose = TxProfile<br/>evseId = <Configured evseId><br/>transactionId = <Generated transactionId><br/>chargingProfileKind = Relative OR Absolute<br/>If Relative: startSchedule = omitted<br/>If Absolute: startSchedule = <Not omitted>
-
-    CS-->>CSMS: 2. SetChargingProfileResponse
-    Note right of CS: status = Accepted
+    Note over CS,CSMS: Validation (step 1): chargingProfilePurpose TxProfile, evseId <Configured evseId>, transactionId <Generated transactionId>
+    Note over CS,CSMS: Validation (step 1): chargingProfileKind Relative or Absolute, startSchedule omitted if Relative, not omitted if Absolute
+    Note over CS,CSMS: Validation (step 1): the received profile complies with the requirements of Part 2 (K01)
+    Note over CS,CSMS: Validation (step 1): general tool rules (startPeriods ascending, phaseToUse only with numberPhases 1)
+    CS-->>CSMS: 2. SetChargingProfileResponse [status=Accepted]

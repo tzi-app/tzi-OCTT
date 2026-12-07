@@ -1,85 +1,115 @@
 """
-TC_K_15 - Set Charging Profile - Not Supported
-Use case: K01 | Requirements: N/a
-System under test: CSMS
+Test case name      Set Charging Profile - Not Supported
+Test case Id        TC_K_15_CSMS
+Use case Id(s)      K01
+Requirement(s)      N/a
+System under test   CSMS
 
-Description:
-    To verify if the CSMS is able to send a Profile, while the charging station does not support
-    chargingprofiles, and read the response as described at the OCPP specification.
+Description         To enable the CSMS to influence the charging power or current drawn from a specific EVSE or the
+                    entire Charging Station over a period of time. The CSMS sends a SetChargingProfileRequest to the
+                    Charging Station to influence the power or current drawn by EVs. The CSMS calculates a
+                    ChargingSchedule to stay within certain limits, which MAY be imposed by any external system.
+Purpose             To verify if the CSMS is able to send a Profile, while the charging station does not support
+                    chargingprofiles, and read the response as described at the OCPP specification.
+Prerequisite(s)     N/a
 
-Main:
-    1. The CSMS sends a SetChargingProfileRequest
-    2. The OCTT responds with RPC Framework: CALLERROR: NotSupported.
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Tool validations:
-    * Step 1: Message SetChargingProfileRequest
-      - evseId <Configured evseId> AND
-      - chargingProfile.stackLevel <Configured stackLevel> AND
-      - chargingProfile.chargingProfilePurpose TxDefaultProfile AND
-      - chargingProfile.chargingProfileKind Absolute AND
-      - chargingProfile.chargingSchedule.startSchedule <Not omitted> AND
-      - chargingProfile.chargingSchedule.chargingRateUnit <Configured ChargingRateUnit> AND
-      - chargingProfile.chargingSchedule.chargingSchedulePeriod.startPeriod 0 AND
-      - chargingProfile.chargingSchedule.duration <Configured duration> AND
-      - chargingProfile.chargingSchedule.chargingSchedulePeriod.limit 6.0 or 6000.0 AND
-      - chargingProfile.chargingSchedule.chargingSchedulePeriod.numberPhases <Configured numberPhases>
+Main (Test scenario)
+1. The CSMS sends a SetChargingProfileRequest with:
+   evseId <Configured evseId> AND
+   chargingProfile.stackLevel <Configured stackLevel> AND
+   chargingProfile.chargingProfilePurpose TxDefaultProfile AND
+   chargingProfile.chargingProfileKind Absolute AND
+   chargingProfile.chargingSchedule.startSchedule <Not omitted> AND
+   chargingProfile.chargingSchedule.chargingRateUnit <Configured ChargingRateUnit> AND
+   chargingProfile.chargingSchedule.chargingSchedulePeriod.startPeriod 0 AND
+   chargingProfile.chargingSchedule.duration <Configured duration>
+   chargingProfile.chargingSchedule.chargingSchedulePeriod.limit 6.0 or 6000.0 AND
+   chargingProfile.chargingSchedule.chargingSchedulePeriod.numberPhases <Configured numberPhases> where <Configured
+       numberPhases> not 3 OR
+   chargingProfile.chargingSchedule.chargingSchedulePeriod.numberPhases <Configured numberPhases> or <omit> where
+       <Configured numberPhases> 3
+2. The Test System responds with RPC Framework: CALLERROR: NotSupported.
 
-Note: This test requires the mock CP to respond with a CALLERROR NotSupported. Since the ocpp library
-handles this as an exception, the handler raises an error that maps to NotSupported.
+Tool validations
+* Step 1:
+    Message SetChargingProfileRequest
+    evseId <Configured evseId> AND
+    chargingProfile.stackLevel <Configured stackLevel> AND
+    chargingProfile.chargingProfilePurpose TxDefaultProfile AND
+    chargingProfile.chargingProfileKind Absolute AND
+    chargingProfile.chargingSchedule.startSchedule <Not omitted> AND
+    chargingProfile.chargingSchedule.chargingRateUnit <Configured ChargingRateUnit> AND
+    chargingProfile.chargingSchedule.chargingSchedulePeriod.startPeriod 0 AND
+    chargingProfile.chargingSchedule.duration <Configured duration>
+    chargingProfile.chargingSchedule.chargingSchedulePeriod.limit 6.0 or 6000.0 AND
+    chargingProfile.chargingSchedule.chargingSchedulePeriod.numberPhases <Configured numberPhases>
+
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Following the specification: where <Configured numberPhases> is 3, numberPhases may also be omitted, as step 1 has
+it: a Charging Station takes an omitted numberPhases as 3 on an AC EVSE (K01.FR.49). The tool validation of step 1
+requires <Configured numberPhases>.
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                          - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1                      - the address of the CSMS for security profile 1, the station's profile
+                                            (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                           - the CA certificate that the CSMS's server certificate is verified against,
+                                            at a wss:// address (default certs/ca.pem)
+    CP201_SP1                             - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD                - the station's Basic Auth password (default test1234test1234)
+    CONFIGURED_EVSE_ID                    - <Configured evseId> (default 1)
+    CONFIGURED_CHARGING_PROFILE_ID        - the id of the charging profile that the CSMS is asked for (default 1)
+    CONFIGURED_STACK_LEVEL                - <Configured stackLevel> (default 0)
+    CONFIGURED_CHARGING_RATE_UNIT         - <Configured ChargingRateUnit> (default A)
+    CONFIGURED_CHARGING_SCHEDULE_DURATION - <Configured duration>, in seconds (default 300)
+    CONFIGURED_NUMBER_PHASES              - <Configured numberPhases> (default 3)
 """
 import asyncio
 import logging
 import os
 import sys
 import time
-from datetime import datetime, timedelta, timezone
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ocpp.routing import on
-from ocpp.v201.enums import (
-    Action,
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    ChargingProfilePurposeEnumType,
-    ChargingProfileKindEnumType,
-)
 from ocpp.exceptions import NotSupportedError
+from ocpp.routing import on
+from ocpp.v201.enums import Action
 
-from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, iso_timestamp, connect_station, finish_manual_action
-from utils import station_url
+from smart_charging import charging_profile, validate_profile, validate_schedule
 from trigger import send_call
+from tzi_charge_point import TziChargePoint
+from utils import build_default_ssl_context, connect_station, get_basic_auth_headers, station_url
 
 logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
-CONFIGURED_NUMBER_PHASES = int(os.environ['CONFIGURED_NUMBER_PHASES'])
 
 
-class SmartChargingMockCP(TziChargePoint):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._received_set_charging_profile = asyncio.Event()
-        self._set_charging_profile_data = None
+class SmartChargingNotSupportedCP(TziChargePoint):
+    """A Charging Station without smart charging: it answers a SetChargingProfileRequest with CALLERROR NotSupported
+    (K01.FR.29)."""
 
     @on(Action.set_charging_profile)
     async def on_set_charging_profile(self, evse_id, charging_profile, **kwargs):
-        logging.info(f"Received SetChargingProfileRequest: evse_id={evse_id}")
-        self._set_charging_profile_data = {
-            'evse_id': evse_id,
-            'charging_profile': charging_profile,
-        }
+        logging.info(f"Received SetChargingProfileRequest: evse_id={evse_id}, charging_profile={charging_profile}")
+        self._set_charging_profile_data = {'evse_id': evse_id, 'charging_profile': charging_profile}
+        # Set once the CALLERROR has been sent (TziChargePoint._send)
         self.signal_after_answer(self._received_set_charging_profile)
-        raise NotSupportedError(
-            description="Charging profiles not supported by this Charging Station"
-        )
+        raise NotSupportedError(description="Smart charging is not supported by this Charging Station")
 
 
 @pytest.mark.asyncio
@@ -90,126 +120,30 @@ async def test_tc_k_15():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
+    ws = await connect_station(uri=uri, subprotocols=['ocpp2.0.1'], extra_headers=headers, ssl=ssl_ctx)
     time.sleep(0.5)
 
-    cp = SmartChargingMockCP(cp_id, ws)
+    cp = SmartChargingNotSupportedCP(cp_id, ws)
     start_task = asyncio.create_task(cp.start())
 
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. The CSMS sends a SetChargingProfileRequest with: evseId <Configured evseId>, a TxDefaultProfile ...
+    # 2. The Test System responds with RPC Framework: CALLERROR: NotSupported.
+    await cp.wait_for_request(cp._received_set_charging_profile, send_call(cp_id, 'SetChargingProfile', {
+        'evseId': EVSE_ID,
+        'chargingProfile': charging_profile('TxDefaultProfile', 'Absolute', 6),
+    }))
+    request = cp._set_charging_profile_data
+    profile = request['charging_profile']
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
+    # Tool validations step 1: evseId <Configured evseId>, stackLevel <Configured stackLevel>, chargingProfilePurpose
+    # TxDefaultProfile, chargingProfileKind Absolute (with the general tool rules)
+    validate_profile(request, evse_id=EVSE_ID, purpose='TxDefaultProfile', kind='Absolute')
+    # The chargingSchedule (one: K01.FR.34): startSchedule <Not omitted>, chargingRateUnit <Configured
+    # ChargingRateUnit>, chargingSchedulePeriod.startPeriod 0, duration <Configured duration>, limit 6.0 or 6000.0,
+    # numberPhases <Configured numberPhases> (or omitted where <Configured numberPhases> is 3: K01.FR.49)
+    assert len(profile['charging_schedule']) == 1, \
+        f"Expected one chargingSchedule (K01.FR.34), got {len(profile['charging_schedule'])}"
+    validate_schedule(profile['charging_schedule'][0], amperes=6, start_schedule=True, duration=True)
 
-    # Trigger CSMS to send SetChargingProfileRequest
-    now = datetime.now(timezone.utc)
-    schedule_duration = 3600
-
-    async def trigger_action():
-        await asyncio.sleep(1)
-        await send_call(cp_id, "SetChargingProfile", {
-            "evseId": EVSE_ID,
-            "chargingProfile": {
-                "id": 1,
-                "stackLevel": 0,
-                "chargingProfilePurpose": "TxDefaultProfile",
-                "chargingProfileKind": "Absolute",
-                "validFrom": iso_timestamp(now),
-                "validTo": iso_timestamp(now + timedelta(seconds=schedule_duration)),
-                "chargingSchedule": [{
-                    "id": 1,
-                    "startSchedule": iso_timestamp(now),
-                    "chargingRateUnit": "A",
-                    "duration": schedule_duration,
-                    "chargingSchedulePeriod": [{
-                        "startPeriod": 0,
-                        "limit": 6.0,
-                        "numberPhases": CONFIGURED_NUMBER_PHASES,
-                    }],
-                }],
-            },
-        })
-    trigger_task = asyncio.create_task(trigger_action())
-
-    # Wait for CSMS to send SetChargingProfileRequest
-    await asyncio.wait_for(
-        cp._received_set_charging_profile.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-
-    # Validate the request was received (response was CALLERROR NotSupported)
-    assert cp._set_charging_profile_data is not None
-    req_data = cp._set_charging_profile_data
-    profile = req_data['charging_profile']
-
-    def get_field(d, snake, camel):
-        """Get field by snake_case key, falling back to camelCase."""
-        v = d.get(snake)
-        return v if v is not None else d.get(camel)
-
-    # Validate evseId
-    assert req_data['evse_id'] == EVSE_ID, \
-        f"Expected evseId={EVSE_ID}, got {req_data['evse_id']}"
-
-    # Validate purpose is TxDefaultProfile
-    purpose = get_field(profile, 'charging_profile_purpose', 'chargingProfilePurpose')
-    assert purpose in ('TxDefaultProfile', ChargingProfilePurposeEnumType.tx_default_profile), \
-        f"Expected purpose=TxDefaultProfile, got {purpose}"
-
-    # Validate kind is Absolute
-    kind = get_field(profile, 'charging_profile_kind', 'chargingProfileKind')
-    assert kind in ('Absolute', ChargingProfileKindEnumType.absolute), \
-        f"Expected kind=Absolute, got {kind}"
-
-    # stackLevel must be present
-    stack_level = get_field(profile, 'stack_level', 'stackLevel')
-    assert stack_level is not None, "stackLevel must be present"
-
-    # chargingSchedule validations
-    schedules = get_field(profile, 'charging_schedule', 'chargingSchedule')
-    assert schedules is not None and len(schedules) > 0, "chargingSchedule must be present"
-    schedule = schedules[0] if isinstance(schedules, list) else schedules
-
-    # startSchedule must NOT be omitted
-    start_schedule = get_field(schedule, 'start_schedule', 'startSchedule')
-    assert start_schedule is not None, "startSchedule must not be omitted"
-
-    # chargingRateUnit must be present
-    rate_unit = get_field(schedule, 'charging_rate_unit', 'chargingRateUnit')
-    assert rate_unit is not None, "chargingRateUnit must be present"
-
-    # duration must be present
-    duration = schedule.get('duration')
-    assert duration is not None, "duration must be present"
-
-    # chargingSchedulePeriod validations
-    periods = get_field(schedule, 'charging_schedule_period', 'chargingSchedulePeriod')
-    assert periods is not None and len(periods) > 0, "chargingSchedulePeriod must be present"
-    period = periods[0]
-
-    # startPeriod must be 0
-    start_period = get_field(period, 'start_period', 'startPeriod')
-    assert start_period == 0, f"Expected startPeriod=0, got {start_period}"
-
-    # limit must be 6.0 or 6000.0
-    limit = period.get('limit')
-    assert limit in (6.0, 6000.0), f"Expected limit=6.0 or 6000.0, got {limit}"
-
-    # numberPhases validation
-    number_phases = get_field(period, 'number_phases', 'numberPhases')
-    if CONFIGURED_NUMBER_PHASES != 3:
-        assert number_phases == CONFIGURED_NUMBER_PHASES, \
-            f"Expected numberPhases={CONFIGURED_NUMBER_PHASES}, got {number_phases}"
-    else:
-        assert number_phases is None or number_phases == 3, \
-            f"Expected numberPhases=3 or omitted, got {number_phases}"
-
-    logging.info("TC_K_15 completed successfully")
     await cp.stop_when_quiet(start_task)
     await ws.close()

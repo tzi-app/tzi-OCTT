@@ -1,18 +1,25 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_04_CSMS
-    Note over CS,CSMS: Replace charging profile - With chargingProfileId
+    Note over CS,CSMS: TC_K_04 - Replace charging profile - With chargingProfileId
+    Note over CS,CSMS: Use case: n/a | Requirements: n/a
+    Note over CS,CSMS: Before: N/a
 
-    CSMS->>CS: 1. SetChargingProfileRequest
-    Note left of CSMS: chargingSchedulePeriod.limit = 8.0 or 8000.0
-
-    CS-->>CSMS: 2. SetChargingProfileResponse
-    Note right of CS: status = Accepted
-
-    CSMS->>CS: 3. SetChargingProfileRequest
-    Note left of CSMS: chargingProfile.id = <same id for both><br/>chargingSchedulePeriod.limit = 6.0 or 6000.0
-
-    CS-->>CSMS: 4. SetChargingProfileResponse
-    Note right of CS: status = Accepted
+    Note over CS,CSMS: Manual Action (trigger API: call/SetChargingProfile)
+    Note over CS,CSMS: It asks for a TxDefaultProfile, Absolute, for <Configured evseId>, limit 8.0 or 8000.0
+    CSMS->>CS: 1. SetChargingProfileRequest [chargingSchedulePeriod.limit=8.0 or 8000.0]
+    Note over CS,CSMS: Validation (step 1): startPeriod 0, limit 8.0 (A) or 8000.0 (W), one chargingSchedulePeriod
+    CS-->>CSMS: 2. SetChargingProfileResponse [status=Accepted]
+    Note over CS,CSMS: Manual Action (trigger API: call/SetChargingProfile)
+    Note over CS,CSMS: It asks for the same charging profile (id, purpose, kind, stackLevel), limit 6.0 or 6000.0
+    CSMS->>CS: 3. SetChargingProfileRequest [chargingSchedulePeriod.limit=6.0 or 6000.0]
+    Note over CS,CSMS: Validation (step 3): startPeriod 0, limit 6.0 (A) or 6000.0 (W), one chargingSchedulePeriod
+    CS-->>CSMS: 4. SetChargingProfileResponse [status=Accepted]
+    Note over CS,CSMS: Validation (steps 1 and 3): the same chargingProfile.id, and equal chargingProfilePurpose and chargingProfileKind
+    Note over CS,CSMS: Validation (steps 1 and 3): startSchedule not omitted, stackLevel <Configured stackLevel>
+    Note over CS,CSMS: Validation (steps 1 and 3): chargingProfilePurpose TxDefaultProfile or ChargingStationMaxProfile
+    Note over CS,CSMS: Validation (steps 1 and 3): a TxDefaultProfile is Absolute or Recurring, a ChargingStationMaxProfile Absolute
+    Note over CS,CSMS: Validation (steps 1 and 3): recurrencyKind only when chargingProfileKind is Recurring
+    Note over CS,CSMS: Validation (steps 1 and 3): the received profiles comply with the requirements of Part 2 (K01)
+    Note over CS,CSMS: Validation (steps 1 and 3): general tool rules (startPeriods ascending, phaseToUse only with numberPhases 1)

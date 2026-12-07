@@ -1,19 +1,18 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_31_CSMS
-    Note over CS,CSMS: Get Charging Profile - No EvseId
+    Note over CS,CSMS: TC_K_31 - Get Charging Profile - No EvseId
+    Note over CS,CSMS: Use case: K09 | Requirements: K09.FR.03
+    Note over CS,CSMS: Before: N/a
 
-    CSMS->>CS: 1. GetChargingProfilesRequest
-    Note left of CSMS: evseId = omit<br/>requestId = <Received requestId><br/>chargingProfile.chargingProfilePurpose = <Configured chargingProfilePurpose><br/>chargingProfile.stackLevel = omit<br/>chargingProfile.chargingLimitSource = omit<br/>chargingProfile.chargingProfileId = omit
-
-    CS-->>CSMS: 2. GetChargingProfilesResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. ReportChargingProfilesRequest
-    Note right of CS: requestId = <Received requestId><br/>tbc = true<br/>evseId = i
-
-    CSMS-->>CS: 4. ReportChargingProfilesResponse
-
-    Note over CS,CSMS: Steps 3 and 4 are repeated for every EVSE
+    Note over CS,CSMS: Manual Action (trigger API: call/GetChargingProfiles)
+    CSMS->>CS: 1. GetChargingProfilesRequest [requestId=<Received requestId>]
+    Note over CS,CSMS: Validation (step 1): evseId omitted, chargingProfile.chargingProfilePurpose <Configured chargingProfilePurpose>
+    Note over CS,CSMS: Validation (step 1): chargingProfile.stackLevel, chargingLimitSource and chargingProfileId omitted
+    CS-->>CSMS: 2. GetChargingProfilesResponse [status=Accepted]
+    loop Steps 3 and 4 for every EVSE i, from 1 to CONFIGURED_NUMBER_OF_EVSES
+        CS->>CSMS: 3. ReportChargingProfilesRequest [requestId=<Received requestId>, tbc=true, false in the last one (K09.FR.02), evseId=i]
+        Note over CS,CSMS: Reported: the matching profile of EVSE i (K09.FR.06), id <Configured chargingProfileId> + i - 1
+        CSMS-->>CS: 4. ReportChargingProfilesResponse
+    end

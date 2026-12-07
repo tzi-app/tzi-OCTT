@@ -1,17 +1,17 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_34_CSMS
-    Note over CS,CSMS: Get Charging Profile - EvseId > 0 + chargingLimitSource
+    Note over CS,CSMS: TC_K_34 - Get Charging Profile - EvseId > 0 + chargingLimitSource
+    Note over CS,CSMS: Use case: K09 | Requirements: K09.FR.03
+    Note over CS,CSMS: Before: N/a
 
+    Note over CS,CSMS: Manual Action (trigger API: call/GetChargingProfiles)
     CSMS->>CS: 1. GetChargingProfilesRequest
-    Note left of CSMS: evseId = <Configured evseId><br/>chargingProfile.chargingLimitSource = <Configured chargingLimitSource><br/>chargingProfile.stackLevel = omit<br/>chargingProfile.chargingProfilePurpose = omit<br/>chargingProfile.chargingProfileId = omit
-
-    CS-->>CSMS: 2. GetChargingProfilesResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. ReportChargingProfilesRequest
-    Note right of CS: requestId = Generated Id
-
+    Note over CS,CSMS: Validation (step 1): evseId <Configured evseId>, chargingProfile.chargingLimitSource <Configured chargingLimitSource>
+    Note over CS,CSMS: Validation (step 1): chargingProfile.stackLevel, chargingProfilePurpose and chargingProfileId omitted
+    CS-->>CSMS: 2. GetChargingProfilesResponse [status=Accepted]
+    CS->>CSMS: 3. ReportChargingProfilesRequest [requestId=Generated Id (of step 1), evseId=<Configured evseId>]
+    Note over CS,CSMS: Reported: chargingLimitSource <Configured chargingLimitSource>, a profile of the EVSE from that source (K09.FR.04)
+    Note over CS,CSMS: The reported profile has purpose <Configured chargingProfilePurpose> for CSO, else ChargingStationExternalConstraints
     CSMS-->>CS: 4. ReportChargingProfilesResponse

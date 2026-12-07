@@ -1,11 +1,10 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_48_CSMS
-    Note over CS,CSMS: Set / Update External Charging Limit (not on a transaction)
+    Note over CS,CSMS: TC_K_48 - EMS Control - Set / Update External Charging Limit (not on a transaction)
+    Note over CS,CSMS: Use case: K12 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
-    CS->>CSMS: 1. NotifyChargingLimitRequest
-    Note right of CS: chargingLimit.chargingLimitSource = EMS
-
+    CS->>CSMS: 1. NotifyChargingLimitRequest [chargingLimit.chargingLimitSource=EMS, no evseId]
     CSMS-->>CS: 2. NotifyChargingLimitResponse

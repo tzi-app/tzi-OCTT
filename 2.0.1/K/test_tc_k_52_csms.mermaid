@@ -1,16 +1,15 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_52_CSMS
-    Note over CS,CSMS: Set / Update External Charging Limit -<br/>ChargingStationExternalConstraints in report
+    Note over CS,CSMS: TC_K_52 - EMS Control - Set / Update External Charging Limit (not on a transaction) - ChargingStationExternalConstraints in report
+    Note over CS,CSMS: Use case: K12 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
+    Note over CS,CSMS: Manual Action (trigger API: call/GetChargingProfiles)
+    Note over CS,CSMS: It asks for the ChargingStationExternalConstraints profiles of <Configured evseId>
     CSMS->>CS: 1. GetChargingProfilesRequest
-
-    CS-->>CSMS: 2. GetChargingProfilesResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. ReportChargingProfilesRequest
-    Note right of CS: requestId = Generated Id<br/>chargingProfile.chargingProfilePurpose = ChargingStationExternalConstraints
-
+    CS-->>CSMS: 2. GetChargingProfilesResponse [status=Accepted]
+    CS->>CSMS: 3. ReportChargingProfilesRequest [requestId=Generated Id (of step 1), chargingLimitSource=EMS, evseId=<Configured evseId>]
+    Note over CS,CSMS: Reported: chargingProfile.chargingProfilePurpose ChargingStationExternalConstraints, the limit of the EMS (K12.FR.05)
     CSMS-->>CS: 4. ReportChargingProfilesResponse

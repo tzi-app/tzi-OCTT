@@ -1,12 +1,16 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_19_CSMS
-    Note over CS,CSMS: Set Charging Profile - ChargingProfileKind is Recurring
+    Note over CS,CSMS: TC_K_19 - Set Charging Profile - ChargingProfileKind is Recurring
+    Note over CS,CSMS: Use case: K01 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
+    Note over CS,CSMS: Manual Action (trigger API: call/SetChargingProfile)
     CSMS->>CS: 1. SetChargingProfileRequest
-    Note left of CSMS: evseId = <Configured evseId><br/>chargingProfile.stackLevel = <Configured stackLevel><br/>chargingProfile.chargingProfilePurpose = TxDefaultProfile<br/>chargingProfile.chargingProfileKind = Recurring<br/>chargingProfile.recurrencyKind = <Configured recurrencyKind><br/>chargingSchedulePeriod.startPeriod = 0
-
-    CS-->>CSMS: 2. SetChargingProfileResponse
-    Note right of CS: status = Accepted
+    Note over CS,CSMS: Validation (step 1): evseId <Configured evseId>, stackLevel <Configured stackLevel>
+    Note over CS,CSMS: Validation (step 1): chargingProfilePurpose TxDefaultProfile, chargingProfileKind Recurring
+    Note over CS,CSMS: Validation (step 1): recurrencyKind <Configured recurrencyKind>
+    Note over CS,CSMS: Validation (step 1): one chargingSchedule, chargingSchedulePeriod startPeriod 0
+    Note over CS,CSMS: Validation (step 1): general tool rules (startPeriods ascending, phaseToUse only with numberPhases 1)
+    CS-->>CSMS: 2. SetChargingProfileResponse [status=Accepted]

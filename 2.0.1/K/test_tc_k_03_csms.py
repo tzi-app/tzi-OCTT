@@ -1,96 +1,88 @@
 """
-TC_K_03 - Set Charging Profile - ChargingStationMaxProfile
-Use case: K01 | Requirements: K01.FR.31, K01.FR.38
-K01.FR.31: The startPeriod of the first chargingSchedulePeriod in a chargingSchedule SHALL always be 0.
-K01.FR.38: chargingProfileKind SHALL NOT be Relative
-    Precondition: When chargingProfilePurpose = ChargingStationMaxProfile
-System under test: CSMS
+Test case name      Set Charging Profile - ChargingStationMaxProfile
+Test case Id        TC_K_03_CSMS
+Use case Id(s)      K01
+Requirement(s)      K01.FR.31, K01.FR.38
+System under test   CSMS
 
-Description:
-    To enable the CSMS to influence the charging power or current drawn from a specific EVSE or the entire
-    Charging Station over a period of time.
+Requirement Details:
+    K01.FR.31: The startPeriod of the first chargingSchedulePeriod in a chargingSchedule SHALL always be 0.
+    K01.FR.38: chargingProfileKind SHALL NOT be Relative
+        Precondition: When chargingProfilePurpose = ChargingStationMaxProfile
 
-Purpose:
-    To verify if the CSMS is able to send a ChargingStationMaxProfile charging profile as described at the
-    OCPP specification.
+Description         To enable the CSMS to influence the charging power or current drawn from a specific EVSE or the
+                    entire Charging Station over a period of time. The CSMS sends a SetChargingProfileRequest to the
+                    Charging Station to influence the power or current drawn by EVs. The CSMS calculates a
+                    ChargingSchedule to stay within certain limits, which MAY be imposed by any external system.
+Purpose             To verify if the CSMS is able to send a ChargingStationMaxProfile charging profile as described at
+                    the OCPP specification.
+Prerequisite(s)     n/a
 
-Before:
-    Configuration State: N/a
-    Memory State: N/a
-    Charging State: N/a
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Main:
-    1. The CSMS sends a SetChargingProfileRequest - chargingProfile.id <Configured chargingProfileId>
-    2. The OCTT responds with a SetChargingProfileResponse with status Accepted
+Main (Test scenario)
+1. The CSMS sends a SetChargingProfileRequest
+   - chargingProfile.id <Configured chargingProfileId>
+2. The Test System responds with a SetChargingProfileResponse with status Accepted
 
-Tool validations:
-    * Step 1: Message SetChargingProfileRequest
-      - evseId 0 AND
-      - chargingProfile.stackLevel <Configured stackLevel> AND
-      - chargingProfile.chargingProfilePurpose ChargingStationMaxProfile AND
-      - chargingProfile.chargingProfileKind Absolute AND
-      - chargingProfile.chargingSchedule.chargingRateUnit <Configured ChargingRateUnit> AND
-      - chargingProfile.chargingSchedule.duration <Configured duration> AND
-      - chargingProfile.chargingSchedule.chargingSchedulePeriod.startPeriod 0 AND
-      - chargingProfile.chargingSchedule.chargingSchedulePeriod.limit 8.0 or 8000.0 AND
-      - chargingProfile.validFrom <Not omitted> AND
-      - chargingProfile.validTo <Not omitted> AND
-      - chargingProfile.chargingSchedule.startSchedule <Not omitted>
+Tool validations
+* Step 1:
+    Message SetChargingProfileRequest
+    evseId 0 AND
+    chargingProfile.stackLevel <Configured stackLevel> AND
+    chargingProfile.chargingProfilePurpose ChargingStationMaxProfile AND
+    chargingProfile.chargingProfileKind Absolute
+    chargingProfile.chargingSchedule.chargingRateUnit <Configured ChargingRateUnit>
+    chargingProfile.chargingSchedule.duration <Configured duration>
+    chargingProfile.chargingSchedule.chargingSchedulePeriod.startPeriod 0
+    chargingProfile.chargingSchedule.chargingSchedulePeriod.limit 8.0 or 8000.0
+    chargingProfile.chargingSchedule.chargingSchedulePeriod.numberPhases <Configured numberPhases> where <Configured
+        numberPhases> not 3 OR
+    chargingProfile.chargingSchedule.chargingSchedulePeriod.numberPhases <Configured numberPhases> or <omit> where
+        <Configured numberPhases> 3
+    chargingProfile.chargingSchedule.startSchedule <Not omitted>
+
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                          - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1                      - the address of the CSMS for security profile 1, the station's profile
+                                            (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                           - the CA certificate that the CSMS's server certificate is verified against,
+                                            at a wss:// address (default certs/ca.pem)
+    CP201_SP1                             - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD                - the station's Basic Auth password (default test1234test1234)
+    CONFIGURED_CHARGING_PROFILE_ID        - <Configured chargingProfileId> (default 1)
+    CONFIGURED_STACK_LEVEL                - <Configured stackLevel> (default 0)
+    CONFIGURED_CHARGING_RATE_UNIT         - <Configured ChargingRateUnit> (default A)
+    CONFIGURED_CHARGING_SCHEDULE_DURATION - <Configured duration>, in seconds (default 300)
+    CONFIGURED_NUMBER_PHASES              - <Configured numberPhases> (default 3)
 """
 import asyncio
 import logging
 import os
 import sys
 import time
-from datetime import datetime, timedelta, timezone
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ocpp.routing import on
-from ocpp.v201 import call_result
-from ocpp.v201.enums import (
-    Action,
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    ChargingProfileStatusEnumType,
-    ChargingProfilePurposeEnumType,
-    ChargingProfileKindEnumType,
-)
-
-from tzi_charge_point import TziChargePoint
+from smart_charging import CHARGING_PROFILE_ID, charging_profile, validate_profile, validate_schedule
 from trigger import send_call
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, iso_timestamp, connect_station, finish_manual_action
-from utils import station_url
+from tzi_charge_point import TziChargePoint
+from utils import build_default_ssl_context, connect_station, get_basic_auth_headers, station_url
 
 logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
-CONFIGURED_NUMBER_PHASES = int(os.environ['CONFIGURED_NUMBER_PHASES'])
-
-
-class SmartChargingMockCP(TziChargePoint):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._received_set_charging_profile = asyncio.Event()
-        self._set_charging_profile_data = None
-        self._set_charging_profile_response_status = ChargingProfileStatusEnumType.accepted
-
-    @on(Action.set_charging_profile)
-    async def on_set_charging_profile(self, evse_id, charging_profile, **kwargs):
-        logging.info(f"Received SetChargingProfileRequest: evse_id={evse_id}, profile={charging_profile}")
-        self._set_charging_profile_data = {
-            'evse_id': evse_id,
-            'charging_profile': charging_profile,
-        }
-        self.signal_after_answer(self._received_set_charging_profile)
-        return call_result.SetChargingProfile(
-            status=self._set_charging_profile_response_status
-        )
 
 
 @pytest.mark.asyncio
@@ -101,132 +93,33 @@ async def test_tc_k_03():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
+    ws = await connect_station(uri=uri, subprotocols=['ocpp2.0.1'], extra_headers=headers, ssl=ssl_ctx)
     time.sleep(0.5)
 
-    cp = SmartChargingMockCP(cp_id, ws)
+    cp = TziChargePoint(cp_id, ws)
     start_task = asyncio.create_task(cp.start())
 
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. The CSMS sends a SetChargingProfileRequest
+    #    - chargingProfile.id <Configured chargingProfileId>
+    # 2. The Test System responds with a SetChargingProfileResponse with status Accepted
+    await cp.wait_for_request(cp._received_set_charging_profile, send_call(cp_id, 'SetChargingProfile', {
+        'evseId': 0,
+        'chargingProfile': charging_profile('ChargingStationMaxProfile', 'Absolute', 8),
+    }))
+    request = cp._set_charging_profile_data
+    profile = request['charging_profile']
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
+    # Tool validations step 1: evseId 0, stackLevel <Configured stackLevel>, chargingProfilePurpose
+    # ChargingStationMaxProfile, chargingProfileKind Absolute (K01.FR.38), and the chargingProfile.id of step 1 (with
+    # the general tool rules)
+    validate_profile(request, evse_id=0, purpose='ChargingStationMaxProfile', kind='Absolute',
+                     profile_id=CHARGING_PROFILE_ID)
+    # The chargingSchedule (one: K01.FR.34): chargingRateUnit <Configured ChargingRateUnit>, duration <Configured
+    # duration>, chargingSchedulePeriod.startPeriod 0, limit 8.0 or 8000.0, numberPhases <Configured numberPhases>
+    # (or omitted where <Configured numberPhases> is 3), startSchedule <Not omitted>
+    assert len(profile['charging_schedule']) == 1, \
+        f"Expected one chargingSchedule (K01.FR.34), got {len(profile['charging_schedule'])}"
+    validate_schedule(profile['charging_schedule'][0], amperes=8, start_schedule=True, duration=True)
 
-    # Trigger CSMS to send SetChargingProfileRequest
-    now = datetime.now(timezone.utc)
-    schedule_duration = 3600
-
-    async def trigger_set_profile():
-        await asyncio.sleep(1)
-        await send_call(cp_id, "SetChargingProfile", {
-            "evseId": 0,
-            "chargingProfile": {
-                "id": 1,
-                "stackLevel": 0,
-                "chargingProfilePurpose": "ChargingStationMaxProfile",
-                "chargingProfileKind": "Absolute",
-                "validFrom": iso_timestamp(now),
-                "validTo": iso_timestamp(now + timedelta(seconds=schedule_duration)),
-                "chargingSchedule": [{
-                    "id": 1,
-                    "startSchedule": iso_timestamp(now),
-                    "chargingRateUnit": "A",
-                    "duration": schedule_duration,
-                    "chargingSchedulePeriod": [{
-                        "startPeriod": 0,
-                        "limit": 8.0,
-                    }],
-                }],
-            },
-        })
-
-    trigger_task = asyncio.create_task(trigger_set_profile())
-
-    # Step 1-2: Wait for CSMS to send SetChargingProfileRequest
-    await asyncio.wait_for(
-        cp._received_set_charging_profile.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-
-    await finish_manual_action(trigger_task)
-
-    assert cp._set_charging_profile_data is not None
-    req_data = cp._set_charging_profile_data
-    profile = req_data['charging_profile']
-
-    def get_field(d, snake, camel):
-        """Get field by snake_case key, falling back to camelCase."""
-        v = d.get(snake)
-        return v if v is not None else d.get(camel)
-
-    # evseId must be 0
-    assert req_data['evse_id'] == 0, \
-        f"Expected evseId=0, got {req_data['evse_id']}"
-
-    # chargingProfilePurpose must be ChargingStationMaxProfile
-    purpose = get_field(profile, 'charging_profile_purpose', 'chargingProfilePurpose')
-    assert purpose in ('ChargingStationMaxProfile', ChargingProfilePurposeEnumType.charging_station_max_profile), \
-        f"Expected purpose=ChargingStationMaxProfile, got {purpose}"
-
-    # chargingProfileKind must be Absolute
-    kind = get_field(profile, 'charging_profile_kind', 'chargingProfileKind')
-    assert kind in ('Absolute', ChargingProfileKindEnumType.absolute), \
-        f"Expected kind=Absolute, got {kind}"
-
-    # stackLevel must be present
-    stack_level = get_field(profile, 'stack_level', 'stackLevel')
-    assert stack_level is not None, "stackLevel must be present"
-
-    # validFrom must NOT be omitted
-    valid_from = get_field(profile, 'valid_from', 'validFrom')
-    assert valid_from is not None, "validFrom must not be omitted"
-
-    # validTo must NOT be omitted
-    valid_to = get_field(profile, 'valid_to', 'validTo')
-    assert valid_to is not None, "validTo must not be omitted"
-
-    # chargingSchedule validations
-    schedules = get_field(profile, 'charging_schedule', 'chargingSchedule')
-    assert schedules is not None and len(schedules) > 0
-    schedule = schedules[0] if isinstance(schedules, list) else schedules
-
-    # startSchedule must NOT be omitted
-    start_schedule = get_field(schedule, 'start_schedule', 'startSchedule')
-    assert start_schedule is not None, "startSchedule must not be omitted"
-
-    # chargingRateUnit must be present
-    rate_unit = get_field(schedule, 'charging_rate_unit', 'chargingRateUnit')
-    assert rate_unit is not None, "chargingRateUnit must be present"
-
-    # duration must be present
-    duration = schedule.get('duration')
-    assert duration is not None, "duration must be present"
-
-    # chargingSchedulePeriod
-    periods = get_field(schedule, 'charging_schedule_period', 'chargingSchedulePeriod')
-    assert periods is not None and len(periods) > 0
-    period = periods[0]
-
-    start_period = get_field(period, 'start_period', 'startPeriod')
-    assert start_period == 0, f"Expected startPeriod=0, got {start_period}"
-
-    limit = period.get('limit')
-    assert limit in (8.0, 8000.0), f"Expected limit=8.0 or 8000.0, got {limit}"
-
-    # numberPhases validation
-    number_phases = get_field(period, 'number_phases', 'numberPhases')
-    if CONFIGURED_NUMBER_PHASES != 3:
-        assert number_phases == CONFIGURED_NUMBER_PHASES, \
-            f"Expected numberPhases={CONFIGURED_NUMBER_PHASES}, got {number_phases}"
-    else:
-        assert number_phases is None or number_phases == 3, \
-            f"Expected numberPhases=3 or omitted, got {number_phases}"
-
-    logging.info("TC_K_03 completed successfully")
     await cp.stop_when_quiet(start_task)
     await ws.close()

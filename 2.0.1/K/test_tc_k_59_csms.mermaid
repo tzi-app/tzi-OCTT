@@ -1,32 +1,29 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_59_CSMS
-    Note over CS,CSMS: Renegotiating a Charging Schedule -<br/>Initiated by CSMS - Send NotifyEVChargingNeeds
+    Note over CS,CSMS: TC_K_59 - Renegotiating a Charging Schedule - Initiated by CSMS - Send NotifyEVChargingNeeds
+    Note over CS,CSMS: Use case: K16 | Requirements: K16.FR.12
+    Note over CS,CSMS: Before: Reusable States Authorized, EVConnectedPreSession and ISO15118SmartCharging
 
-    Note over CS,CSMS: Reusable States: Authorized + EVConnectedPreSession<br/>+ ISO15118SmartCharging
-
+    Note over CS,CSMS: Validation (Before): general tool rules for the TxProfile of the CSMS in ISO15118SmartCharging
+    Note over CS,CSMS: Manual Action (trigger API: call/SetChargingProfile): Trigger SetChargingProfile
+    Note over CS,CSMS: evseId <Configured evseId>, chargingProfilePurpose TxProfile, transactionId <Provided transactionId from before>
+    Note over CS,CSMS: The Relative TxProfile, limit 10.0 or 10000.0, replaces that of ISO15118SmartCharging: the same id and stackLevel (K01.FR.05)
     CSMS->>CS: 1. SetChargingProfileRequest
-    Note left of CSMS: evseId = <Configured evseId><br/>chargingProfilePurpose = TxProfile<br/>transactionId = <Provided transactionId>
-
-    CS-->>CSMS: 2. SetChargingProfileResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. NotifyEVChargingNeedsRequest
-    Note right of CS: evseId = <Configured evseId><br/>maxScheduleTuples & chargingNeeds
-
+    Note over CS,CSMS: Validation (step 1): evseId <Configured evseId>, chargingProfilePurpose TxProfile
+    Note over CS,CSMS: Validation (step 1): transactionId <Provided transactionId from before>
+    Note over CS,CSMS: Validation (step 1): general tool rules (startPeriods ascending, phaseToUse only with numberPhases 1)
+    CS-->>CSMS: 2. SetChargingProfileResponse [status=Accepted]
+    CS->>CSMS: 3. NotifyEVChargingNeedsRequest [evseId=<Configured evseId>, maxScheduleTuples and chargingNeeds <Configured values from mock EV>]
     CSMS-->>CS: 4. NotifyEVChargingNeedsResponse
-    Note left of CSMS: status = Accepted or Processing
-
+    Note over CS,CSMS: Validation (step 4): status Accepted or Processing
+    Note over CS,CSMS: After status Processing the Test System waits 60 seconds for the SetChargingProfileRequest
     CSMS->>CS: 5. SetChargingProfileRequest
-    Note left of CSMS: evseId = <Configured evseId><br/>chargingProfilePurpose = TxProfile<br/>transactionId = <Provided transactionId>
-
-    CS-->>CSMS: 6. SetChargingProfileResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 7. NotifyEVChargingScheduleRequest
-    Note right of CS: chargingSchedule = <Schedule provided at step 5>
-
+    Note over CS,CSMS: Validation (step 5): evseId <Configured evseId>, chargingProfilePurpose TxProfile
+    Note over CS,CSMS: Validation (step 5): transactionId <Provided transactionId from before>
+    Note over CS,CSMS: Validation (step 5): general tool rules (startPeriods ascending, phaseToUse only with numberPhases 1)
+    CS-->>CSMS: 6. SetChargingProfileResponse [status=Accepted]
+    CS->>CSMS: 7. NotifyEVChargingScheduleRequest [evseId=<Configured evseId>, chargingSchedule=that of step 5, the one the CSMS sent last (K16.FR.04)]
     CSMS-->>CS: 8. NotifyEVChargingScheduleResponse
-    Note left of CSMS: status = Accepted
+    Note over CS,CSMS: Validation (step 8): status Accepted

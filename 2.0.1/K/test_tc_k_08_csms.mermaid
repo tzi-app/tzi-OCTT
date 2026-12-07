@@ -1,12 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_08_CSMS
-    Note over CS,CSMS: Clear Charging Profile - Without previous charging profile
+    Note over CS,CSMS: TC_K_08 - Clear Charging Profile - Without previous charging profile
+    Note over CS,CSMS: Use case: K10 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
-    CSMS->>CS: 1. ClearChargingProfileRequest
-    Note left of CSMS: chargingProfilePurpose = TxDefaultProfile<br/>evseId = <Configured evseId><br/>stackLevel = <Configured stackLevel>
-
-    CS-->>CSMS: 2. ClearChargingProfileResponse
-    Note right of CS: status = Unknown
+    Note over CS,CSMS: Manual Action (trigger API: call/ClearChargingProfile)
+    CSMS->>CS: 1. ClearChargingProfileRequest [chargingProfilePurpose=TxDefaultProfile, evseId=<Configured evseId>, stackLevel=<Configured stackLevel>]
+    Note over CS,CSMS: Validation (step 1): chargingProfileCriteria.chargingProfilePurpose TxDefaultProfile, chargingProfileId omitted
+    Note over CS,CSMS: Validation (step 1): chargingProfileCriteria.stackLevel <Configured stackLevel>, chargingProfileCriteria.evseId <Configured evseId>
+    CS-->>CSMS: 2. ClearChargingProfileResponse [status=Unknown]

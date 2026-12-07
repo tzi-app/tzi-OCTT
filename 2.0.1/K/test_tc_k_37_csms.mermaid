@@ -1,17 +1,19 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_37_CSMS
-    Note over CS,CSMS: Remote start transaction with charging profile - Success
+    Note over CS,CSMS: TC_K_37 - Remote start transaction with charging profile - Success
+    Note over CS,CSMS: Use case: K05, F01 | Requirements: K05.FR.02, F01.FR.08, F01.FR.09, F01.FR.11
+    Note over CS,CSMS: Before: N/a
 
+    Note over CS,CSMS: Manual Action (trigger API: call/RequestStartTransaction)
     CSMS->>CS: 1. RequestStartTransactionRequest
-    Note left of CSMS: idToken.idToken = <Configured valid_idtoken_idtoken><br/>idToken.type = <Configured valid_idtoken_type><br/>evseId = <Configured evseId><br/>chargingProfile.chargingProfilePurpose = TxProfile<br/>chargingProfile.transactionId = omitted<br/>chargingProfile.chargingProfileKind = Relative OR Absolute
-
-    CS-->>CSMS: 2. RequestStartTransactionResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. TransactionEventRequest
-    Note right of CS: triggerReason = RemoteStart<br/>transactionInfo.remoteStartId is present
-
+    Note over CS,CSMS: Validation (step 1): idToken.idToken <Configured valid idToken>, idToken.type <Configured valid idToken type>
+    Note over CS,CSMS: Validation (step 1): evseId <Configured evseId>, chargingProfile.chargingProfilePurpose TxProfile
+    Note over CS,CSMS: Validation (step 1): chargingProfile.transactionId omitted, chargingProfileKind Relative or Absolute
+    Note over CS,CSMS: Validation (step 1): startSchedule omitted if Relative, not omitted if Absolute
+    Note over CS,CSMS: Validation (step 1): the received profile complies with the requirements of Part 2 (K01)
+    Note over CS,CSMS: Validation (step 1): general tool rules (startPeriods ascending, phaseToUse only with numberPhases 1)
+    CS-->>CSMS: 2. RequestStartTransactionResponse [status=Accepted]
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Started, triggerReason=RemoteStart, remoteStartId and idToken of step 1]
     CSMS-->>CS: 4. TransactionEventResponse

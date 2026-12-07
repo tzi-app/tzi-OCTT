@@ -1,12 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_43_CSMS
-    Note over CS,CSMS: Get Composite Schedule - Specific EVSE
+    Note over CS,CSMS: TC_K_43 - Get Composite Schedule - Specific EVSE
+    Note over CS,CSMS: Use case: K08 | Requirements: K08.FR.01
+    Note over CS,CSMS: Before: N/a
 
+    Note over CS,CSMS: Manual Action (trigger API: call/GetCompositeSchedule)
     CSMS->>CS: 1. GetCompositeScheduleRequest
-    Note left of CSMS: evseId = 1<br/>duration = <Configured duration><br/>chargingRateUnit = <Configured chargingRateUnit>
-
-    CS-->>CSMS: 2. GetCompositeScheduleResponse
-    Note right of CS: status = Accepted<br/>schedule.evseId = 1<br/>schedule.duration = 300<br/>schedule.chargingRateUnit = <Specified><br/>schedule.chargingSchedulePeriod[0].startPeriod = 0<br/>schedule.chargingSchedulePeriod[0].limit = 10
+    Note over CS,CSMS: Validation (step 1): evseId 1, duration <Configured duration>, chargingRateUnit <Configured chargingRateUnit>
+    CS-->>CSMS: 2. GetCompositeScheduleResponse [status=Accepted, schedule.evseId=1, schedule.duration=the requested one (K08.FR.02)]
+    Note over CS,CSMS: The schedule has the chargingRateUnit of step 1, and one period: startPeriod 0, limit 10 (10000 in W)

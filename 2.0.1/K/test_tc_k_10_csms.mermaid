@@ -1,12 +1,17 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_10_CSMS
-    Note over CS,CSMS: Set Charging Profile - TxDefaultProfile - All EVSE
+    Note over CS,CSMS: TC_K_10 - Set Charging Profile - TxDefaultProfile - All EVSE
+    Note over CS,CSMS: Use case: K01 | Requirements: K01.FR.31
+    Note over CS,CSMS: Before: N/a
 
-    CSMS->>CS: 1. SetChargingProfileRequest
-    Note left of CSMS: evseId = 0<br/>chargingProfile.stackLevel = <Configured stackLevel><br/>chargingProfile.chargingProfilePurpose = TxDefaultProfile<br/>chargingProfile.chargingProfileKind = Absolute<br/>chargingProfile.validFrom = <Not omitted><br/>chargingProfile.validTo = <Not omitted><br/>chargingSchedule.startSchedule = <Not omitted><br/>chargingSchedulePeriod.limit = 6.0 or 6000.0
-
-    CS-->>CSMS: 2. SetChargingProfileResponse
-    Note right of CS: status = Accepted
+    Note over CS,CSMS: Manual Action (trigger API: call/SetChargingProfile)
+    CSMS->>CS: 1. SetChargingProfileRequest [chargingProfile.id=<Configured chargingProfileId>]
+    Note over CS,CSMS: Validation (step 1): evseId 0, stackLevel <Configured stackLevel>
+    Note over CS,CSMS: Validation (step 1): chargingProfilePurpose TxDefaultProfile, chargingProfileKind Absolute
+    Note over CS,CSMS: Validation (step 1): one chargingSchedule: startSchedule not omitted, duration <Configured duration>
+    Note over CS,CSMS: Validation (step 1): chargingRateUnit <Configured ChargingRateUnit>, startPeriod 0, limit 6.0 or 6000.0
+    Note over CS,CSMS: Validation (step 1): numberPhases <Configured numberPhases>, or omitted where it is 3
+    Note over CS,CSMS: Validation (step 1): general tool rules (startPeriods ascending, phaseToUse only with numberPhases 1)
+    CS-->>CSMS: 2. SetChargingProfileResponse [status=Accepted]

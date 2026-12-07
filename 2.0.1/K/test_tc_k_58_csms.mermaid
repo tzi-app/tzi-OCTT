@@ -1,20 +1,20 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_58_CSMS
-    Note over CS,CSMS: Renegotiating a Charging Schedule - Initiated by CSMS
+    Note over CS,CSMS: TC_K_58 - Renegotiating a Charging Schedule - Initiated by CSMS
+    Note over CS,CSMS: Use case: K16 | Requirements: K16.FR.06
+    Note over CS,CSMS: Before: Reusable States Authorized, EVConnectedPreSession and ISO15118SmartCharging
 
-    Note over CS,CSMS: Reusable States: Authorized + EVConnectedPreSession<br/>+ ISO15118SmartCharging
-
+    Note over CS,CSMS: Validation (Before): general tool rules for the TxProfile of the CSMS in ISO15118SmartCharging
+    Note over CS,CSMS: Manual Action (trigger API: call/SetChargingProfile)
+    Note over CS,CSMS: It asks for a Relative TxProfile for <Configured evseId> and the transaction, limit 10.0 or 10000.0
+    Note over CS,CSMS: It replaces the TxProfile of ISO15118SmartCharging: the same id and stackLevel (K01.FR.05)
     CSMS->>CS: 1. SetChargingProfileRequest
-    Note left of CSMS: evseId = <Configured evseId><br/>chargingProfilePurpose = TxProfile<br/>transactionId = <Provided transactionId>
-
-    CS-->>CSMS: 2. SetChargingProfileResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. NotifyEVChargingScheduleRequest
-    Note right of CS: chargingSchedule = <Schedule provided at step 1>
-
+    Note over CS,CSMS: Validation (step 1): evseId <Configured evseId>, chargingProfilePurpose TxProfile
+    Note over CS,CSMS: Validation (step 1): transactionId <Provided transactionId from before>
+    Note over CS,CSMS: Validation (step 1): general tool rules (startPeriods ascending, phaseToUse only with numberPhases 1)
+    CS-->>CSMS: 2. SetChargingProfileResponse [status=Accepted]
+    CS->>CSMS: 3. NotifyEVChargingScheduleRequest [evseId=<Configured evseId>, chargingSchedule=that of step 1]
     CSMS-->>CS: 4. NotifyEVChargingScheduleResponse
-    Note left of CSMS: status = Accepted
+    Note over CS,CSMS: Validation (step 4): status Accepted

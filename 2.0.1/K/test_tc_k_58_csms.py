@@ -1,30 +1,63 @@
 """
-TC_K_58 - Renegotiating a Charging Schedule - Initiated by CSMS
-Use case: K16 | Requirements: K16.FR.06
-K16.FR.06: CSMS responds with NotifyEVChargingScheduleResponse with status Accepted to Charging Station.
-    Precondition: K16.FR.05 AND EV charging profile is within limits of CSMS ChargingSchedule
-System under test: CSMS
+Test case name      Renegotiating a Charging Schedule - Initiated by CSMS
+Test case Id        TC_K_58_CSMS
+Use case Id(s)      K16
+Requirement(s)      K16.FR.06
+System under test   CSMS
 
-Description:
-    The CSMS sends a SetChargingProfileRequest to the Charging Station to influence the power or current
-    drawn by the EV. The CSMS calculates a ChargingSchedule to stay within limits which MAY be imposed by
-    an external system.
+Requirement Details:
+    K16.FR.06: CSMS responds with NotifyEVChargingScheduleResponse with status Accepted to Charging Station.
+        Precondition: K16.FR.05 AND EV charging profile is within limits of CSMS ChargingSchedule
 
-Purpose:
-    To verify if the CSMS is able to renegotiate power/current drawn by the EV.
+Description         The CSMS sends a SetChargingProfileRequest to the Charging Station to influence the power or current
+                    drawn by the EV. The CSMS calculates a ChargingSchedule to stay within limits which MAY be imposed
+                    by an external system.
+Purpose             To verify if the CSMS is able to renegotiate power/current drawn by the EV.
+Prerequisite(s)     N/a
 
-Before:
-    Reusable State(s): State is Authorized AND EVConnectedPreSession AND ISO15118SmartCharging
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     State is Authorized AND EVConnectedPreSession AND ISO15118SmartCharging
 
-Main (4 steps):
-    1. CSMS sends SetChargingProfileRequest
-    2. CS responds with SetChargingProfileResponse (Accepted)
-    3. CS sends NotifyEVChargingScheduleRequest (schedule from step 1)
-    4. CSMS responds with NotifyEVChargingScheduleResponse (Accepted)
+Main (Test scenario)
+1. The CSMS sends a SetChargingProfileRequest
+2. The Test System responds with a SetChargingProfileResponse
+   With status Accepted
+3. The Test System sends a NotifyEVChargingScheduleRequest.
+   With evseId <Configured evseId>
+   chargingSchedule <ChargingSchedule provided at step 1>
+4. The CSMS responds with a NotifyEVChargingScheduleResponse.
 
-Tool validations:
-    * Step 1: SetChargingProfileRequest evseId, purpose TxProfile, transactionId
-    * Step 4: NotifyEVChargingScheduleResponse status Accepted
+Tool validations
+* Step 1:
+    (Message: SetChargingProfileRequest)
+    evseId <Configured evseId>
+    chargingProfilePurpose TxProfile
+    transactionId <Provided transactionId from before>
+* Step 4:
+    (Message: NotifyEVChargingScheduleResponse)
+    status Accepted
+
+Post scenario validations:
+N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                  - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1              - the address of the CSMS for security profile 1, the station's profile
+                                    (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                   - the CA certificate that the CSMS's server certificate is verified against, at a
+                                    wss:// address (default certs/ca.pem)
+    CP201_SP1                     - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD        - the station's Basic Auth password (default test1234test1234)
+    VALID_ID_TOKEN                - <Configured valid_idtoken_idtoken> of Authorized (default AABBCC01)
+    VALID_ID_TOKEN_TYPE           - <Configured valid_idtoken_type> of Authorized (default ISO14443)
+    CONFIGURED_EVSE_ID            - <Configured evseId> (default 1)
+    CONFIGURED_CONNECTOR_ID       - <Configured connectorId> (default 1)
+    CONFIGURED_CHARGING_RATE_UNIT - the chargingRateUnit of the charging profile that the CSMS is asked for (default A)
+    CONFIGURED_NUMBER_PHASES      - the numberPhases of the charging profile that the CSMS is asked for (default 3)
 """
 import asyncio
 import logging
@@ -36,105 +69,23 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ocpp.routing import on, after
-from ocpp.v201 import call, call_result
-from ocpp.v201.call import TransactionEvent
-from ocpp.v201.enums import (
-    Action, RegistrationStatusEnumType, ConnectorStatusEnumType,
-    ChargingProfileStatusEnumType, GenericStatusEnumType,
-    TransactionEventEnumType as TransactionEventType,
-    TriggerReasonEnumType as TriggerReasonType,
-    ChargingStateEnumType as ChargingStateType,
-    ChargingProfilePurposeEnumType, EnergyTransferModeEnumType,
-)
-from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station, finish_manual_action
-from utils import station_url
+from ocpp.v201 import call
+
 from reusable_states.authorized import authorized
 from reusable_states.ev_connected_pre_session import ev_connected_pre_session
+from reusable_states.iso15118_smart_charging import iso15118_smart_charging
+from smart_charging import charging_profile, validate_general_rules, validate_profile
 from trigger import send_call
-from datetime import datetime, timedelta, timezone
+from tzi_charge_point import TziChargePoint
+from utils import build_default_ssl_context, connect_station, get_basic_auth_headers, now_iso, station_url
 
 logging.basicConfig(level=logging.INFO)
-
-
-def get_field(d, snake, camel):
-    v = d.get(snake)
-    return v if v is not None else d.get(camel)
-
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 VALID_ID_TOKEN = os.environ['VALID_ID_TOKEN']
 VALID_ID_TOKEN_TYPE = os.environ['VALID_ID_TOKEN_TYPE']
 EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
-
-# chargingNeeds <Configured values from mock EV>. A NotifyEVChargingNeedsRequest SHALL contain either
-# ACChargingParameters or DCChargingParameters (K17.FR.06): the AC charging parameters of TC_K_53.
-MOCK_EV_CHARGING_NEEDS = {
-    'requested_energy_transfer': EnergyTransferModeEnumType.ac_three_phase,
-    'ac_charging_parameters': {
-        'energy_amount': 50000,
-        'ev_min_current': 6,
-        'ev_max_current': 32,
-        'ev_max_voltage': 230,
-    },
-}
-
-
-class SmartChargingMockCP(TziChargePoint):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._set_charging_profile_count = 0
-        self._set_charging_profile_requests = []
-        self._profile_received = asyncio.Event()
-
-    @on(Action.set_charging_profile)
-    async def on_set_charging_profile(self, evse_id, charging_profile, **kwargs):
-        logging.info(f"Received SetChargingProfileRequest #{self._set_charging_profile_count + 1}")
-        self._set_charging_profile_requests.append({
-            'evse_id': evse_id, 'charging_profile': charging_profile,
-        })
-        self._set_charging_profile_count += 1
-        return call_result.SetChargingProfile(status=ChargingProfileStatusEnumType.accepted)
-
-    @after(Action.set_charging_profile)
-    async def after_set_charging_profile(self, evse_id, charging_profile, **kwargs):
-        # Runs once the SetChargingProfileResponse has been sent (step 2). Only then may the
-        # test go on to step 3.
-        self._profile_received.set()
-
-
-async def _execute_iso15118_smart_charging(cp, transaction_id):
-    """Execute reusable state ISO15118SmartCharging."""
-    needs_payload = call.NotifyEVChargingNeeds(
-        charging_needs=MOCK_EV_CHARGING_NEEDS,
-        evse_id=EVSE_ID, max_schedule_tuples=10,
-    )
-    needs_response = await cp.call(needs_payload)
-
-    await asyncio.wait_for(cp._profile_received.wait(), timeout=CSMS_ACTION_TIMEOUT)
-    cp._profile_received.clear()
-
-    profile = cp._set_charging_profile_requests[-1]['charging_profile']
-    schedules = get_field(profile, 'charging_schedule', 'chargingSchedule')
-    schedule = schedules[0] if isinstance(schedules, list) else schedules
-
-    notify_sched = call.NotifyEVChargingSchedule(
-        time_base=now_iso(), charging_schedule=schedule, evse_id=EVSE_ID,
-    )
-    await cp.call(notify_sched)
-
-    event = TransactionEvent(
-        event_type=TransactionEventType.updated, timestamp=now_iso(),
-        trigger_reason=TriggerReasonType.charging_state_changed,
-        seq_no=cp.next_seq_no(),
-        transaction_info={'transaction_id': transaction_id, 'charging_state': ChargingStateType.charging},
-        evse={'id': EVSE_ID, 'connector_id': CONNECTOR_ID},
-    )
-    await cp.send_transaction_event_request(event)
 
 
 @pytest.mark.asyncio
@@ -148,69 +99,42 @@ async def test_tc_k_58():
     ws = await connect_station(uri=uri, subprotocols=['ocpp2.0.1'], extra_headers=headers, ssl=ssl_ctx)
     time.sleep(0.5)
 
-    cp = SmartChargingMockCP(cp_id, ws)
+    cp = TziChargePoint(cp_id, ws)
     start_task = asyncio.create_task(cp.start())
 
-    transaction_id = generate_transaction_id()
+    # Before: State is Authorized (the transaction starts) AND EVConnectedPreSession (an Updated event of that
+    # transaction) AND ISO15118SmartCharging, in the order of the test case; the general tool rules for the charging
+    # profile of the CSMS in ISO15118SmartCharging
+    transaction_id = await authorized(cp, id_token_id=VALID_ID_TOKEN, id_token_type=VALID_ID_TOKEN_TYPE)
+    await ev_connected_pre_session(cp, transaction_id=transaction_id)
+    tx_profile = (await iso15118_smart_charging(cp, transaction_id))['charging_profile']
+    validate_general_rules(tx_profile)
 
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
+    # 1. The CSMS sends a SetChargingProfileRequest: a new TxProfile for the transaction that replaces the one of
+    #    ISO15118SmartCharging, with its id and stackLevel (K01.FR.05). A TxProfile with another id and the same
+    #    stackLevel and transactionId would break K01.FR.39.
+    # 2. The Test System responds with a SetChargingProfileResponse With status Accepted
+    await cp.wait_for_request(cp._received_set_charging_profile, send_call(cp_id, 'SetChargingProfile', {
+        'evseId': EVSE_ID,
+        'chargingProfile': charging_profile('TxProfile', 'Relative', 10, profile_id=tx_profile['id'], duration=False,
+                                            stackLevel=tx_profile['stack_level'], transactionId=transaction_id),
+    }))
+    request = cp._set_charging_profile_data
+    # Tool validations step 1: evseId <Configured evseId>, chargingProfilePurpose TxProfile, transactionId <Provided
+    # transactionId from before> (with the general tool rules)
+    validate_profile(request, evse_id=EVSE_ID, purpose='TxProfile', transaction_id=transaction_id, stack_level=None)
 
-    # Before: Authorized + EVConnectedPreSession + ISO15118SmartCharging
-    await ev_connected_pre_session(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID)
-    await authorized(cp, id_token_id=VALID_ID_TOKEN, id_token_type=VALID_ID_TOKEN_TYPE,
-                     transaction_id=transaction_id, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                     ev_connected_pre_session=True)
-    await _execute_iso15118_smart_charging(cp, transaction_id)
+    # 3. The Test System sends a NotifyEVChargingScheduleRequest. With evseId <Configured evseId>, chargingSchedule
+    #    <ChargingSchedule provided at step 1>
+    # 4. The CSMS responds with a NotifyEVChargingScheduleResponse.
+    schedule_response = await cp.call(call.NotifyEVChargingSchedule(
+        time_base=now_iso(),
+        charging_schedule=request['charging_profile']['charging_schedule'][0],
+        evse_id=EVSE_ID,
+    ))
+    # Tool validations step 4: status Accepted
+    assert schedule_response.status == 'Accepted', \
+        f"Expected NotifyEVChargingScheduleResponse.status Accepted, got {schedule_response.status}"
 
-    # Main: CSMS-initiated renegotiation
-
-    # Step 1-2: Wait for CSMS to send SetChargingProfileRequest
-    cp._profile_received.clear()
-    now = datetime.now(timezone.utc)
-    async def trigger_renegotiation():
-        await asyncio.sleep(1)
-        await send_call(cp_id, "SetChargingProfile", {
-            "evseId": EVSE_ID,
-            "chargingProfile": {
-                "id": 2,
-                "stackLevel": 0,
-                "chargingProfilePurpose": "TxProfile",
-                "chargingProfileKind": "Relative",
-                "transactionId": transaction_id,
-                "chargingSchedule": [{
-                    "id": 1,
-                    "chargingRateUnit": "A",
-                    "chargingSchedulePeriod": [{
-                        "startPeriod": 0,
-                        "limit": 10.0,
-                    }],
-                }],
-            },
-        })
-    trigger_task = asyncio.create_task(trigger_renegotiation())
-    await asyncio.wait_for(cp._profile_received.wait(), timeout=CSMS_ACTION_TIMEOUT)
-    await finish_manual_action(trigger_task)
-    profile = cp._set_charging_profile_requests[-1]
-    p = profile['charging_profile']
-    purpose = get_field(p, 'charging_profile_purpose', 'chargingProfilePurpose')
-    assert purpose in ('TxProfile', ChargingProfilePurposeEnumType.tx_profile)
-    assert profile['evse_id'] == EVSE_ID
-    tx_id = get_field(p, 'transaction_id', 'transactionId')
-    assert tx_id == transaction_id, \
-        f"Expected transactionId={transaction_id}, got {tx_id}"
-
-    # Step 3: CS sends NotifyEVChargingScheduleRequest (schedule from step 1)
-    schedules = get_field(p, 'charging_schedule', 'chargingSchedule')
-    schedule = schedules[0] if isinstance(schedules, list) else schedules
-    notify_sched = call.NotifyEVChargingSchedule(
-        time_base=now_iso(), charging_schedule=schedule, evse_id=EVSE_ID,
-    )
-    # Step 4: CSMS responds with NotifyEVChargingScheduleResponse (Accepted)
-    sched_response = await cp.call(notify_sched)
-    assert sched_response.status in (GenericStatusEnumType.accepted, 'Accepted')
-
-    logging.info("TC_K_58 completed successfully")
     await cp.stop_when_quiet(start_task)
     await ws.close()

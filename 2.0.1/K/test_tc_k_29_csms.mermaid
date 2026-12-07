@@ -1,19 +1,16 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_29_CSMS
-    Note over CS,CSMS: Get Charging Profile - EvseId 0
+    Note over CS,CSMS: TC_K_29 - Get Charging Profile - EvseId 0
+    Note over CS,CSMS: Use case: K09 | Requirements: K09.FR.03
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted (State is not Authorized, so Authorized first)
 
-    Note over CS,CSMS: Charging State: EnergyTransferStarted
-
-    CSMS->>CS: 1. GetChargingProfilesRequest
-    Note left of CSMS: evseId = 0<br/>chargingProfile.chargingProfilePurpose = <Configured chargingProfilePurpose><br/>chargingProfile.stackLevel = omit<br/>chargingProfile.chargingLimitSource = omit<br/>chargingProfile.chargingProfileId = omit
-
-    CS-->>CSMS: 2. GetChargingProfilesResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. ReportChargingProfilesRequest
-    Note right of CS: requestId = <Received requestId>
-
+    Note over CS,CSMS: Manual Action (trigger API: call/GetChargingProfiles)
+    CSMS->>CS: 1. GetChargingProfilesRequest [evseId=0]
+    Note over CS,CSMS: Validation (step 1): evseId 0, chargingProfile.chargingProfilePurpose <Configured chargingProfilePurpose>
+    Note over CS,CSMS: Validation (step 1): chargingProfile.stackLevel, chargingLimitSource and chargingProfileId omitted
+    CS-->>CSMS: 2. GetChargingProfilesResponse [status=Accepted]
+    CS->>CSMS: 3. ReportChargingProfilesRequest [requestId=<Received requestId>, chargingLimitSource=CSO, evseId=0]
+    Note over CS,CSMS: Reported: the matching profile of the station (K09.FR.05), id <Configured chargingProfileId>
     CSMS-->>CS: 4. ReportChargingProfilesResponse

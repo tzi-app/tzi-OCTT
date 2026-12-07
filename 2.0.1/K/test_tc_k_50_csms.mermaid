@@ -1,11 +1,10 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_50_CSMS
-    Note over CS,CSMS: Reset / release external charging limit - Without ongoing transaction
+    Note over CS,CSMS: TC_K_50 - EMS Control - Reset / release external charging limit - Without ongoing transaction
+    Note over CS,CSMS: Use case: K13 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
-    CS->>CSMS: 1. ClearedChargingLimitRequest
-    Note right of CS: chargingLimitSource = EMS
-
+    CS->>CSMS: 1. ClearedChargingLimitRequest [chargingLimitSource=EMS]
     CSMS-->>CS: 2. ClearedChargingLimitResponse

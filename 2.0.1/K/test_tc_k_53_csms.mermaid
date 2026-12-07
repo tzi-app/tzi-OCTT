@@ -1,31 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_K_53_CSMS
-    Note over CS,CSMS: Charging with load leveling based on<br/>High Level Communication - Success
+    Note over CS,CSMS: TC_K_53 - Charging with load leveling based on High Level Communication - Success
+    Note over CS,CSMS: Use case: K15 | Requirements: K15.FR.02, K15.FR.03, K15.FR.05, K15.FR.07, K15.FR.11
+    Note over CS,CSMS: Before: Reusable States Authorized, then EVConnectedPreSession
 
-    Note over CS,CSMS: Reusable States: Authorized + EVConnectedPreSession
-
-    Note over CS,CSMS: Execute reusable state ISO15118SmartCharging
-
-    CS->>CSMS: 1. NotifyEVChargingNeedsRequest
-    Note right of CS: evseId = <Configured evseId><br/>maxScheduleTuples & chargingNeeds
-
-    CSMS-->>CS: 2. NotifyEVChargingNeedsResponse
-    Note left of CSMS: status = Accepted or Processing
-
-    CSMS->>CS: 3. SetChargingProfileRequest
-
-    CS-->>CSMS: 4. SetChargingProfileResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 5. NotifyEVChargingScheduleRequest
-    Note right of CS: evseId = <Configured evseId><br/>chargingSchedule = <Schedule from step 3>
-
-    CSMS-->>CS: 6. NotifyEVChargingScheduleResponse
-
-    CS->>CSMS: 7. TransactionEventRequest
-    Note right of CS: triggerReason = ChargingStateChanged<br/>chargingState = Charging
-
-    CSMS-->>CS: 8. TransactionEventResponse
+    Note over CS,CSMS: 1. Reusable State ISO15118SmartCharging: the charging needs, the TxProfile of the CSMS, the EV charging schedule
+    Note over CS,CSMS: Validation (step 1): general tool rules for the TxProfile of the CSMS
+    Note over CS,CSMS: 2. The CSMS does NOT send a SetChargingProfileRequest: the Test System waits CSMS_NO_ACTION_WAIT seconds
+    Note over CS,CSMS: Validation (step 2): no SetChargingProfileRequest after that of ISO15118SmartCharging, no renegotiation without cause

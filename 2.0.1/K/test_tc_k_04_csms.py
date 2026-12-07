@@ -1,94 +1,102 @@
 """
-TC_K_04 - Replace charging profile - With chargingProfileId
-Use case: n/a | Requirements: n/a
-System under test: CSMS
+Test case name      Replace charging profile - With chargingProfileId
+Test case Id        TC_K_04_CSMS
+Use case Id(s)      n/a
+Requirement(s)      n/a
+System under test   CSMS
 
-Description:
-    To verify if the CSMS is able to replace a charging profile with the same ProfileKind, Purpose, and
-    stackLevel, but a different limit.
+Description         To enable the CSMS to influence the charging power or current drawn from a specific EVSE or the
+                    entire Charging Station over a period of time. The CSMS sends a SetChargingProfileRequest to the
+                    Charging Station to influence the power or current drawn by EVs. The CSMS calculates a
+                    ChargingSchedule to stay within certain limits, which MAY be imposed by any external system.
+Purpose             To verify if the CSMS is able to replace a charging profile with the same ProfileKind, Purpose, and
+                    stackLevel, but a different limit.
+Prerequisite(s)     n/a
 
-Main:
-    1. The CSMS sends a SetChargingProfileRequest with limit 8.0 or 8000.0
-    2. The OCTT responds with a SetChargingProfileResponse with status Accepted
-    3. The CSMS sends a SetChargingProfileRequest with limit 6.0 or 6000.0
-    4. The OCTT responds with a SetChargingProfileResponse with status Accepted
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Tool validations:
-    * Step 1:
-      - chargingSchedulePeriod.startPeriod 0
-      - chargingSchedulePeriod.limit 8.0 or 8000.0
-      - chargingSchedule contains only one chargingSchedulePeriod
-    * Step 3:
-      - chargingSchedulePeriod.startPeriod 0
-      - chargingSchedulePeriod.limit 6.0 or 6000.0
-      - chargingSchedule contains only one chargingSchedulePeriod
-    * Step 1/3:
-      - chargingProfile.id <Same id for both chargingProfiles>
-      - chargingSchedule.startSchedule must NOT be omitted
-      - chargingProfile.stackLevel <Configured stackLevel>
-      - chargingProfile.chargingProfilePurpose <Equal value for both> (TxDefaultProfile OR ChargingStationMaxProfile)
-      - chargingProfile.chargingProfileKind <Equal value for both>
-      - If purpose is TxDefaultProfile then kind must be Absolute OR Recurring
-      - If purpose is ChargingStationMaxProfile then kind must be Absolute
-      - If kind is Recurring then recurrencyKind must NOT be omitted, else omitted
+Main (Test scenario)
+1. The CSMS sends a SetChargingProfileRequest with
+   chargingProfile.chargingSchedule.chargingSchedulePeriod.limit 8.0 or 8000.0
+2. The Test System responds with a SetChargingProfileResponse with status Accepted
+3. The CSMS sends a SetChargingProfileRequest with
+   chargingProfile.chargingSchedule.chargingSchedulePeriod.limit 6.0 or 6000.0
+4. The Test System responds with a SetChargingProfileResponse with status Accepted
+
+Tool validations
+* Step 1:
+    Message SetChargingProfileRequest
+    chargingProfile.chargingSchedule.chargingSchedulePeriod.startPeriod 0 AND
+    chargingProfile.chargingSchedule.chargingSchedulePeriod.limit 8.0 (A) or 8000.0 (W)
+    The chargingSchedule contains only one chargingSchedulePeriod
+* Step 3:
+    Message SetChargingProfileRequest
+    chargingProfile.chargingSchedule.chargingSchedulePeriod.startPeriod 0 AND
+    chargingProfile.chargingSchedule.chargingSchedulePeriod.limit 6.0 (A) or 6000.0 (W)
+    The chargingSchedule contains only one chargingSchedulePeriod
+* Step 1/3:
+    Message SetChargingProfileRequest
+    chargingProfile.id <Same id for both chargingProfiles>
+    chargingProfile.chargingSchedule.startSchedule must NOT be omitted.
+    chargingProfile.stackLevel <Configured stackLevel> AND
+    chargingProfile.chargingProfilePurpose <Equal value for both profiles> AND (TxDefaultProfile OR
+        ChargingStationMaxProfile)
+    chargingProfile.chargingProfileKind <Equal value for both profiles> AND
+    If chargingProfile.chargingProfilePurpose is TxDefaultProfile then chargingProfile.chargingProfileKind must be
+        Absolute OR Recurring
+    If chargingProfile.chargingProfilePurpose is ChargingStationMaxProfile then chargingProfile.chargingProfileKind
+        must be Absolute
+    If chargingProfile.chargingProfileKind is Recurring then chargingProfile.recurrencyKind must NOT be omitted, else
+        omitted
+
+    The received Charging Profiles must comply with the requirements defined at part 2 specification.
+
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                          - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1                      - the address of the CSMS for security profile 1, the station's profile
+                                            (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                           - the CA certificate that the CSMS's server certificate is verified against,
+                                            at a wss:// address (default certs/ca.pem)
+    CP201_SP1                             - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD                - the station's Basic Auth password (default test1234test1234)
+    CONFIGURED_EVSE_ID                    - the EVSE of the charging profiles that the CSMS is asked for (default 1)
+    CONFIGURED_CHARGING_PROFILE_ID        - the id of the charging profiles that the CSMS is asked for (default 1)
+    CONFIGURED_STACK_LEVEL                - <Configured stackLevel> (default 0)
+    CONFIGURED_CHARGING_RATE_UNIT         - the chargingRateUnit of the charging profiles that the CSMS is asked for
+                                            (default A)
+    CONFIGURED_CHARGING_SCHEDULE_DURATION - the duration of the charging schedules that the CSMS is asked for, in
+                                            seconds (default 300)
+    CONFIGURED_NUMBER_PHASES              - the numberPhases of the charging profiles that the CSMS is asked for
+                                            (default 3)
 """
 import asyncio
 import logging
 import os
 import sys
 import time
-from datetime import datetime, timedelta, timezone
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ocpp.routing import on
-from ocpp.v201 import call_result
-from ocpp.v201.enums import (
-    Action,
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    ChargingProfileStatusEnumType,
-    ChargingProfilePurposeEnumType,
-    ChargingProfileKindEnumType,
-)
-
-from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, iso_timestamp, connect_station, finish_manual_action
-from utils import station_url
+from smart_charging import charging_profile, validate_part_2_requirements, validate_profile, validate_schedule
 from trigger import send_call
+from tzi_charge_point import TziChargePoint
+from utils import build_default_ssl_context, connect_station, get_basic_auth_headers, station_url
 
 logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-EVSE_ID = int(os.environ.get('CONFIGURED_EVSE_ID', '1'))
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
-
-
-class SmartChargingMockCP(TziChargePoint):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._set_charging_profile_count = 0
-        self._set_charging_profile_requests = []
-        self._all_profiles_received = asyncio.Event()
-
-    @on(Action.set_charging_profile)
-    async def on_set_charging_profile(self, evse_id, charging_profile, **kwargs):
-        logging.info(f"Received SetChargingProfileRequest #{self._set_charging_profile_count + 1}: "
-                     f"evse_id={evse_id}, profile={charging_profile}")
-        self._set_charging_profile_requests.append({
-            'evse_id': evse_id,
-            'charging_profile': charging_profile,
-        })
-        self._set_charging_profile_count += 1
-        if self._set_charging_profile_count >= 2:
-            self.signal_after_answer(self._all_profiles_received)
-        return call_result.SetChargingProfile(
-            status=ChargingProfileStatusEnumType.accepted
-        )
+EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
 
 
 @pytest.mark.asyncio
@@ -99,151 +107,64 @@ async def test_tc_k_04():
     headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
 
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
+    ws = await connect_station(uri=uri, subprotocols=['ocpp2.0.1'], extra_headers=headers, ssl=ssl_ctx)
     time.sleep(0.5)
 
-    cp = SmartChargingMockCP(cp_id, ws)
+    cp = TziChargePoint(cp_id, ws)
     start_task = asyncio.create_task(cp.start())
 
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. The CSMS sends a SetChargingProfileRequest with
+    #    chargingProfile.chargingSchedule.chargingSchedulePeriod.limit 8.0 or 8000.0
+    # 2. The Test System responds with a SetChargingProfileResponse with status Accepted
+    await cp.wait_for_request(cp._received_set_charging_profile, send_call(cp_id, 'SetChargingProfile', {
+        'evseId': EVSE_ID,
+        'chargingProfile': charging_profile('TxDefaultProfile', 'Absolute', 8),
+    }))
+    first = cp._set_charging_profile_data
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
+    # 3. The CSMS sends a SetChargingProfileRequest with
+    #    chargingProfile.chargingSchedule.chargingSchedulePeriod.limit 6.0 or 6000.0: the same charging profile (id,
+    #    chargingProfileKind, chargingProfilePurpose and stackLevel) with another limit, which replaces the first one
+    #    (K01.FR.05)
+    # 4. The Test System responds with a SetChargingProfileResponse with status Accepted
+    await cp.wait_for_request(cp._received_set_charging_profile, send_call(cp_id, 'SetChargingProfile', {
+        'evseId': EVSE_ID,
+        'chargingProfile': charging_profile('TxDefaultProfile', 'Absolute', 6),
+    }))
+    second = cp._set_charging_profile_data
 
-    # Trigger CSMS to send two SetChargingProfileRequests
-    now = datetime.now(timezone.utc)
-    schedule_duration = 3600
+    for step, request, amperes in ((1, first, 8), (3, second, 6)):
+        profile = request['charging_profile']
+        # Step 1/3: the received Charging Profiles must comply with the requirements defined at part 2 specification
+        # (with the general tool rules); among them one chargingSchedule (K01.FR.34)
+        validate_part_2_requirements(profile, evse_id=request['evse_id'])
+        schedule = profile['charging_schedule'][0]
+        # Step 1 / step 3: chargingSchedulePeriod.startPeriod 0 AND limit 8.0 (A) or 8000.0 (W) / 6.0 (A) or 6000.0
+        # (W); the chargingSchedule contains only one chargingSchedulePeriod
+        validate_schedule(schedule, amperes=amperes, charging_rate_unit=None, number_phases=False)
+        assert len(schedule['charging_schedule_period']) == 1, \
+            f"Step {step}: expected one chargingSchedulePeriod, got {len(schedule['charging_schedule_period'])}"
+        # Step 1/3: chargingSchedule.startSchedule must NOT be omitted, stackLevel <Configured stackLevel>
+        validate_schedule(schedule, start_schedule=True, charging_rate_unit=None)
+        validate_profile(request)
+        # Step 1/3: chargingProfilePurpose TxDefaultProfile OR ChargingStationMaxProfile; if TxDefaultProfile then
+        # chargingProfileKind Absolute OR Recurring, if ChargingStationMaxProfile then Absolute (the recurrencyKind
+        # rule is part of validate_part_2_requirements)
+        purpose, kind = profile.get('charging_profile_purpose'), profile.get('charging_profile_kind')
+        assert purpose in ('TxDefaultProfile', 'ChargingStationMaxProfile'), \
+            f"Step {step}: expected chargingProfilePurpose TxDefaultProfile or ChargingStationMaxProfile, got {purpose}"
+        allowed_kinds = ('Absolute', 'Recurring') if purpose == 'TxDefaultProfile' else ('Absolute',)
+        assert kind in allowed_kinds, \
+            f"Step {step}: expected chargingProfileKind {' or '.join(allowed_kinds)} for a {purpose}, got {kind}"
 
-    async def trigger_set_profiles():
-        await asyncio.sleep(1)
-        profile_base = {
-            "id": 1,
-            "stackLevel": 0,
-            "chargingProfilePurpose": "TxDefaultProfile",
-            "chargingProfileKind": "Absolute",
-            "validFrom": iso_timestamp(now),
-            "validTo": iso_timestamp(now + timedelta(seconds=schedule_duration)),
-            "chargingSchedule": [{
-                "id": 1,
-                "startSchedule": iso_timestamp(now),
-                "chargingRateUnit": "A",
-                "duration": schedule_duration,
-                "chargingSchedulePeriod": [{
-                    "startPeriod": 0,
-                    "limit": 8.0,
-                }],
-            }],
-        }
-        await send_call(cp_id, "SetChargingProfile", {
-            "evseId": EVSE_ID,
-            "chargingProfile": profile_base,
-        })
-        await asyncio.sleep(1)
-        profile_base["chargingSchedule"][0]["chargingSchedulePeriod"][0]["limit"] = 6.0
-        await send_call(cp_id, "SetChargingProfile", {
-            "evseId": EVSE_ID,
-            "chargingProfile": profile_base,
-        })
-    trigger_task = asyncio.create_task(trigger_set_profiles())
+    # Step 1/3: chargingProfile.id <Same id for both chargingProfiles>, chargingProfilePurpose and chargingProfileKind
+    # <Equal value for both profiles>
+    first_profile, second_profile = first['charging_profile'], second['charging_profile']
+    for name, field in (('id', 'id'), ('chargingProfilePurpose', 'charging_profile_purpose'),
+                        ('chargingProfileKind', 'charging_profile_kind')):
+        assert first_profile.get(field) == second_profile.get(field), \
+            f"Expected the same chargingProfile.{name} in both profiles, got {first_profile.get(field)} and " \
+            f"{second_profile.get(field)}"
 
-    # Wait for both SetChargingProfileRequests
-    await asyncio.wait_for(
-        cp._all_profiles_received.wait(),
-        timeout=CSMS_ACTION_TIMEOUT * 2,
-    )
-    await finish_manual_action(trigger_task)
-
-    assert len(cp._set_charging_profile_requests) >= 2
-
-    profile1 = cp._set_charging_profile_requests[0]['charging_profile']
-    profile2 = cp._set_charging_profile_requests[1]['charging_profile']
-
-    def get_field(d, snake, camel):
-        """Get field by snake_case key, falling back to camelCase."""
-        v = d.get(snake)
-        return v if v is not None else d.get(camel)
-
-    # Extract schedule data for both profiles
-    schedules1 = get_field(profile1, 'charging_schedule', 'chargingSchedule')
-    schedule1 = schedules1[0] if isinstance(schedules1, list) else schedules1
-    periods1 = get_field(schedule1, 'charging_schedule_period', 'chargingSchedulePeriod')
-
-    schedules2 = get_field(profile2, 'charging_schedule', 'chargingSchedule')
-    schedule2 = schedules2[0] if isinstance(schedules2, list) else schedules2
-    periods2 = get_field(schedule2, 'charging_schedule_period', 'chargingSchedulePeriod')
-
-    # Step 1: startPeriod must be 0 and limit 8.0 or 8000.0, only one period
-    assert len(periods1) == 1, f"Expected first chargingSchedule to contain only one period, got {len(periods1)}"
-    start_period1 = get_field(periods1[0], 'start_period', 'startPeriod')
-    assert start_period1 == 0, f"Expected first startPeriod=0, got {start_period1}"
-    limit1 = periods1[0].get('limit')
-    assert limit1 in (8.0, 8000.0), f"Expected first limit=8.0 or 8000.0, got {limit1}"
-
-    # Step 3: startPeriod must be 0 and limit 6.0 or 6000.0, only one period
-    assert len(periods2) == 1, f"Expected second chargingSchedule to contain only one period, got {len(periods2)}"
-    start_period2 = get_field(periods2[0], 'start_period', 'startPeriod')
-    assert start_period2 == 0, f"Expected second startPeriod=0, got {start_period2}"
-    limit2 = periods2[0].get('limit')
-    assert limit2 in (6.0, 6000.0), f"Expected second limit=6.0 or 6000.0, got {limit2}"
-
-    # Both should have the same chargingProfile.id
-    id1 = profile1.get('id')
-    id2 = profile2.get('id')
-    assert id1 == id2, f"Expected same chargingProfile.id, got {id1} and {id2}"
-
-    # startSchedule must NOT be omitted for both
-    start_sched1 = get_field(schedule1, 'start_schedule', 'startSchedule')
-    start_sched2 = get_field(schedule2, 'start_schedule', 'startSchedule')
-    assert start_sched1 is not None, "Expected first profile chargingSchedule.startSchedule to not be omitted"
-    assert start_sched2 is not None, "Expected second profile chargingSchedule.startSchedule to not be omitted"
-
-    # stackLevel must be present and equal for both
-    stack1 = get_field(profile1, 'stack_level', 'stackLevel')
-    stack2 = get_field(profile2, 'stack_level', 'stackLevel')
-    assert stack1 is not None, "Expected first profile stackLevel to be present"
-    assert stack1 == stack2, f"Expected equal stackLevel for both profiles, got {stack1} and {stack2}"
-
-    # chargingProfilePurpose must be equal for both and TxDefaultProfile or ChargingStationMaxProfile
-    purpose1 = get_field(profile1, 'charging_profile_purpose', 'chargingProfilePurpose')
-    purpose2 = get_field(profile2, 'charging_profile_purpose', 'chargingProfilePurpose')
-    assert purpose1 == purpose2, f"Expected equal purpose for both profiles, got {purpose1} and {purpose2}"
-    valid_purposes = (
-        'TxDefaultProfile', 'ChargingStationMaxProfile',
-        ChargingProfilePurposeEnumType.tx_default_profile,
-        ChargingProfilePurposeEnumType.charging_station_max_profile,
-    )
-    assert purpose1 in valid_purposes, \
-        f"Expected purpose TxDefaultProfile or ChargingStationMaxProfile, got {purpose1}"
-
-    # chargingProfileKind must be equal for both
-    kind1 = get_field(profile1, 'charging_profile_kind', 'chargingProfileKind')
-    kind2 = get_field(profile2, 'charging_profile_kind', 'chargingProfileKind')
-    assert kind1 == kind2, f"Expected equal kind for both profiles, got {kind1} and {kind2}"
-
-    # If ChargingStationMaxProfile then kind must be Absolute
-    if purpose1 in ('ChargingStationMaxProfile', ChargingProfilePurposeEnumType.charging_station_max_profile):
-        assert kind1 in ('Absolute', ChargingProfileKindEnumType.absolute), \
-            f"ChargingStationMaxProfile requires kind=Absolute, got {kind1}"
-
-    # If TxDefaultProfile then kind must be Absolute or Recurring
-    if purpose1 in ('TxDefaultProfile', ChargingProfilePurposeEnumType.tx_default_profile):
-        assert kind1 in ('Absolute', 'Recurring', ChargingProfileKindEnumType.absolute, ChargingProfileKindEnumType.recurring), \
-            f"TxDefaultProfile requires kind=Absolute or Recurring, got {kind1}"
-
-    # If kind is Recurring then recurrencyKind must NOT be omitted, else omitted
-    if kind1 in ('Recurring', ChargingProfileKindEnumType.recurring):
-        recurrency1 = get_field(profile1, 'recurrency_kind', 'recurrencyKind')
-        assert recurrency1 is not None, "Expected recurrencyKind to not be omitted when kind is Recurring"
-    else:
-        recurrency1 = get_field(profile1, 'recurrency_kind', 'recurrencyKind')
-        assert recurrency1 is None, \
-            f"Expected recurrencyKind to be omitted when kind is not Recurring, got {recurrency1}"
-
-    logging.info("TC_K_04 completed successfully")
     await cp.stop_when_quiet(start_task)
     await ws.close()

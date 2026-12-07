@@ -1,234 +1,103 @@
 # Charging Points Configuration - K (Smart Charging) Test Suite
 
-## Overview
-
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-All tests in the K test suite validate **CSMS** (Charging Station Management System) behavior for OCPP 2.0.1 Smart Charging use cases. The tests simulate a mock Charging Point that connects to the CSMS under test.
+The 32 tests of block K play the Charging Station side of the OCTT smart charging test cases against your CSMS: set,
+get and clear charging profiles (K01, K09, K10), composite schedules (K08), a remote start with a charging profile
+(K05), external charging limits (K12, K13) and ISO 15118 charging schedules (K15, K16, K17). This page lists what they
+read and do. [CSMS_SETUP.md](../../CSMS_SETUP.md) describes the setup step by step, and
+[docs/csms_setup.yaml](../../docs/csms_setup.yaml) has its requirements as data. Each test's docstring lists its
+settings, and its `.mermaid` file shows its messages.
 
----
+## Station
 
-## Charging Point Identity & Connection
+Every block K test connects as `CP201_SP1`, with security profile 1 (Basic Auth). Register it as
+[step 3](../../CSMS_SETUP.md#step-3--register-the-charging-stations) describes.
 
-| Parameter | Env Variable | Default Value | Description |
+| Setting | Default | What it is |
+|---|---|---|
+| `CP201_SP1` | `CP201_SP1` | The station's identity, also its Basic Auth user name |
+| `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` | The station's Basic Auth password |
+| `CSMS_ADDRESS` | `wss://localhost:9000` | The address of the CSMS |
+| `CSMS_ADDRESS_SP1` | empty: `CSMS_ADDRESS` | The address of the CSMS for security profile 1, for a CSMS that serves it at an address of its own |
+| `TLS_CA_CERT` | `certs/ca.pem` | The CA certificate that the CSMS's server certificate is verified against, at a `wss://` address |
+
+- The station connects at `<address>/CP201_SP1`, with the subprotocol `ocpp2.0.1`.
+- At a `wss://` address it uses TLS, without a client certificate. Security profile 1 has no TLS in OCPP, so
+  `CSMS_ADDRESS_SP1` may also be a `ws://` address.
+- No block K test uses the other stations, `CSMS_ADDRESS_SP2`, `CSMS_ADDRESS_SP3` or a client certificate.
+
+## EVSE and connector
+
+| Setting | Default | What it is | Tests |
 |---|---|---|---|
-| **Charging Point ID** | `BASIC_AUTH_CP` | `CP_1` | The identity used to connect to the CSMS |
-| **Password** | `BASIC_AUTH_CP_PASSWORD` | `0123456789123456` | Basic Auth password for CP_1 |
-| **CSMS Address** | `CSMS_ADDRESS` | `ws://localhost:9000` | WebSocket endpoint of the CSMS |
-| **Security Profile** | - | **1 (Basic Authentication)** | All K tests use HTTP Basic Auth over ws:// |
-| **WebSocket Subprotocol** | - | `ocpp2.0.1` | OCPP 2.0.1 protocol |
+| `CONFIGURED_EVSE_ID` | `1` | `<Configured evseId>` | All except TC_K_03, TC_K_05, TC_K_10, TC_K_31, TC_K_43, TC_K_44, TC_K_48, TC_K_50 |
+| `CONFIGURED_CONNECTOR_ID` | `1` | `<Configured connectorId>`, the connector of the transaction | TC_K_29, TC_K_37, TC_K_51, TC_K_53, TC_K_55, TC_K_57–TC_K_60, TC_K_70 |
+| `CONFIGURED_NUMBER_OF_EVSES` | `1` | The EVSEs of the station, 1 to this number: TC_K_31 reports a charging profile for each | TC_K_31 |
+| `CONFIGURED_NUMBER_PHASES` | `3` | `<Configured numberPhases>`, of the charging profiles that the CSMS is asked for. TC_K_01–TC_K_03, TC_K_10 and TC_K_15 check it (omitted is also right where it is 3) | TC_K_01–TC_K_04, TC_K_10, TC_K_15, TC_K_19, TC_K_37, TC_K_58–TC_K_60, TC_K_70 |
 
-### Boot Notification Parameters
+The test cases also use EVSE 0, the station as a whole (TC_K_03, TC_K_05, TC_K_10, TC_K_29, TC_K_44, TC_K_70), and
+TC_K_43 uses EVSE 1 whatever `CONFIGURED_EVSE_ID` is.
 
-| Field | Value |
-|---|---|
-| `chargingStation.model` | `CP Model 1.0` |
-| `chargingStation.vendorName` | `tzi.app` |
-| `reason` | `PowerUp` |
+## ID tokens
 
----
+Add the token as [step 4](../../CSMS_SETUP.md#step-4--add-the-id-tokens) describes.
 
-## EVSE & Connector Configuration
-
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **EVSE ID** | `CONFIGURED_EVSE_ID` | `1` | The EVSE used for specific-EVSE tests |
-| **Connector ID** | `CONFIGURED_CONNECTOR_ID` | `1` | The connector within the EVSE |
-| **Number of Phases** | `CONFIGURED_NUMBER_PHASES` | `3` | AC phases supported |
-
----
-
-## Authorization / IdToken Configuration
-
-Required for tests that involve transactions (K29, K37, K51, K53, K55, K57, K58, K59, K60, K70).
-
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **Valid IdToken** | `VALID_ID_TOKEN` | `100000C01` | A token the CSMS must accept as Authorized |
-| **Valid IdToken Type** | `VALID_ID_TOKEN_TYPE` | `Central` | Token type (Central, ISO14443, ISO15693, etc.) |
-
-> **CSMS Requirement:** The CSMS must have this idToken pre-configured and respond with `AuthorizationStatus: Accepted` when it receives an `AuthorizeRequest` with this token.
-
----
-
-## Timeout Configuration
-
-| Parameter | Env Variable | Default Value | Used By |
-|---|---|---|---|
-| **CSMS Action Timeout** | `CSMS_ACTION_TIMEOUT` | `30` (seconds) | Most tests |
-| **Extended Timeout** | `CSMS_ACTION_TIMEOUT` | `60` (seconds) | K53, K55, K57, K58, K59 (ISO 15118 tests) |
-
----
-
-## CSMS Configuration Requirements Per Test
-
-### Set Charging Profile Tests
-
-| Test | Use Case | CSMS Must Send | EVSE ID | Profile Purpose | Profile Kind | Expected Response |
-|---|---|---|---|---|---|---|
-| **TC_K_01** | K01 | `SetChargingProfileRequest` | Configured (1) | TxDefaultProfile | Absolute | Accepted |
-| **TC_K_02** | K01 | `SetChargingProfileRequest` | Configured (1) | TxProfile | Relative | **Rejected** |
-| **TC_K_03** | K01 | `SetChargingProfileRequest` | **0** (all EVSEs) | ChargingStationMaxProfile | Absolute | Accepted |
-| **TC_K_04** | - | `SetChargingProfileRequest` x2 | Any | TxDefaultProfile OR ChargingStationMaxProfile | Absolute or Recurring | Accepted (both) |
-| **TC_K_10** | K01 | `SetChargingProfileRequest` | **0** (all EVSEs) | TxDefaultProfile | Absolute | Accepted |
-| **TC_K_15** | K01 | `SetChargingProfileRequest` | Configured (1) | TxDefaultProfile | Absolute | **CALLERROR: NotSupported** |
-| **TC_K_19** | K01 | `SetChargingProfileRequest` | Configured (1) | TxDefaultProfile | **Recurring** | Accepted |
-| **TC_K_60** | K01 | `SetChargingProfileRequest` | Configured (1) | **TxProfile** | Relative or Absolute | Accepted |
-| **TC_K_70** | - | `SetChargingProfileRequest` x2 | Any | 1st: TxDefaultProfile, 2nd: ChargingStationMaxProfile | 1st: Absolute/Recurring, 2nd: Absolute | Accepted (both) |
-
-### Clear Charging Profile Tests
-
-| Test | Use Case | CSMS Must Send | Criteria | Expected Response |
-|---|---|---|---|---|
-| **TC_K_05** | K10 | `ClearChargingProfileRequest` | `chargingProfileId` only (criteria omitted) | Accepted |
-| **TC_K_06** | K10 | `ClearChargingProfileRequest` | `purpose=TxDefaultProfile`, `evseId`, `stackLevel` | Accepted |
-| **TC_K_08** | K10 | `ClearChargingProfileRequest` | `purpose=TxDefaultProfile`, `evseId`, `stackLevel` | **Unknown** |
-
-### Get Charging Profile Tests
-
-| Test | Use Case | CSMS Must Send | EVSE ID | Filter Criteria | Expected Response |
+| Token | Type | Status at your CSMS | Group | Settings | Tests |
 |---|---|---|---|---|---|
-| **TC_K_29** | K09 | `GetChargingProfilesRequest` | **0** | `chargingProfilePurpose` only | Accepted + Report |
-| **TC_K_30** | K09 | `GetChargingProfilesRequest` | **> 0** (configured) | `chargingProfilePurpose` only | Accepted + Report |
-| **TC_K_31** | K09 | `GetChargingProfilesRequest` | **omitted** | `chargingProfilePurpose` only | Accepted + Report (per EVSE) |
-| **TC_K_32** | K09 | `GetChargingProfilesRequest` | **omitted** | `chargingProfileId` only | Accepted + Report |
-| **TC_K_33** | K09 | `GetChargingProfilesRequest` | **> 0** (configured) | `stackLevel` only | Accepted + Report |
-| **TC_K_34** | K09 | `GetChargingProfilesRequest` | **> 0** (configured) | `chargingLimitSource` only | Accepted + Report |
-| **TC_K_35** | K09 | `GetChargingProfilesRequest` | **> 0** (configured) | `chargingProfilePurpose` only | Accepted + Report |
-| **TC_K_36** | K09 | `GetChargingProfilesRequest` | **> 0** (configured) | `chargingProfilePurpose` + `stackLevel` | Accepted + Report |
+| `AABBCC01` | ISO14443 | Accepted | GROUP001 | `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | TC_K_29, TC_K_51, TC_K_53, TC_K_55, TC_K_57–TC_K_60, TC_K_70 (reusable state Authorized); TC_K_37 |
 
-### Get Composite Schedule Tests
+- In the reusable state Authorized, the station sends an AuthorizeRequest and a TransactionEventRequest with the token,
+  and checks that your CSMS answers both with `idTokenInfo.status` Accepted.
+- TC_K_37 has your CSMS start a transaction with the token (RequestStartTransactionRequest).
 
-| Test | Use Case | CSMS Must Send | EVSE ID | Required Fields |
-|---|---|---|---|---|
-| **TC_K_43** | K08 | `GetCompositeScheduleRequest` | **1** | `duration`, `chargingRateUnit` |
-| **TC_K_44** | K08 | `GetCompositeScheduleRequest` | **0** | `duration`, `chargingRateUnit` |
+## Smart charging settings
 
-### Remote Start with Charging Profile
+The values of the charging profiles: those that the tests ask your CSMS to send and then check in its requests, and
+those of the profiles that the station reports. Your CSMS does not need them configured: the trigger API calls carry
+them.
 
-| Test | Use Case | CSMS Must Send | Required Fields |
+| Setting | Default | What it is | Tests that read it |
 |---|---|---|---|
-| **TC_K_37** | K05, F01 | `RequestStartTransactionRequest` | `idToken` (valid), `evseId`, `chargingProfile` (purpose=TxProfile, transactionId=omitted, kind=Relative or Absolute) |
+| `CONFIGURED_CHARGING_PROFILE_ID` | `1` | `<Configured chargingProfileId>`: the id of the charging profiles that the CSMS is asked for, and of those that the station reports | TC_K_01–TC_K_04, TC_K_10, TC_K_15, TC_K_19, TC_K_29–TC_K_37, TC_K_60, TC_K_70 |
+| `CONFIGURED_STACK_LEVEL` | `0` | `<Configured stackLevel>` | TC_K_01–TC_K_06, TC_K_08, TC_K_10, TC_K_15, TC_K_19, TC_K_29–TC_K_37, TC_K_52, TC_K_60, TC_K_70 |
+| `CONFIGURED_CHARGING_PROFILE_PURPOSE` | `TxDefaultProfile` | `<Configured chargingProfilePurpose>`: the purpose in the GetChargingProfilesRequests, and of the profiles that the station reports | TC_K_29–TC_K_36 |
+| `CONFIGURED_CHARGING_RATE_UNIT` | `A` | `<Configured chargingRateUnit>`, `A` or `W`. Of a limit "6.0 or 6000.0", the first is in A, the second in W | TC_K_01–TC_K_05, TC_K_10, TC_K_15, TC_K_19, TC_K_29–TC_K_37, TC_K_43, TC_K_44, TC_K_52, TC_K_58–TC_K_60, TC_K_70 |
+| `CONFIGURED_CHARGING_SCHEDULE_DURATION` | `300` | `<Configured duration>` and `<Configured Charging Schedule Duration>`, in seconds | TC_K_01, TC_K_03, TC_K_04, TC_K_10, TC_K_15, TC_K_19, TC_K_43, TC_K_44, TC_K_70 |
+| `CONFIGURED_RECURRENCY_KIND` | `Daily` | `<Configured recurrencyKind>` | TC_K_19 |
+| `CONFIGURED_CHARGING_LIMIT_SOURCE` | `CSO` | `<Configured chargingLimitSource>` | TC_K_34 |
 
-### External Charging Limit Tests
+## Trigger API
 
-| Test | Use Case | Direction | Message |
-|---|---|---|---|
-| **TC_K_48** | K12 | CP -> CSMS | `NotifyChargingLimitRequest` (chargingLimitSource=EMS) |
-| **TC_K_50** | K13 | CP -> CSMS | `ClearedChargingLimitRequest` (chargingLimitSource=EMS) |
-| **TC_K_51** | K13 | CP -> CSMS | `ClearedChargingLimitRequest` + `TransactionEventRequest` (ChargingRateChanged) |
-| **TC_K_52** | K12 | Both | CSMS sends `GetChargingProfilesRequest`, CP reports `ChargingStationExternalConstraints` |
+The tests make your CSMS send its requests through the trigger API of
+[step 7](../../CSMS_SETUP.md#step-7--implement-the-trigger-api). Block K uses one endpoint of it, `call/{Action}`:
+`POST /api/octt/2.0.1/{stationId}/call/{Action}`, with the OCPP request payload as its body. The test then checks the
+request that your CSMS sends.
 
-### ISO 15118 Smart Charging Tests
+| Endpoint | Your CSMS sends | Tests |
+|---|---|---|
+| `call/SetChargingProfile` | A SetChargingProfileRequest | TC_K_01–TC_K_04, TC_K_10, TC_K_15, TC_K_19, TC_K_58–TC_K_60, TC_K_70. TC_K_04 and TC_K_70 call it twice |
+| `call/ClearChargingProfile` | A ClearChargingProfileRequest | TC_K_05, TC_K_06, TC_K_08 |
+| `call/GetChargingProfiles` | A GetChargingProfilesRequest | TC_K_05 (Memory State), TC_K_29–TC_K_36, TC_K_52 |
+| `call/GetCompositeSchedule` | A GetCompositeScheduleRequest | TC_K_43, TC_K_44 |
+| `call/RequestStartTransaction` | A RequestStartTransactionRequest with a charging profile | TC_K_37 |
 
-| Test | Use Case | Description | CSMS Must Handle |
-|---|---|---|---|
-| **TC_K_53** | K15 | Load leveling - Success | `NotifyEVChargingNeeds` -> Accepted/Processing, send `SetChargingProfile`, accept `NotifyEVChargingSchedule` |
-| **TC_K_55** | K15,K16,K17 | EV profile exceeds limits | Same as K53 + reject exceeding schedule, renegotiate with new profile |
-| **TC_K_57** | K17 | Renegotiation - EV initiated | Handle second `NotifyEVChargingNeeds`, send new `SetChargingProfile` |
-| **TC_K_58** | K16 | Renegotiation - CSMS initiated | Proactively send new `SetChargingProfile` (TxProfile with transactionId) |
-| **TC_K_59** | K16 | Renegotiation - CSMS + EV needs | Send new profile, then handle `NotifyEVChargingNeeds` and send another |
+Six tests call no endpoint:
 
----
+- TC_K_48, TC_K_50 and TC_K_51: the station sends a NotifyChargingLimitRequest or a ClearedChargingLimitRequest, and
+  your CSMS answers.
+- TC_K_53, TC_K_55 and TC_K_57: after a NotifyEVChargingNeedsRequest, your CSMS sends a TxProfile for the transaction by
+  itself (K15.FR.07, K17.FR.07). So it does in the reusable state ISO15118SmartCharging, of TC_K_53 and
+  TC_K_57–TC_K_59. Where the test case allows the status Processing (all but TC_K_55), the station then waits at least
+  60 seconds for it.
+- In TC_K_55 your CSMS rejects an EV charging schedule beyond its limits and renegotiates with a new TxProfile
+  (K15.FR.12, K15.FR.13). In TC_K_53 it sends no other SetChargingProfileRequest without cause.
 
-## Pre-Requisite States Per Test
+## Boots and changes at your CSMS
 
-| Test | Boot | Available | Authorized | EnergyTransferStarted | EVConnectedPreSession | ISO15118SmartCharging |
-|---|---|---|---|---|---|---|
-| TC_K_01 | Yes | Yes | - | - | - | - |
-| TC_K_02 | Yes | Yes | - | - | - | - |
-| TC_K_03 | Yes | Yes | - | - | - | - |
-| TC_K_04 | Yes | Yes | - | - | - | - |
-| TC_K_05 | Yes | Yes | - | - | - | - |
-| TC_K_06 | Yes | Yes | - | - | - | - |
-| TC_K_08 | Yes | Yes | - | - | - | - |
-| TC_K_10 | Yes | Yes | - | - | - | - |
-| TC_K_15 | Yes | Yes | - | - | - | - |
-| TC_K_19 | Yes | Yes | - | - | - | - |
-| TC_K_29 | Yes | Yes | Yes | Yes | - | - |
-| TC_K_30 | Yes | Yes | - | - | - | - |
-| TC_K_31 | Yes | Yes | - | - | - | - |
-| TC_K_32 | Yes | Yes | - | - | - | - |
-| TC_K_33 | Yes | Yes | - | - | - | - |
-| TC_K_34 | Yes | Yes | - | - | - | - |
-| TC_K_35 | Yes | Yes | - | - | - | - |
-| TC_K_36 | Yes | Yes | - | - | - | - |
-| TC_K_37 | Yes | Yes | - | - | - | - |
-| TC_K_43 | Yes | Yes | - | - | - | - |
-| TC_K_44 | Yes | Yes | - | - | - | - |
-| TC_K_48 | Yes | Yes | - | - | - | - |
-| TC_K_50 | Yes | Yes | - | - | - | - |
-| TC_K_51 | Yes | Yes | Yes | Yes | - | - |
-| TC_K_52 | Yes | Yes | - | - | - | - |
-| TC_K_53 | Yes | Yes | Yes | - | Yes | - |
-| TC_K_55 | Yes | Yes | Yes | - | Yes | - |
-| TC_K_57 | Yes | Yes | Yes | - | Yes | Yes |
-| TC_K_58 | Yes | Yes | Yes | - | Yes | Yes |
-| TC_K_59 | Yes | Yes | Yes | - | Yes | Yes |
-| TC_K_60 | Yes | Yes | Yes | Yes | - | - |
-| TC_K_70 | Yes | Yes | Yes | Yes | - | - |
-
----
-
-## CSMS Charging Point Setup Checklist
-
-To run the full K test suite, the CSMS must have the following charging point configured:
-
-### 1. Charging Point Registration
-
-- **Charging Point ID:** `CP_1`
-- **Password:** `0123456789123456`
-- **Security Profile:** 1 (Basic Authentication over WebSocket)
-- **Protocol:** OCPP 2.0.1
-
-### 2. EVSE Configuration
-
-- **EVSE 1** with **Connector 1** (at minimum)
-- EVSE must support configurable number of phases (default: 3)
-
-### 3. Authorization
-
-- **IdToken:** `100000C01` with type `Central` must be authorized (status: `Accepted`)
-
-### 4. Smart Charging Capabilities the CSMS Must Support
-
-| Capability | Required By Tests |
-|---|---|
-| Send `SetChargingProfileRequest` (TxDefaultProfile) | K01, K04, K10, K15, K70 |
-| Send `SetChargingProfileRequest` (TxProfile) | K02, K37, K53, K55, K57, K58, K59, K60 |
-| Send `SetChargingProfileRequest` (ChargingStationMaxProfile) | K03, K70 |
-| Send `SetChargingProfileRequest` (Recurring kind) | K19 |
-| Send `ClearChargingProfileRequest` (by id) | K05 |
-| Send `ClearChargingProfileRequest` (by criteria) | K06, K08 |
-| Send `GetChargingProfilesRequest` | K05, K29, K30, K31, K32, K33, K34, K35, K36, K52 |
-| Send `GetCompositeScheduleRequest` | K43, K44 |
-| Send `RequestStartTransactionRequest` with charging profile | K37 |
-| Handle `NotifyChargingLimitRequest` | K48 |
-| Handle `ClearedChargingLimitRequest` | K50, K51 |
-| Handle `NotifyEVChargingNeedsRequest` (respond Accepted/Processing) | K53, K55, K57, K59 |
-| Send `SetChargingProfileRequest` after `NotifyEVChargingNeeds` | K53, K55, K57, K58, K59 |
-| Handle `NotifyEVChargingScheduleRequest` (respond Accepted) | K53, K57, K58, K59 |
-| Handle `NotifyEVChargingScheduleRequest` (respond **Rejected**) | K55 |
-| Handle `ReportChargingProfilesRequest` | K05, K29, K30, K31, K32, K33, K34, K35, K36, K52 |
-| Handle `TransactionEventRequest` | K37, K51, K53, K55, K57 |
-
-### 5. Environment Variables Summary
-
-```bash
-# Connection
-export CSMS_ADDRESS="ws://localhost:9000"
-export BASIC_AUTH_CP="CP_1"
-export BASIC_AUTH_CP_PASSWORD="0123456789123456"
-
-# EVSE/Connector
-export CONFIGURED_EVSE_ID="1"
-export CONFIGURED_CONNECTOR_ID="1"
-export CONFIGURED_NUMBER_PHASES="3"
-
-# Authorization
-export VALID_ID_TOKEN="100000C01"
-export VALID_ID_TOKEN_TYPE="Central"
-
-# Timeouts
-export CSMS_ACTION_TIMEOUT="30"  # Use 60 for ISO 15118 tests
-```
+- No block K test boots the station: none of their test cases has a boot step.
+- No block K test leaves a change at your CSMS that
+  [step 10](../../CSMS_SETUP.md#step-10--reset-the-stations-before-a-rerun) restores: no password, security profile or
+  pending boot. The tests with a transaction (TC_K_29, TC_K_37, TC_K_51, TC_K_53, TC_K_55, TC_K_57–TC_K_60, TC_K_70)
+  end it at the end of the test ([step 9](../../CSMS_SETUP.md#step-9--run-the-tests)). A run that was stopped halfway
+  may leave one open.
