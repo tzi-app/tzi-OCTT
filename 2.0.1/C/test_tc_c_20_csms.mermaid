@@ -1,17 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station
-    participant CSMS as Central System (CSMS)
-    
-    Note over CS, CSMS: Test Case: TC_C_20_CSMS
-    Note over CS, CSMS: Authorization through authorization cache - Invalid
-    
-    Note over CS: State: EVConnectedPreSession
-    Note over CS: EV Driver presents token that is<br/>cached as "Invalid" on CS
-    
-    CS->>CSMS: TransactionEventRequest
-    Note right of CS: triggerReason: Authorized<br/>idToken.idToken: <invalid_idtoken_idtoken><br/>idToken.type: <invalid_idtoken_type><br/>eventType: Updated<br/>TxStartPoint: ParkingBayOccupancy
-    
-    CSMS->>CS: TransactionEventResponse
-    Note left of CSMS: idTokenInfo.status: Invalid or Unknown
-    
-    Note over CS, CSMS: Test Verification Complete
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
+
+    Note over CS,CSMS: TC_C_20 - Authorization through authorization cache - Invalid
+    Note over CS,CSMS: Use case: C12 | Requirements: C12.FR.03
+    Note over CS,CSMS: Before: Reusable State EVConnectedPreSession, whose CablePluggedIn event starts the transaction
+    Note over CS,CSMS: Station CP201_SP1, security profile 1. Its transaction is on EVSE CONFIGURED_EVSE_ID, connector CONFIGURED_CONNECTOR_ID
+    Note over CS,CSMS: The idToken is in the station's Authorization Cache: no AuthorizeRequest comes before step 1
+    CS->>CSMS: 1. TransactionEventRequest [eventType=Updated, triggerReason=Authorized, idToken.idToken=INVALID_ID_TOKEN, idToken.type=INVALID_ID_TOKEN_TYPE, chargingState=EVConnected]
+    CSMS-->>CS: 2. TransactionEventResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Invalid or Unknown

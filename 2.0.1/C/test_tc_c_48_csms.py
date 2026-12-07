@@ -1,62 +1,88 @@
 """
-Test case name      Stop Transaction with a Master Pass - With UI - Specific transactions
+Test case name      Stop Transaction with a Master Pass - With UI - With UI - Specific transactions
 Test case Id        TC_C_48_CSMS
 Use case Id(s)      C16
 Requirement(s)      C16.FR.01
+System under test   CSMS
 
 Requirement Details:
     C16.FR.01: The Charging Station SHALL "show" the Master Pass UI to let user select which transaction to stop.
         Precondition: User presents an IdToken that has a groupId equal to MasterPassGroupId AND The Charging Station has a UI with input capabilities.
-System under test   CSMS
 
 Description         This test case covers how somebody with a Master Pass (User) can stop (selected) ongoing
                     transactions, so the cable becomes unlocked. This Master Pass can be configured in:
-                    MasterPassGroupId. This could for example be useful for Law Enforcement officials.
-                    Purpose To verify if the CSMS is able to correctly respond on a request to stop a transaction
-                    when an idToken which has the MasterPass as GroupId is used and the user has selected to stop
-                    one transaction in the User Interface according to the mechanism as described in the OCPP
-                    specification.
-
-Prerequisite(s)     N/a
+                    MasterPassGroupId. This could for example be usefull for Law Enforcement officials.
+Purpose             To verify if the CSMS is able to correctly respond on a request to stop a transaction when an
+                    idToken which has the MasterPass as GroupId is used and the user has selected to stop one
+                    transaction in the User Interface according to the mechanism as described in the OCPP specification.
+Prerequisite(s)     - N/a
 
 Before (Preparations)
-    Configuration State:    N/a
-    Memory State:           An idToken with the MasterPass as GroupId is configured
-    Reusable State(s):      State is EnergyTransferStarted for all EVSE
+Configuration State:   N/a
+Memory State:          An idToken with the MastersPass as GroupId is configured
+Reusable State(s):     State is EnergyTransferStarted for all EVSE
 
-Test Scenario
-1. The OCTT sends an AuthorizeRequest with
-    - idToken.idToken <Configured valid_idtoken_idtoken> (idToken whose GroupId = MasterPassGroupId)
-    - idToken.type <Configured valid_idtoken_type>
-
-2. The CSMS responds with an AuthorizeResponse
-    - idTokenInfo.status Accepted
-    - idTokenInfo.groupIdToken.idToken <Configured masterPassGroupId>
-
-3. The OCTT sends a TransactionEventRequest with
-    - transactionInfo.stoppedReason MasterPass
-    - idToken.idToken <Configured masterpass_idtoken_idtoken>
-    - idToken.type <Configured masterpass_idtoken_type>
-    - eventType Ended
-
-4. The CSMS responds with a TransactionEventResponse
-    - idTokenInfo.status Accepted
-    - idTokenInfo.groupIdToken.idToken <Configured masterPassGroupId>
+Main (Test scenario)
+Manual action : trigger CSMS to set the masterPassGroupId
+1. Test System sends SetVariablesRequest with: (a CSMS step: the errata place it in the CSMS column)
+   - variable.name = "MasterPassGroupId"
+   - component.name = "AuthCtrlr"
+   - attributeValue = <Specified masterPassGroupId>
+2. The Charging Station responds with SetVariablesResponse with attributeStatus = Accepted
+3. The Test System sends an AuthorizeRequest with idToken.idToken <Configured valid_idtoken_idtoken>
+   idToken.type <Configured valid_idtoken_type>
+4. The CSMS responds with an AuthorizeResponse
+5. The Test System sends a TransactionEventRequest with
+   - transactionInfo.stoppedReason MasterPass
+   - idToken.idToken <Configured masterpass_idtoken_idtoken>
+   - idToken.type <Configured masterpass_idtoken_type>
+   - eventType Ended
+6. The CSMS responds with a TransactionEventResponse
 
 Tool validations
-* Step 2:
-    Message AuthorizeResponse
-    - idTokenInfo.status Accepted
-    - idTokenInfo.groupIdToken.idToken <Configured masterPassGroupId>
 * Step 4:
-    Message TransactionEventResponse
-    - idTokenInfo.status Accepted
-    - idTokenInfo.groupIdToken.idToken <Configured masterPassGroupId>
+Message AuthorizeResponse
+- idTokenInfo.status Accepted
+- idTokenInfo.groupIdToken.idToken <masterPassGroupId from step 1>
+* Step 6:
+Message TransactionEventResponse
+- idTokenInfo.status Accepted
+- idTokenInfo.groupIdToken.idToken <masterPassGroupId from step 1>
 
-Configuration
-    VALID_ID_TOKEN / VALID_ID_TOKEN_TYPE:           idToken with MasterPass as GroupId
-    MASTERPASS_ID_TOKEN / MASTERPASS_ID_TOKEN_TYPE: the Master Pass idToken used to stop the transaction
-    MASTERPASS_GROUP_ID:                             the MasterPass group identifier value
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Errata 2026-09: 6.3.1 (2026-04) removed <Configured MasterPassGroupId> from the OCTT: the CSMS provides the
+MasterPassGroupId through a SetVariablesRequest. It added the Manual Action and steps 1-2 (the steps 1-4 of the test
+case became steps 3-6), and the tool validations compare idTokenInfo.groupIdToken.idToken with the masterPassGroupId
+from step 1 instead of <Configured masterPassGroupId>.
+Following the specification: step 3 presents the master pass idToken (<Configured masterpass_idtoken_idtoken>), not
+<Configured valid_idtoken_idtoken>. The valid idToken starts the transactions of the Before state (Authorized), and
+idTokens of the master pass group SHALL NOT be allowed to start a transaction (C16.FR.03), so the valid idToken is not
+in that group; in C16 the user presents his own Master Pass IdToken, whose AuthorizeResponse carries the
+MasterPassGroupId (scenario steps 1-3).
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1            - the address of the CSMS for security profile 1, the station's profile
+                                  (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                 - the CA certificate that the station verifies the CSMS's server certificate with, at a
+                                  wss:// address (default certs/ca.pem)
+    CP201_SP1                   - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD      - the station's Basic Auth password (default test1234test1234)
+    VALID_ID_TOKEN              - <Configured valid_idtoken_idtoken>: it starts the transactions of the Before state.
+                                  Not in the master pass group (C16.FR.03) (default AABBCC01)
+    VALID_ID_TOKEN_TYPE         - <Configured valid_idtoken_type> (default ISO14443)
+    MASTERPASS_ID_TOKEN         - <Configured masterpass_idtoken_idtoken>, of step 5 and, following the specification,
+                                  of step 3: its group at the CSMS is the master pass group (default MASTERC47)
+    MASTERPASS_ID_TOKEN_TYPE    - <Configured masterpass_idtoken_type> (default Central)
+    CONFIGURED_NUMBER_OF_EVSES  - the EVSEs of "all EVSE" in the Before state: 1 to this number. Step 5 stops the
+                                  transaction of EVSE 1 (default 1)
+    CONFIGURED_CONNECTOR_ID     - <Configured connectorId>: the connector of each EVSE (default 1)
+    The Manual Action is the trigger API's set-master-pass-group-id: the CSMS sets its own master pass group, the group
+    of its master pass idTokens, and the test takes the masterPassGroupId from the SetVariablesRequest.
 """
 
 import asyncio
@@ -65,59 +91,96 @@ import os
 
 from ocpp.v201.enums import (
     AuthorizationStatusEnumType as AuthorizationStatusType,
+    ChargingStateEnumType as ChargingStateType,
     TriggerReasonEnumType as TriggerReasonType,
     TransactionEventEnumType as TransactionEventType,
     ReasonEnumType,
 )
 from ocpp.v201.call import TransactionEvent
 from ocpp.v201.datatypes import IdTokenType
-from tzi_charge_point import TziChargePoint
+from tzi_charge_point import CONFIGURED_CONNECTOR_ID, CONFIGURED_NUMBER_OF_EVSES, TziChargePoint
+from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, validate_schema
+from trigger import set_master_pass_group_id
+from utils import get_basic_auth_headers, now_iso, validate_schema
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
+
+
+def master_pass_group_id(set_variable_data):
+    """The attributeValue of AuthCtrlr.MasterPassGroupId in the CSMS's SetVariablesRequest, or None."""
+    for item in set_variable_data or []:
+        if (item.get('component', {}).get('name') == 'AuthCtrlr'
+                and item.get('variable', {}).get('name') == 'MasterPassGroupId'):
+            return item.get('attribute_value')
+    return None
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("connection", [(BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))],
                          indirect=True)
 async def test_tc_c_48(connection):
-    token_id_1 = os.environ['VALID_ID_TOKEN']
-    token_type_1 = os.environ['VALID_ID_TOKEN_TYPE']
+    token_id = os.environ['VALID_ID_TOKEN']
+    token_type = os.environ['VALID_ID_TOKEN_TYPE']
     masterpass_id = os.environ['MASTERPASS_ID_TOKEN']
     masterpass_type = os.environ['MASTERPASS_ID_TOKEN_TYPE']
-    masterpass_group_id = os.environ['MASTERPASS_GROUP_ID']
-    evse_id = 1
-    connector_id = 1
+    connector_id = CONFIGURED_CONNECTOR_ID
 
     assert connection.open
     cp = TziChargePoint(BASIC_AUTH_CP, connection)
 
     start_task = asyncio.create_task(cp.start())
 
-    # Setup: EnergyTransferStarted for EVSE 1
-    transaction_id = generate_transaction_id()
-    await energy_transfer_started(cp, evse_id=evse_id, connector_id=connector_id, transaction_id=transaction_id)
+    # Before: State is EnergyTransferStarted for all EVSE. EnergyTransferStarted first executes Authorized ("If State is
+    # NOT Authorized"), with <Configured valid_idtoken_idtoken>, whose Authorized event starts the transaction
+    # (TxStartPoint "EVConnected,Authorized", E01.FR.03).
+    transactions = {}
+    for evse_id in range(1, CONFIGURED_NUMBER_OF_EVSES + 1):
+        transactions[evse_id] = await authorized(cp, token_id, token_type, evse_id=evse_id, connector_id=connector_id)
+        await energy_transfer_started(cp, transactions[evse_id], evse_id=evse_id, connector_id=connector_id)
 
-    # 1. AuthorizeRequest with valid_idtoken (whose GroupId = MasterPassGroupId)
-    auth_response = await cp.send_authorization_request(id_token=token_id_1, token_type=token_type_1)
+    # Manual action: trigger CSMS to set the masterPassGroupId (the trigger API's set-master-pass-group-id: the CSMS
+    # sets its own master pass group)
+    # 1. The CSMS sends a SetVariablesRequest with variable.name "MasterPassGroupId", component.name "AuthCtrlr",
+    #    attributeValue <Specified masterPassGroupId>
+    # 2. The Charging Station responds with SetVariablesResponse with attributeStatus Accepted (the default)
+    await cp.wait_for_request(cp._received_set_variables, set_master_pass_group_id(BASIC_AUTH_CP))
+    group_id = master_pass_group_id(cp._set_variables_data)
+    assert group_id is not None, \
+        f"The SetVariablesRequest does not set AuthCtrlr.MasterPassGroupId: {cp._set_variables_data}"
 
-    # 2. CSMS responds: Accepted + groupIdToken = masterPassGroupId
+    # 3. The Test System sends an AuthorizeRequest. Following the specification, with the master pass idToken
+    #    (<Configured masterpass_idtoken_idtoken>), not <Configured valid_idtoken_idtoken>: the valid idToken started
+    #    the transactions, which an idToken of the master pass group SHALL NOT do (C16.FR.03).
+    # 4. The CSMS responds with an AuthorizeResponse
+    auth_response = await cp.send_authorization_request(id_token=masterpass_id, token_type=masterpass_type)
+
     assert auth_response is not None
     assert validate_schema(data=auth_response, schema_file_name='../schema/AuthorizeResponse.json')
+    # Tool validation step 4: idTokenInfo.status Accepted, idTokenInfo.groupIdToken.idToken <masterPassGroupId from
+    # step 1>
     assert auth_response.id_token_info['status'] == AuthorizationStatusType.accepted
-    assert auth_response.id_token_info['group_id_token']['id_token'] == masterpass_group_id
+    assert auth_response.id_token_info.get('group_id_token') is not None, \
+        "AuthorizeResponse has no idTokenInfo.groupIdToken"
+    assert auth_response.id_token_info['group_id_token']['id_token'] == group_id
 
-    # 3. TransactionEventRequest: Ended with masterpass_idtoken (user selected to stop this specific transaction)
-    event_end = TransactionEvent(
+    # 5. The Test System sends a TransactionEventRequest with transactionInfo.stoppedReason MasterPass, idToken.idToken
+    #    <Configured masterpass_idtoken_idtoken>, idToken.type <Configured masterpass_idtoken_type>, eventType Ended:
+    #    the user selected one transaction in the UI, that of the first EVSE.
+    # 6. The CSMS responds with a TransactionEventResponse
+    # The station stops the transaction as described in use case E07 (C16.FR.07): triggerReason StopAuthorized, with
+    # the idToken used to stop the authorization (E07.FR.02). The EV stays connected: chargingState EVConnected (C16,
+    # figure 35).
+    evse_id = 1
+    response = await cp.send_transaction_event_request(TransactionEvent(
         event_type=TransactionEventType.ended,
         timestamp=now_iso(),
         trigger_reason=TriggerReasonType.stop_authorized,
         seq_no=cp.next_seq_no(),
         transaction_info={
-            "transaction_id": transaction_id,
-            "charging_state": "Idle",
+            "transaction_id": transactions[evse_id],
+            "charging_state": ChargingStateType.ev_connected,
             "stopped_reason": ReasonEnumType.master_pass,
         },
         id_token=IdTokenType(id_token=masterpass_id, type=masterpass_type),
@@ -125,14 +188,16 @@ async def test_tc_c_48(connection):
             "id": evse_id,
             "connector_id": connector_id
         }
-    )
-    response = await cp.send_transaction_event_request(event_end)
+    ))
 
-    # 4. CSMS responds: Accepted + groupIdToken = masterPassGroupId
     assert response is not None
     assert validate_schema(data=response, schema_file_name='../schema/TransactionEventResponse.json')
-    assert response.id_token_info is not None
+    # Tool validation step 6: idTokenInfo.status Accepted, idTokenInfo.groupIdToken.idToken <masterPassGroupId from
+    # step 1>
+    assert response.id_token_info is not None, "TransactionEventResponse has no idTokenInfo"
     assert response.id_token_info.status == AuthorizationStatusType.accepted
-    assert response.id_token_info.group_id_token.id_token == masterpass_group_id
+    assert response.id_token_info.get('group_id_token') is not None, \
+        "TransactionEventResponse has no idTokenInfo.groupIdToken"
+    assert response.id_token_info.group_id_token.id_token == group_id
 
     await cp.stop_when_quiet(start_task)

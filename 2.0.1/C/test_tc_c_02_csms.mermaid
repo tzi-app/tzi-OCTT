@@ -1,15 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
-    
-    Note over CS,CSMS: Test Case: TC_C_02_CSMS
-    Note over CS,CSMS: Purpose: Verify CSMS reports invalid idToken
-    
-    CS->>CSMS: AuthorizeRequest
-    Note right of CS: idToken.idToken: <Configured invalid_idtoken_idtoken><br>idToken.type: <Configured invalid_idtoken_type>
-    
-    CSMS-->>CS: AuthorizeResponse
-    Note left of CSMS: idTokenInfo.status: Invalid or Unknown
-    
-    Note over CS,CSMS: Tool Validations:
-    Note over CS,CSMS: - AuthorizeResponse message contains<br>idTokenInfo.status = Invalid or Unknown
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
+
+    Note over CS,CSMS: TC_C_02 - Local start transaction - Authorization Invalid/Unknown
+    Note over CS,CSMS: Use case: C01, C04, C06 | Requirements: C01.FR.07 OR C04.FR.01 OR C06.FR.04
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Station CP201_SP1, security profile 1
+    CS->>CSMS: 1. AuthorizeRequest [idToken.idToken=INVALID_ID_TOKEN, idToken.type=INVALID_ID_TOKEN_TYPE]
+    CSMS-->>CS: 2. AuthorizeResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Invalid or Unknown

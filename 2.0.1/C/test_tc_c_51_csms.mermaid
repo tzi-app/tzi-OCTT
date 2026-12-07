@@ -1,20 +1,20 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging System Management System
-    participant OCSP as OCTT OCSP Service
-    
-    Note over CS, CSMS: Prerequisites:<br/>- eMAID is known by CSMS as valid<br/>- Contract certificate is revoked<br/>- iso15118CertificateHashData has responder URL to OCSP service<br/>- CSMS has no cached OCSP response
-    
-    Note over CS, CSMS: Initial State: EVConnectedPreSession
-    
-    CS->>CSMS: AuthorizeRequest<br/>{<br/>  idToken.idToken: <valid_idtoken_idtoken>,<br/>  idToken.type: <valid_idtoken_type>,<br/>  iso15118CertificateHashData: <hashes from configured (V2G) certificate chain><br/>}
-    
-    CSMS->>OCSP: OCSP Request<br/>(check certificate validity using responder URL from iso15118CertificateHashData)
-    
-    OCSP-->>CSMS: OCSP Response<br/>(certificate is revoked)
-    
-    CSMS-->>CS: AuthorizeResponse<br/>{<br/>  idTokenInfo.status: "Invalid"<br/>}
-    Note left of CSMS: certificateStatus: CertificateRevoked
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
+    participant OCSP as OCSP service (Test System)
 
-    Note over CS, CSMS: Authorization is rejected due to revoked certificate
-    Note over CS, CSMS: Post Validation: no TransactionEventRequest with triggerReason=Authorized or chargingState=Charging
+    Note over CS,OCSP: TC_C_51 - Authorization using Contract Certificates 15118 - Online - Local contract certificate validation - Rejected
+    Note over CS,OCSP: Use case: C07 | Requirements: C07.FR.16
+    Note over CS,OCSP: Before: Reusable State EVConnectedPreSession, whose CablePluggedIn event starts the transaction
+    Note over CS,OCSP: Station CP201_SP1, security profile 1. Its transaction is on EVSE CONFIGURED_EVSE_ID, connector CONFIGURED_CONNECTOR_ID
+    Note over CS,OCSP: The OCSP service is mock_ocsp_responder.py on localhost port 19081, the responderURL of the hash data
+    CS->>CSMS: 1. AuthorizeRequest [idToken.idToken=EMAID_ID_TOKEN, idToken.type=EMAID_ID_TOKEN_TYPE, iso15118CertificateHashData]
+    Note over CS,CSMS: Following the specification: the configured eMAID, not VALID_ID_TOKEN (C07.FR.02)
+    Note over CS,CSMS: iso15118CertificateHashData: the hashes of the contract certificate and of its sub-CA, each with the responderURL of the OCSP service
+    CSMS->>OCSP: 2. OCSP request (RFC 6960, by POST or GET) to the responderURL
+    OCSP-->>CSMS: 3. OCSP response: the contract certificate is revoked (its sub-CA is good)
+    Note over CSMS,OCSP: Errata 2026-09: the OCSP service responds that the certificate is revoked
+    Note over CSMS,OCSP: Validation (step 2): the CSMS sent an OCSP request to the OCSP service
+    Note over CSMS,OCSP: Validation (step 3): each request is an RFC 6960 OCSP request about certificates of the hash data, one of them the contract certificate
+    CSMS-->>CS: 4. AuthorizeResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Invalid, certificateStatus CertificateRevoked

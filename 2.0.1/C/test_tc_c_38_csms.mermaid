@@ -1,15 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station
-    participant CSMS as Charging Station Management System
-    
-    Note over CS,CSMS: Test Case TC_C_38_CSMS: Clear Authorization Data in Authorization Cache - Rejected
-    
-    Note over CS,CSMS: Purpose: Verify if the CSMS can request the Charging Station to clear all identifiers from the Authorization Cache
-    
-    CSMS->>CS: ClearCacheRequest
-    Note over CSMS,CS: The CSMS sends a request to clear the Authorization Cache
-    
-    CS->>CSMS: ClearCacheResponse (status: Rejected)
-    Note over CS,CSMS: The Charging Station rejects the request
-    
-    Note over CS,CSMS: Expected Result: Charging Station responds with Rejected status
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
+
+    Note over CS,CSMS: TC_C_38 - Clear Authorization Data in Authorization Cache - Rejected
+    Note over CS,CSMS: Use case: C11 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Station CP201_SP1, security profile 1
+    Note over CS,CSMS: Manual Action (trigger API: call/ClearCache)
+    CSMS->>CS: 1. ClearCacheRequest
+    CS-->>CSMS: 2. ClearCacheResponse [status=Rejected]

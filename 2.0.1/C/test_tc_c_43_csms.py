@@ -3,66 +3,86 @@ Test case name      Authorization by GroupId - Invalid status with Local Authori
 Test case Id        TC_C_43_CSMS
 Use case Id(s)      C09
 Requirement(s)      C09.FR.02, C09.FR.03
+System under test   CSMS
 
 Requirement Details:
     C09.FR.02: IdTokens that are part of the same group for authorization purposes SHALL have a common group identifier in the optional groupIdToken element in IdTokenInfo
     C09.FR.03: An EV Driver with a different, valid IdToken, but with the same groupIdToken SHALL be authorized to stop the transaction.
         Precondition: When a transaction has been authorized/started with a certain IdToken.
-System under test   CSMS
 
-Description         This test case covers how a Charging Station can authorize an action for an EV Driver based on GroupId
-                    information. This could for example be used if 2 people regularly use the same EV: they can use their own
-                    IdToken (e.g. RFID card), and can deauthorize transactions that were started with the other idToken (with
-                    the same GroupId).
-                    Purpose To verify if the CSMS is able to correctly handle the Authorization of idTokens with the same
-                    GroupId which are located in the Local Authorization List according to the mechanism as described in the
-                    OCPP specification.
-
-Prerequisite(s)     N/a
+Description         This test case covers how a Charging Station can authorize an action for an EV Driver based on
+                    GroupId information. This could for example be used if 2 people regularly use the same EV: they can
+                    use their own IdToken (e.g. RFID card), and can deauthorize transactions that were started with the
+                    other idToken (with the same GroupId).
+Purpose             To verify if the CSMS is able to correctly handle the Authorization of idTokens with the same
+                    GroupId which are located in the Local Authorization List according to the mechanism as described in
+                    the OCPP specification.
+Prerequisite(s)     - N/a
 
 Before (Preparations)
-    Configuration State:    N/a
-    Memory State:           Two known valid idTokens with same GroupId are configured
-    Reusable State(s):      State is EVConnectedPreSession
+Configuration State:   N/a
+Memory State:          Two known valid idTokens with same GroupId are configured.
+Reusable State(s):     state is EVConnectedPreSession
 
-Test Scenario
-1. The OCTT sends a TransactionEventRequest with
-    - triggerReason Authorized
-    - idToken.idToken <Configured valid_idtoken_idtoken>
-    - idToken.type <Configured valid_idtoken_type>
-    - eventType Started (or Updated if transaction already started)
-
+Main (Test scenario)
+1. The Test System sends a TransactionEventRequest with
+   - triggerReason Authorized
+   - idToken.idToken <Configured valid_idtoken_idtoken>
+   - idToken.type <Configured valid_idtoken_type>
+   if transaction was already started
+   - eventType Updated
+   else
+   - eventType Started
 2. The CSMS responds with a TransactionEventResponse
-    - idTokenInfo.status Accepted
-    - idTokenInfo.groupIdToken.idToken <Configured groupIdToken>
-
 3. Execute Reusable State EnergyTransferStarted
-
-4. The OCTT sends an AuthorizeRequest with
-    - idToken.idToken <Configured valid_idtoken2_idtoken>
-    - idToken.type <Configured valid_idtoken2_type>
-
+4. The Test System sends an AuthorizeRequest with
+   - idToken.idToken <Configured valid_idtoken2_idtoken>
+   - idToken.type <Configured valid_idtoken2_type>
 5. The CSMS responds with an AuthorizeResponse
-    - idTokenInfo.status Accepted
-    - idTokenInfo.groupIdToken.idToken <Configured groupIdToken>
-
-6. The OCTT sends a TransactionEventRequest with
-    - triggerReason StopAuthorized
-    - idToken.idToken <Configured valid_idtoken2_idtoken>
-    - idToken.type <Configured valid_idtoken2_type>
-    - eventType Updated
-
+6. The Test System sends a TransactionEventRequest with
+   - triggerReason StopAuthorized
+   - idToken.idToken <Configured valid_idtoken2_idtoken>
+   - idToken.type <Configured valid_idtoken2_type>
+   - eventType Updated
 7. The CSMS responds with a TransactionEventResponse
-    - idTokenInfo.status Accepted
-    - idTokenInfo.groupIdToken.idToken <Configured groupIdToken>
-
 8. Execute Reusable State EVConnectedPostSession
 9. Execute Reusable State EVDisconnected
 
-Configuration
-    VALID_ID_TOKEN / VALID_ID_TOKEN_TYPE:     first idToken with GroupId
-    VALID_ID_TOKEN_2 / VALID_ID_TOKEN_TYPE_2: second idToken with same GroupId
-    GROUP_ID:                                  the shared GroupId value
+Tool validations
+* Step 1:
+Message TransactionEventResponse
+- idTokenInfo.status Accepted
+- idTokenInfo.groupIdToken.idToken <Configured groupIdToken>
+* Step 5:
+Message AuthorizeResponse
+- idTokenInfo.status Accepted
+- idTokenInfo.groupIdToken.idToken <Configured groupIdToken>
+* Step 7:
+Message TransactionEventResponse
+- idTokenInfo.status Accepted
+- idTokenInfo.groupIdToken.idToken <Configured groupIdToken>
+
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS             - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1         - the address of the CSMS for security profile 1, the station's profile
+                               (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT              - the CA certificate that the station verifies the CSMS's server certificate with, at a
+                               wss:// address (default certs/ca.pem)
+    CP201_SP1                - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD   - the station's Basic Auth password (default test1234test1234)
+    VALID_ID_TOKEN           - <Configured valid_idtoken_idtoken>, of step 1 (default AABBCC01)
+    VALID_ID_TOKEN_TYPE      - <Configured valid_idtoken_type> (default ISO14443)
+    VALID_ID_TOKEN_2         - <Configured valid_idtoken2_idtoken>, of steps 4 and 6 (default 100000C39B)
+    VALID_ID_TOKEN_TYPE_2    - <Configured valid_idtoken2_type> (default Central)
+    GROUP_ID                 - <Configured groupIdToken>: the group of both idTokens at the CSMS (Memory State)
+                               (default GROUP001)
+    CONFIGURED_EVSE_ID       - <Configured evseId>: the EVSE of the transaction (default 1)
+    CONFIGURED_CONNECTOR_ID  - <Configured connectorId>: the connector of the transaction (default 1)
 """
 
 import asyncio
@@ -76,13 +96,12 @@ from ocpp.v201.enums import (
 )
 from ocpp.v201.call import TransactionEvent
 from ocpp.v201.datatypes import IdTokenType
-from tzi_charge_point import TziChargePoint
+from tzi_charge_point import CONFIGURED_CONNECTOR_ID, CONFIGURED_EVSE_ID, TziChargePoint
 from reusable_states.ev_connected_pre_session import ev_connected_pre_session
-from reusable_states.parking_bay_occupied import parking_bay_occupied
 from reusable_states.energy_transfer_started import energy_transfer_started
 from reusable_states.ev_connected_post_session import ev_connected_post_session
 from reusable_states.ev_disconnected import ev_disconnected
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, validate_schema
+from utils import get_basic_auth_headers, now_iso, validate_schema
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
@@ -97,21 +116,24 @@ async def test_tc_c_43(connection):
     token_id_2 = os.environ['VALID_ID_TOKEN_2']
     token_type_2 = os.environ['VALID_ID_TOKEN_TYPE_2']
     group_id = os.environ['GROUP_ID']
-    evse_id = 1
-    connector_id = 1
+    evse_id = CONFIGURED_EVSE_ID
+    connector_id = CONFIGURED_CONNECTOR_ID
 
     assert connection.open
     cp = TziChargePoint(BASIC_AUTH_CP, connection)
 
     start_task = asyncio.create_task(cp.start())
-    await parking_bay_occupied(cp, evse_id=evse_id)
-    await ev_connected_pre_session(cp, evse_id=evse_id, connector_id=connector_id)
 
-    transaction_id = generate_transaction_id()
+    # Before: state is EVConnectedPreSession. Its CablePluggedIn event starts the transaction (TxStartPoint
+    # "EVConnected,Authorized", E01.FR.02).
+    transaction_id = await ev_connected_pre_session(cp, evse_id=evse_id, connector_id=connector_id)
 
-    # 1. TransactionEventRequest: Authorized with valid_idtoken
+    # 1. The Test System sends a TransactionEventRequest with triggerReason Authorized, idToken.idToken <Configured
+    #    valid_idtoken_idtoken>, idToken.type <Configured valid_idtoken_type>. The transaction was already started (by
+    #    the Before state), so eventType Updated.
+    # 2. The CSMS responds with a TransactionEventResponse
     event = TransactionEvent(
-        event_type=TransactionEventType.started,
+        event_type=TransactionEventType.updated,
         timestamp=now_iso(),
         trigger_reason=TriggerReasonType.authorized,
         seq_no=cp.next_seq_no(),
@@ -127,26 +149,37 @@ async def test_tc_c_43(connection):
     )
     response_1 = await cp.send_transaction_event_request(event)
 
-    # 2. CSMS responds: Accepted + groupIdToken
     assert response_1 is not None
     assert validate_schema(data=response_1, schema_file_name='../schema/TransactionEventResponse.json')
-    assert response_1.id_token_info is not None
+    # Tool validation "Step 1" (the TransactionEventResponse of step 2): idTokenInfo.status Accepted,
+    # idTokenInfo.groupIdToken.idToken <Configured groupIdToken>
+    assert response_1.id_token_info is not None, "TransactionEventResponse has no idTokenInfo"
     assert response_1.id_token_info.status == AuthorizationStatusType.accepted
+    assert response_1.id_token_info.get('group_id_token') is not None, \
+        "TransactionEventResponse has no idTokenInfo.groupIdToken"
     assert response_1.id_token_info.group_id_token.id_token == group_id
 
-    # 3. Execute Reusable State EnergyTransferStarted
-    await energy_transfer_started(cp, evse_id=evse_id, connector_id=connector_id, transaction_id=transaction_id)
+    # 3. Execute Reusable State EnergyTransferStarted: the EV is connected already (EVConnectedPreSession), so only
+    #    its part 2
+    await energy_transfer_started(cp, evse_id=evse_id, connector_id=connector_id, transaction_id=transaction_id,
+                                  ev_connected=True)
 
-    # 4. AuthorizeRequest with valid_idtoken2 (same GroupId)
+    # 4. The Test System sends an AuthorizeRequest with idToken.idToken <Configured valid_idtoken2_idtoken>,
+    #    idToken.type <Configured valid_idtoken2_type>
+    # 5. The CSMS responds with an AuthorizeResponse
     auth_response = await cp.send_authorization_request(id_token=token_id_2, token_type=token_type_2)
 
-    # 5. CSMS responds: Accepted + groupIdToken
     assert auth_response is not None
     assert validate_schema(data=auth_response, schema_file_name='../schema/AuthorizeResponse.json')
+    # Tool validation step 5: idTokenInfo.status Accepted, idTokenInfo.groupIdToken.idToken <Configured groupIdToken>
     assert auth_response.id_token_info['status'] == AuthorizationStatusType.accepted
+    assert auth_response.id_token_info.get('group_id_token') is not None, \
+        "AuthorizeResponse has no idTokenInfo.groupIdToken"
     assert auth_response.id_token_info['group_id_token']['id_token'] == group_id
 
-    # 6. TransactionEventRequest: StopAuthorized with valid_idtoken2
+    # 6. The Test System sends a TransactionEventRequest with triggerReason StopAuthorized, idToken.idToken
+    #    <Configured valid_idtoken2_idtoken>, idToken.type <Configured valid_idtoken2_type>, eventType Updated
+    # 7. The CSMS responds with a TransactionEventResponse
     event_stop = TransactionEvent(
         event_type=TransactionEventType.updated,
         timestamp=now_iso(),
@@ -164,11 +197,13 @@ async def test_tc_c_43(connection):
     )
     response_2 = await cp.send_transaction_event_request(event_stop)
 
-    # 7. CSMS responds: Accepted + groupIdToken
     assert response_2 is not None
     assert validate_schema(data=response_2, schema_file_name='../schema/TransactionEventResponse.json')
-    assert response_2.id_token_info is not None
+    # Tool validation step 7: idTokenInfo.status Accepted, idTokenInfo.groupIdToken.idToken <Configured groupIdToken>
+    assert response_2.id_token_info is not None, "TransactionEventResponse has no idTokenInfo"
     assert response_2.id_token_info.status == AuthorizationStatusType.accepted
+    assert response_2.id_token_info.get('group_id_token') is not None, \
+        "TransactionEventResponse has no idTokenInfo.groupIdToken"
     assert response_2.id_token_info.group_id_token.id_token == group_id
 
     # 8. Execute Reusable State EVConnectedPostSession

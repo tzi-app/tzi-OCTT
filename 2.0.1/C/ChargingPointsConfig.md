@@ -1,197 +1,114 @@
 # Charging Points Configuration - Test Set C (Authorization)
 
-## Overview
-
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-Test set C requires **1 charging point** configured in the CSMS using Security Profile 1 (Basic Auth over WS). These tests focus on authorization scenarios and require multiple ID tokens in various states (valid, invalid, blocked, expired), GroupId configuration, Master Pass tokens, and ISO 15118 contract certificate data.
+What the 16 tests of block C (TC_C_02 to TC_C_52) read and do. [CSMS_SETUP.md](../../CSMS_SETUP.md) describes the
+setup of your CSMS, steps 3, 4 and 6 above all, and [docs/csms_setup.yaml](../../docs/csms_setup.yaml) has the same
+requirements as data. Every setting has a default in `pytest.ini`, and an environment variable of the same name
+overrides it.
 
----
+## Station
 
-## Charging Points
+All tests of block C use one station. Register it as in
+[step 3 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-3--register-the-charging-stations).
 
-### 1. BASIC_AUTH_CP (Security Profile 1)
-
-| Property | Value |
-|---|---|
-| **Env Variable** | `BASIC_AUTH_CP` |
-| **Security Profile** | 1 |
-| **Transport** | WS (unsecured WebSocket) |
-| **Authentication** | HTTP Basic Auth (username = Charging Station ID) |
-| **Password Env Variable** | `BASIC_AUTH_CP_PASSWORD` |
-| **Connection URL** | `{CSMS_ADDRESS}/{BASIC_AUTH_CP}` |
-| **EVSEs** | EVSE 1 (all tests), EVSE 2 (TC_C_47, TC_C_49) |
-| **Connectors** | Connector 1 on each EVSE |
-
-**Used in tests:** All 16 tests (TC_C_02 through TC_C_52)
-
-**CSMS requirements:**
-- Must handle AuthorizeRequest and respond with correct authorization status
-- Must support various ID token statuses: Accepted, Invalid, Unknown, Blocked, Expired
-- Must support GroupId in IdTokenInfo responses
-- Must support MasterPass GroupId for stopping transactions
-- Must support ClearCache operations
-- Must support ISO 15118 contract certificate authorization with OCSP validation
-- Must support at least 2 EVSEs for Master Pass tests (TC_C_47, TC_C_49)
-
----
-
-## Environment Variables
-
-### Connection Endpoints
-
-| Variable | Description | Example |
+| Item | Setting | Default |
 |---|---|---|
-| `CSMS_ADDRESS` | WebSocket (WS) endpoint for SP1 connections | `ws://csms.example.com:8080` |
+| Station identity | `CP201_SP1` | `CP201_SP1` |
+| OCPP version, WebSocket subprotocol | – | 2.0.1, `ocpp2.0.1` |
+| Security profile | – | 1: HTTP Basic Auth, with the station identity as user name |
+| Basic Auth password | `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` |
+| Client certificate | – | None |
+| Address | `CSMS_ADDRESS_SP1`, or `CSMS_ADDRESS` when it is empty | `wss://localhost:9000`: the station connects to `wss://localhost:9000/CP201_SP1` |
+| CA certificate, at a `wss://` address | `TLS_CA_CERT` | `certs/ca.pem` |
 
-### Charging Point Identifiers
+## EVSE and connectors
 
-| Variable | Description |
-|---|---|
-| `BASIC_AUTH_CP` | Charging Station ID for SP1 (Basic Auth) |
-
-### Credentials
-
-| Variable | Description |
-|---|---|
-| `BASIC_AUTH_CP_PASSWORD` | Password for Basic Auth |
-
-### Valid ID Tokens
-
-| Variable | Description | Used By |
-|---|---|---|
-| `VALID_ID_TOKEN` | Primary valid ID token value | TC_C_08, TC_C_39, TC_C_40, TC_C_43, TC_C_47, TC_C_48, TC_C_49, TC_C_50, TC_C_51, TC_C_52 |
-| `VALID_ID_TOKEN_TYPE` | Type of the primary valid ID token (e.g., `Central`, `eMAID`) | Same as above |
-| `VALID_ID_TOKEN_2` | Second valid ID token (same GroupId as primary) | TC_C_39, TC_C_40, TC_C_43, TC_C_47, TC_C_49 |
-| `VALID_ID_TOKEN_TYPE_2` | Type of the second valid ID token | Same as above |
-
-### Invalid / Blocked / Expired ID Tokens
-
-| Variable | Description | Used By |
-|---|---|---|
-| `INVALID_ID_TOKEN` | Invalid ID token value (not recognized by CSMS) | TC_C_02, TC_C_20 |
-| `INVALID_ID_TOKEN_TYPE` | Type of the invalid ID token | TC_C_02, TC_C_20 |
-| `BLOCKED_ID_TOKEN` | Blocked ID token value | TC_C_06 |
-| `BLOCKED_ID_TOKEN_TYPE` | Type of the blocked ID token | TC_C_06 |
-| `EXPIRED_ID_TOKEN` | Expired ID token value | TC_C_07 |
-| `EXPIRED_ID_TOKEN_TYPE` | Type of the expired ID token | TC_C_07 |
-
-### GroupId Configuration
-
-| Variable | Description | Used By |
-|---|---|---|
-| `GROUP_ID` | Shared GroupId for `VALID_ID_TOKEN` and `VALID_ID_TOKEN_2` | TC_C_39, TC_C_40, TC_C_43 |
-
-### Master Pass Configuration
-
-| Variable | Description | Used By |
-|---|---|---|
-| `MASTERPASS_ID_TOKEN` | Master Pass ID token value | TC_C_47, TC_C_48, TC_C_49 |
-| `MASTERPASS_ID_TOKEN_TYPE` | Type of the Master Pass ID token | TC_C_47, TC_C_48, TC_C_49 |
-| `MASTERPASS_GROUP_ID` | MasterPass group identifier value | TC_C_47, TC_C_48, TC_C_49 |
-
-### ISO 15118 Contract Certificates
-
-| Variable | Description | Used By |
-|---|---|---|
-| `ISO15118_CERT_HASH_DATA_FILE` | Path to JSON file with OCSP request data for valid certificate chain | TC_C_50 |
-| `ISO15118_REVOKED_CERT_HASH_DATA_FILE` | Path to JSON file with OCSP request data for revoked certificate chain | TC_C_51 |
-| `CONTRACT_CERT_FILE` | Path to PEM-encoded contract certificate (with OCSP responder URL in AIA extension) | TC_C_52 |
-
-### Timeouts
-
-| Variable | Description | Default |
-|---|---|---|
-| `CSMS_ACTION_TIMEOUT` | Timeout (seconds) for waiting on CSMS-initiated actions | `30` |
-
----
-
-## ID Token Configuration in CSMS
-
-The CSMS must have the following ID tokens configured:
-
-| Token | CSMS Status | GroupId | Notes |
+| Setting | Default | What it is | Tests |
 |---|---|---|---|
-| `VALID_ID_TOKEN` | **Accepted** | `GROUP_ID` | Primary valid token; also used as eMAID for ISO 15118 tests |
-| `VALID_ID_TOKEN_2` | **Accepted** | `GROUP_ID` (same as above) | Second valid token for GroupId tests |
-| `INVALID_ID_TOKEN` | **Invalid** or **Unknown** | - | Must not be recognized as valid |
-| `BLOCKED_ID_TOKEN` | **Blocked** or **Invalid** | - | Must be explicitly blocked |
-| `EXPIRED_ID_TOKEN` | **Expired** or **Invalid** | - | Must be marked as expired |
-| `MASTERPASS_ID_TOKEN` | **Accepted** | `MASTERPASS_GROUP_ID` | Master Pass token for stopping transactions |
+| `CONFIGURED_EVSE_ID` | `1` | `<Configured evseId>`: the EVSE of the transaction | TC_C_08, TC_C_20, TC_C_39, TC_C_40, TC_C_43, TC_C_50, TC_C_51, TC_C_52 |
+| `CONFIGURED_CONNECTOR_ID` | `1` | `<Configured connectorId>`: the connector of the transaction, and of each EVSE in TC_C_47, TC_C_48 and TC_C_49 | TC_C_08, TC_C_20, TC_C_39, TC_C_40, TC_C_43, TC_C_47, TC_C_48, TC_C_49, TC_C_50, TC_C_51, TC_C_52 |
+| `CONFIGURED_NUMBER_OF_EVSES` | `1` | The EVSEs of "all EVSE": TC_C_48 starts a transaction on each of the EVSEs 1 to this number | TC_C_48 |
 
----
+TC_C_47 and TC_C_49 start a transaction on EVSE 1 and one on EVSE 2, as their test cases do, whatever
+`CONFIGURED_NUMBER_OF_EVSES` is. If your CSMS needs the EVSEs of a station registered in advance, register both.
 
-## ISO 15118 Certificate Hash Data File Format
+## ID tokens
 
-The `ISO15118_CERT_HASH_DATA_FILE` and `ISO15118_REVOKED_CERT_HASH_DATA_FILE` must be JSON files with the following structure:
+Add these as in [step 4 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-4--add-the-id-tokens). The tests check the
+`idTokenInfo` that your CSMS answers for them.
 
-```json
-[
-  {
-    "hash_algorithm": "SHA256",
-    "issuer_name_hash": "<base64-encoded>",
-    "issuer_key_hash": "<base64-encoded>",
-    "serial_number": "1A2B3C4D",
-    "responder_url": "http://ocsp.example.com"
-  }
-]
-```
-
-The `responder_url` must point to an OCTT-controlled OCSP service. For the valid file, the OCSP service returns "valid". For the revoked file, it returns "revoked".
-
----
-
-## Test-to-Charging-Point Matrix
-
-All tests use the single **BASIC_AUTH_CP** charging point.
-
-| Test Case | Name | Category | ID Tokens Used | Multi-EVSE |
+| idToken (default) | Type | Status at the CSMS | Group | Tests |
 |---|---|---|---|---|
-| TC_C_02 | Local start - Authorization Invalid/Unknown | Direct Auth | INVALID_ID_TOKEN | |
-| TC_C_06 | Local start - Authorization Blocked | Direct Auth | BLOCKED_ID_TOKEN | |
-| TC_C_07 | Local start - Authorization Expired | Direct Auth | EXPIRED_ID_TOKEN | |
-| TC_C_08 | Auth through cache - Accepted | Auth Cache | VALID_ID_TOKEN | |
-| TC_C_20 | Auth through cache - Invalid | Auth Cache | INVALID_ID_TOKEN | |
-| TC_C_37 | Clear Authorization Cache - Accepted | Clear Cache | - | |
-| TC_C_38 | Clear Authorization Cache - Rejected | Clear Cache | - | |
-| TC_C_39 | Authorization by GroupId - Success | GroupId | VALID_ID_TOKEN, VALID_ID_TOKEN_2, GROUP_ID | |
-| TC_C_40 | Auth by GroupId - Local Auth List | GroupId | VALID_ID_TOKEN, VALID_ID_TOKEN_2, GROUP_ID | |
-| TC_C_43 | Auth by GroupId - Invalid with Local Auth List | GroupId | VALID_ID_TOKEN, VALID_ID_TOKEN_2, GROUP_ID | |
-| TC_C_47 | Master Pass - With UI - All transactions | Master Pass | VALID_ID_TOKEN, VALID_ID_TOKEN_2, MASTERPASS_* | X (EVSE 1+2) |
-| TC_C_48 | Master Pass - With UI - Specific transaction | Master Pass | VALID_ID_TOKEN, MASTERPASS_* | |
-| TC_C_49 | Master Pass - Without UI | Master Pass | VALID_ID_TOKEN, VALID_ID_TOKEN_2, MASTERPASS_* | X (EVSE 1+2) |
-| TC_C_50 | ISO 15118 - Local validation - Accepted | ISO 15118 | VALID_ID_TOKEN (eMAID), ISO15118_CERT_HASH_DATA_FILE | |
-| TC_C_51 | ISO 15118 - Local validation - Rejected | ISO 15118 | VALID_ID_TOKEN (eMAID), ISO15118_REVOKED_CERT_HASH_DATA_FILE | |
-| TC_C_52 | ISO 15118 - Central validation - Accepted | ISO 15118 | VALID_ID_TOKEN (eMAID), CONTRACT_CERT_FILE | |
+| `AABBCC01` | ISO14443 | Accepted | `GROUP001` | TC_C_08, TC_C_39, TC_C_40, TC_C_43, TC_C_47, TC_C_48, TC_C_49 |
+| `100000C39B` | Central | Accepted | `GROUP001` | TC_C_39, TC_C_40, TC_C_43, TC_C_47, TC_C_49 |
+| `AABBCC02` | ISO14443 | Invalid, or unknown to the CSMS: the tests accept Invalid and Unknown | – | TC_C_02, TC_C_20 |
+| `100000C06` | Central | Blocked (TC_C_06 also accepts Invalid) | – | TC_C_06 |
+| `100000C07` | Central | Expired (TC_C_07 also accepts Invalid) | – | TC_C_07 |
+| `MASTERC47` | Central | Accepted | The master pass group of your CSMS, for example `MASTERPASS01` | TC_C_47, TC_C_48, TC_C_49 |
+| `NLTZIC00000001` | eMAID | Accepted: the configured eMAID, the CN of the contract certificate | – | TC_C_50, TC_C_51, TC_C_52 |
+| `GROUP001` | Central | Accepted: the group token of the two valid idTokens | – | TC_C_39, TC_C_40, TC_C_43, as `idTokenInfo.groupIdToken` |
+| `MASTERPASS01` | Central | Accepted: the group token of the master pass. An example: the group is your CSMS's choice | – | TC_C_47, TC_C_48, TC_C_49, as `idTokenInfo.groupIdToken` |
 
----
+- **Groups.** TC_C_39, TC_C_40 and TC_C_43 check that your CSMS answers `idTokenInfo.groupIdToken.idToken`
+  `GROUP_ID` for both valid idTokens (C09.FR.02).
+- **Master pass.** The master pass group is your CSMS's choice, and only the master pass is in it: idTokens of the
+  master pass group may not start a transaction (C16.FR.03), and the two valid idTokens start the transactions of
+  TC_C_47, TC_C_48 and TC_C_49. Since errata 2026-09 these tests have your CSMS set its group on the station
+  (`set-master-pass-group-id`), and then check that your CSMS answers that group for the master pass. They do not read
+  `MASTERPASS_GROUP_ID`, which is for the OCPP 2.1 tests.
+- **Without an AuthorizeRequest.** In TC_C_08 and TC_C_20 the idToken comes from the station's Authorization Cache, and
+  in TC_C_40 the idTokens come from its Local Authorization List: the station sends them in a TransactionEventRequest
+  only, and your CSMS checks them there (C12.FR.03). No test of the block has your CSMS send a local list.
 
-## Test Categories
+## Settings of block C
 
-### Direct Authorization (3 tests)
-- **TC_C_02**: CSMS responds Invalid/Unknown for unrecognized ID token
-- **TC_C_06**: CSMS responds Blocked/Invalid for blocked ID token
-- **TC_C_07**: CSMS responds Expired/Invalid for expired ID token
+| Setting | Default | What it is | Tests |
+|---|---|---|---|
+| `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | `AABBCC01`, `ISO14443` | `<Configured valid_idtoken_idtoken>` and its type: a valid idToken of group `GROUP_ID` | TC_C_08, TC_C_39, TC_C_40, TC_C_43, TC_C_47, TC_C_48, TC_C_49 |
+| `VALID_ID_TOKEN_2`, `VALID_ID_TOKEN_TYPE_2` | `100000C39B`, `Central` | `<Configured valid_idtoken2_idtoken>` and its type: the other valid idToken of group `GROUP_ID` | TC_C_39, TC_C_40, TC_C_43, TC_C_47, TC_C_49 |
+| `INVALID_ID_TOKEN`, `INVALID_ID_TOKEN_TYPE` | `AABBCC02`, `ISO14443` | `<Configured invalid_idtoken_idtoken>` and its type | TC_C_02, TC_C_20 |
+| `BLOCKED_ID_TOKEN`, `BLOCKED_ID_TOKEN_TYPE` | `100000C06`, `Central` | `<Configured blocked_idtoken_idtoken>` and its type | TC_C_06 |
+| `EXPIRED_ID_TOKEN`, `EXPIRED_ID_TOKEN_TYPE` | `100000C07`, `Central` | `<Configured expired_idtoken_idtoken>` and its type | TC_C_07 |
+| `GROUP_ID` | `GROUP001` | `<Configured groupIdToken>`: the group of the two valid idTokens | TC_C_39, TC_C_40, TC_C_43 |
+| `MASTERPASS_ID_TOKEN`, `MASTERPASS_ID_TOKEN_TYPE` | `MASTERC47`, `Central` | `<Configured masterpass_idtoken_idtoken>` and its type: the master pass | TC_C_47, TC_C_48, TC_C_49 |
+| `EMAID_ID_TOKEN`, `EMAID_ID_TOKEN_TYPE` | `NLTZIC00000001`, `eMAID` | `<Configured eMAID>` and its idToken type. TC_C_51 and TC_C_52 send it where their test cases name `<Configured valid_idtoken_idtoken>`, as the specification has it (C07.FR.02) | TC_C_50, TC_C_51, TC_C_52 |
 
-### Authorization Cache (2 tests)
-- **TC_C_08**: CSMS accepts cached valid token via TransactionEvent (no AuthorizeRequest)
-- **TC_C_20**: CSMS rejects cached invalid token via TransactionEvent
+The "Configuration (tzi-OCTT settings)" block of each test's docstring lists the settings that the test reads.
 
-### Clear Cache (2 tests)
-- **TC_C_37**: CSMS sends ClearCacheRequest, CS responds Accepted
-- **TC_C_38**: CSMS sends ClearCacheRequest, CS responds Rejected
+## ISO 15118 contract certificates
 
-### GroupId Authorization (3 tests)
-- **TC_C_39**: Two tokens with same GroupId can start/stop same transaction
-- **TC_C_40**: Same as TC_C_39 but tokens are in Local Authorization List
-- **TC_C_43**: GroupId authorization with tokens in Local Authorization List (full flow with Authorize + stop)
+TC_C_50, TC_C_51 and TC_C_52 authorize with the Test System's contract certificate chain in `certs/`:
+`v2g_root_ca.pem`, `contract_sub_ca.pem` and the contract certificate `contract_leaf.pem`, whose CN is the eMAID. Your
+CSMS trusts `certs/v2g_root_ca.pem`, knows the eMAID as valid, has no cached OCSP response for the contract certificate,
+and checks the certificate with the OCSP service that the test starts on `localhost`
+([step 6 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-6--set-up-iso-15118-contract-certificates-and-ocsp)).
 
-### Master Pass (3 tests)
-- **TC_C_47**: Master Pass with UI stops all transactions on all EVSEs (requires 2 EVSEs)
-- **TC_C_48**: Master Pass with UI stops specific transaction on one EVSE
-- **TC_C_49**: Master Pass without UI stops all transactions (requires 2 EVSEs)
+| Test | The AuthorizeRequest carries | OCSP service | It answers |
+|---|---|---|---|
+| TC_C_50 | `iso15118CertificateHashData` of the contract certificate and its sub-CA, with `responderURL` `http://localhost:19080/ocsp` | Port 19080 | Good |
+| TC_C_51 | The same, with `responderURL` `http://localhost:19081/ocsp` | Port 19081 | The contract certificate revoked, its sub-CA good |
+| TC_C_52 | `certificate`: the contract certificate and its sub-CA, in PEM. No hash data | `http://localhost:19082/ocsp`, the OCSP URL in the certificates | Good |
 
-### ISO 15118 Contract Certificates (3 tests)
-- **TC_C_50**: CSMS validates valid contract certificate via OCSP (local hash data provided)
-- **TC_C_51**: CSMS rejects revoked contract certificate via OCSP (local hash data provided)
-- **TC_C_52**: CSMS validates valid contract certificate via OCSP (CSMS computes hash from certificate)
+The tests check that your CSMS sent OCSP requests that the service can read (RFC 6960, by POST or GET), about the
+contract certificate, and about no certificate outside the chain.
+
+## Trigger API
+
+The tests call these endpoints, under `/api/octt/2.0.1/{stationId}/` at `CSMS_TRIGGER_ADDRESS`.
+[Step 7 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-7--implement-the-trigger-api) describes them.
+
+| Endpoint | Body | Tests |
+|---|---|---|
+| `call/ClearCache` | `{}` | TC_C_37 (the station answers Accepted), TC_C_38 (Rejected) |
+| `set-master-pass-group-id` | None | TC_C_47, TC_C_48, TC_C_49: your CSMS sets `AuthCtrlr.MasterPassGroupId`, its master pass group, on the station |
+
+The other tests call no endpoint.
+
+## Boots, and what step 10 restores
+
+- **Boots.** No test of block C boots the station: none of their test cases has a boot step.
+- **Left at the CSMS.** Nothing that step 10 restores. The tests that start a transaction end it before they close,
+  as every test does ([step 9](../../CSMS_SETUP.md#step-9--run-the-tests)). A run that was stopped halfway may leave
+  one open in your CSMS: end it, as
+  [step 10 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-10--reset-the-stations-before-a-rerun) says.

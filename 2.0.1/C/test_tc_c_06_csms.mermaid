@@ -1,24 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
-    
-    Note over CS,CSMS: Test Case: TC_C_06_CSMS
-    Note over CS,CSMS: "Local start transaction - Authorization Blocked"
-    
-    Note over CSMS: Prerequisites: IdToken configured as Blocked
-    
-    rect rgb(230, 240, 255)
-        Note right of CS: Step 1
-        CS->>CSMS: AuthorizeRequest
-        Note right of CS: idToken.idToken: <Configured blocked_idtoken_idtoken>
-        Note right of CS: idToken.type: <Configured blocked_idtoken_type>
-    end
-    
-    rect rgb(255, 240, 230)
-        Note left of CSMS: Step 2
-        CSMS-->>CS: AuthorizeResponse
-        Note left of CSMS: idTokenInfo.status: Blocked or Invalid
-    end
-    
-    Note over CS,CSMS: Tool Validation
-    Note over CS,CSMS: - Verify idTokenInfo.status equals "Blocked" or "Invalid"
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
+
+    Note over CS,CSMS: TC_C_06 - Local start transaction - Authorization Blocked
+    Note over CS,CSMS: Use case: C01 | Requirements: C01.FR.07
+    Note over CS,CSMS: Before: Configuration State: BLOCKED_ID_TOKEN, Blocked at the Test System, is Blocked at the CSMS
+    Note over CS,CSMS: Station CP201_SP1, security profile 1
+    CS->>CSMS: 1. AuthorizeRequest [idToken.idToken=BLOCKED_ID_TOKEN, idToken.type=BLOCKED_ID_TOKEN_TYPE]
+    CSMS-->>CS: 2. AuthorizeResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Blocked or Invalid

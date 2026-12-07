@@ -1,41 +1,35 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS, CSMS: Test Case: TC_C_39_CSMS
-    Note over CS, CSMS: Authorization by GroupId - Success
-    Note over CS, CSMS: Use Case: C09 | Requirements: C09_FR_02, C09_FR_03
-
-    Note over CS, CSMS: Prerequisites: Two valid idTokens with the same GroupId are configured
-    Note over CS: Initial State: EVConnectedPreSession
-
-    CS->>CSMS: 1. AuthorizeRequest
-    Note right of CS: idToken.idToken: valid_idtoken2_idtoken<br/>idToken.type: valid_idtoken2_type
+    Note over CS,CSMS: TC_C_39 - Authorization by GroupId - Success
+    Note over CS,CSMS: Use case: C09 | Requirements: C09.FR.02, C09.FR.03
+    Note over CS,CSMS: Before: Memory State: two valid idTokens with the same GroupId are configured: VALID_ID_TOKEN and VALID_ID_TOKEN_2, group GROUP_ID
+    Note over CS,CSMS: Before: Reusable State EVConnectedPreSession, whose CablePluggedIn event starts the transaction
+    Note over CS,CSMS: Station CP201_SP1, security profile 1. Its transaction is on EVSE CONFIGURED_EVSE_ID, connector CONFIGURED_CONNECTOR_ID
+    CS->>CSMS: 1. AuthorizeRequest [idToken.idToken=VALID_ID_TOKEN_2, idToken.type=VALID_ID_TOKEN_TYPE_2]
     CSMS-->>CS: 2. AuthorizeResponse
-    Note left of CSMS: idTokenInfo.status: Accepted<br/>idTokenInfo.groupIdToken.idToken: groupIdToken
-
-    CS->>CSMS: 3. TransactionEventRequest
-    Note right of CS: triggerReason: Authorized<br/>idToken.idToken: valid_idtoken_idtoken<br/>idToken.type: valid_idtoken_type<br/>eventType: Started or Updated
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted, idTokenInfo.groupIdToken.idToken GROUP_ID
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Updated, triggerReason=Authorized, idToken.idToken=VALID_ID_TOKEN, idToken.type=VALID_ID_TOKEN_TYPE, chargingState=EVConnected]
+    Note over CS,CSMS: eventType Updated: the transaction was already started (EVConnectedPreSession)
     CSMS-->>CS: 4. TransactionEventResponse
-    Note left of CSMS: idTokenInfo.status: Accepted<br/>idTokenInfo.groupIdToken.idToken: groupIdToken
-
-    Note over CS: 5. Execute Reusable State: EnergyTransferStarted
-
-    CS->>CSMS: 6. AuthorizeRequest
-    Note right of CS: idToken.idToken: valid_idtoken2_idtoken<br/>idToken.type: valid_idtoken2_type
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted, idTokenInfo.groupIdToken.idToken GROUP_ID
+    Note over CS,CSMS: 5. Reusable State EnergyTransferStarted, part 2 (State is Authorized, EVConnected is true)
+    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=Charging]
+    CSMS-->>CS: TransactionEventResponse
+    CS->>CSMS: 6. AuthorizeRequest [idToken.idToken=VALID_ID_TOKEN_2, idToken.type=VALID_ID_TOKEN_TYPE_2]
     CSMS-->>CS: 7. AuthorizeResponse
-    Note left of CSMS: idTokenInfo.status: Accepted<br/>idTokenInfo.groupIdToken.idToken: groupIdToken
-
-    CS->>CSMS: 8. TransactionEventRequest
-    Note right of CS: triggerReason: StopAuthorized<br/>idToken.idToken: valid_idtoken2_idtoken<br/>idToken.type: valid_idtoken2_type<br/>eventType: Updated
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted, idTokenInfo.groupIdToken.idToken GROUP_ID
+    CS->>CSMS: 8. TransactionEventRequest [eventType=Updated, triggerReason=StopAuthorized, idToken.idToken=VALID_ID_TOKEN_2, idToken.type=VALID_ID_TOKEN_TYPE_2, chargingState=Charging]
     CSMS-->>CS: 9. TransactionEventResponse
-    Note left of CSMS: idTokenInfo.status: Accepted<br/>idTokenInfo.groupIdToken.idToken: groupIdToken
-
-    Note over CS: 10. Execute Reusable State: EVConnectedPostSession
-    Note over CS: 11. Execute Reusable State: EVDisconnected
-
-    Note over CS, CSMS: Tool Validations
-    Note over CS, CSMS: Step 2: idTokenInfo.status=Accepted, groupIdToken.idToken=groupIdToken
-    Note over CS, CSMS: Step 4: idTokenInfo.status=Accepted, groupIdToken.idToken=groupIdToken
-    Note over CS, CSMS: Step 7: idTokenInfo.status=Accepted, groupIdToken.idToken=groupIdToken
-    Note over CS, CSMS: Step 9: idTokenInfo.status=Accepted, groupIdToken.idToken=groupIdToken
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted, idTokenInfo.groupIdToken.idToken GROUP_ID
+    Note over CS,CSMS: 10. Reusable State EVConnectedPostSession
+    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=EVConnected]
+    CSMS-->>CS: TransactionEventResponse
+    Note over CS,CSMS: 11. Reusable State EVDisconnected
+    CS->>CSMS: StatusNotificationRequest [connectorStatus=Available]
+    CSMS-->>CS: StatusNotificationResponse
+    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+    CSMS-->>CS: NotifyEventResponse
+    CS->>CSMS: TransactionEventRequest [eventType=Ended, triggerReason=EVCommunicationLost, chargingState=Idle, stoppedReason=EVDisconnected]
+    CSMS-->>CS: TransactionEventResponse

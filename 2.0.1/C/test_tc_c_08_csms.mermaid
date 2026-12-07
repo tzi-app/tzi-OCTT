@@ -1,19 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS, CSMS: Test Case: TC_C_08_CSMS
-    Note over CS, CSMS: Authorization through Authorization Cache - Accepted
-    Note over CS, CSMS: Use Case: C12 | Requirement: C12_FR_03
-
-    Note over CS, CSMS: Prerequisite: State is EVConnectedPreSession
-    Note over CS: Valid idToken is in Authorization Cache with status Accepted
-
-    CS->>CSMS: TransactionEventRequest
-    Note right of CS: triggerReason: Authorized<br/>idToken: Valid token from Authorization Cache<br/>eventType: Updated<br/>TxStartPoint contains ParkingBayOccupancy
-
-    CSMS-->>CS: TransactionEventResponse
-    Note left of CSMS: idTokenInfo.status: Accepted
-
-    Note over CS, CSMS: Tool Validation - Step 2
-    Note over CS, CSMS: Verify idTokenInfo.status == Accepted
+    Note over CS,CSMS: TC_C_08 - Authorization through authorization cache - Accepted
+    Note over CS,CSMS: Use case: C12 | Requirements: C12.FR.03
+    Note over CS,CSMS: Before: Reusable State EVConnectedPreSession, whose CablePluggedIn event starts the transaction
+    Note over CS,CSMS: Station CP201_SP1, security profile 1. Its transaction is on EVSE CONFIGURED_EVSE_ID, connector CONFIGURED_CONNECTOR_ID
+    Note over CS,CSMS: The idToken is in the station's Authorization Cache: no AuthorizeRequest comes before step 1
+    CS->>CSMS: 1. TransactionEventRequest [eventType=Updated, triggerReason=Authorized, idToken.idToken=VALID_ID_TOKEN, idToken.type=VALID_ID_TOKEN_TYPE, chargingState=EVConnected]
+    CSMS-->>CS: 2. TransactionEventResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted

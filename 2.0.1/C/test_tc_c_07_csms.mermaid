@@ -1,21 +1,11 @@
 sequenceDiagram
-    box Charging Station
-        participant OCTT as OCTT
-    end
-    box CSMS
-        participant CSMS as CSMS (System Under Test)
-    end
-    
-    Note over OCTT,CSMS: Test Case: TC_C_07_CSMS
-    Note over OCTT,CSMS: Purpose: Verify CSMS can report expired idToken
-    
-    Note over OCTT,CSMS: Prerequisite: IdToken configured as Expired at the CSMS
-    
-    OCTT->>CSMS: AuthorizeRequest
-    Note right of OCTT: idToken.idToken = <Configured expired_idtoken_idtoken>
-    Note right of OCTT: idToken.type = <Configured expired_idtoken_type>
-    
-    CSMS->>OCTT: AuthorizeResponse
-    Note left of CSMS: idTokenInfo.status = Expired or Invalid
-    
-    Note over OCTT,CSMS: Validation: AuthorizeResponse status must be Expired or Invalid
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
+
+    Note over CS,CSMS: TC_C_07 - Local start transaction - Authorization Expired
+    Note over CS,CSMS: Use case: C01 | Requirements: C01.FR.07
+    Note over CS,CSMS: Before: Configuration State: EXPIRED_ID_TOKEN, Expired at the Test System, is Expired at the CSMS
+    Note over CS,CSMS: Station CP201_SP1, security profile 1
+    CS->>CSMS: 1. AuthorizeRequest [idToken.idToken=EXPIRED_ID_TOKEN, idToken.type=EXPIRED_ID_TOKEN_TYPE]
+    CSMS-->>CS: 2. AuthorizeResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Expired or Invalid

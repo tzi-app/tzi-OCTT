@@ -1,38 +1,24 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS, CSMS: Test Case: TC_C_47_CSMS
-    Note over CS, CSMS: Stop Transaction with a Master Pass - With UI - All transactions
-    Note over CS, CSMS: Use Case: C16 | Requirement: C16_FR_01
-
-    Note over CS, CSMS: Prerequisites
-    Note over CS, CSMS: State is EnergyTransferStarted for EVSE 1 with valid_idtoken
-    Note over CS, CSMS: State is EnergyTransferStarted for EVSE 2 with valid_idtoken2
-    Note over CS, CSMS: An idToken with MasterPass as GroupId is configured
-
-    Note over CS, CSMS: Step 1: Master Pass Authentication
-    CS->>CSMS: AuthorizeRequest
-    Note right of CS: idToken.idToken: [Configured masterpass_idtoken_idtoken]<br/>idToken.type: [Configured masterpass_idtoken_type]
-
-    CSMS-->>CS: AuthorizeResponse
-    Note left of CSMS: idTokenInfo.status: Accepted<br/>idTokenInfo.groupIdToken.idToken: masterPassGroupId
-
-    Note over CS, CSMS: User selects to stop ALL transactions via UI
-
-    Note over CS, CSMS: Step 3: Stop EVSE 1 transaction
-    CS->>CSMS: TransactionEventRequest
-    Note right of CS: eventType: Ended<br/>transactionInfo.stoppedReason: MasterPass<br/>idToken.idToken: [Configured masterpass_idtoken_idtoken]<br/>idToken.type: [Configured masterpass_idtoken_type]
-
-    CSMS-->>CS: TransactionEventResponse for EVSE 1
-    Note left of CSMS: idTokenInfo.status: Accepted<br/>idTokenInfo.groupIdToken.idToken: masterPassGroupId
-
-    Note over CS, CSMS: Step 5: Stop EVSE 2 transaction
-    CS->>CSMS: TransactionEventRequest
-    Note right of CS: eventType: Ended<br/>transactionInfo.stoppedReason: MasterPass<br/>idToken.idToken: [Configured masterpass_idtoken_idtoken]<br/>idToken.type: [Configured masterpass_idtoken_type]
-
-    CSMS-->>CS: TransactionEventResponse for EVSE 2
-    Note left of CSMS: idTokenInfo.status: Accepted<br/>idTokenInfo.groupIdToken.idToken: masterPassGroupId
-
-    Note over CS, CSMS: Result: All transactions stopped, cables unlocked
-    Note over CS, CSMS: Tool Validations: Step 2/4 require Accepted + masterPassGroupId
+    Note over CS,CSMS: TC_C_47 - Stop Transaction with a Master Pass - With UI - All transactions
+    Note over CS,CSMS: Use case: C16 | Requirements: C16.FR.01
+    Note over CS,CSMS: Before: Memory State: an idToken with the master pass as GroupId is configured: MASTERPASS_ID_TOKEN
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted for EVSE 1 with VALID_ID_TOKEN and for EVSE 2 with VALID_ID_TOKEN_2, each after Authorized
+    Note over CS,CSMS: Station CP201_SP1, security profile 1, with EVSE 1 and EVSE 2, each with connector CONFIGURED_CONNECTOR_ID
+    Note over CS,CSMS: Errata 2026-09: the CSMS provides the MasterPassGroupId (Manual Action, steps 1 and 2)
+    Note over CS,CSMS: Manual Action (trigger API: set-master-pass-group-id): the CSMS sets its own master pass group
+    CSMS->>CS: 1. SetVariablesRequest [setVariableData: component.name=AuthCtrlr, variable.name=MasterPassGroupId, attributeValue=the master pass group of the CSMS]
+    Note over CS,CSMS: Validation: an entry for AuthCtrlr.MasterPassGroupId. Its attributeValue is the masterPassGroupId that the test uses
+    CS-->>CSMS: 2. SetVariablesResponse [setVariableResult: attributeStatus=Accepted]
+    CS->>CSMS: 3. AuthorizeRequest [idToken.idToken=MASTERPASS_ID_TOKEN, idToken.type=MASTERPASS_ID_TOKEN_TYPE]
+    CSMS-->>CS: 4. AuthorizeResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted, idTokenInfo.groupIdToken.idToken the masterPassGroupId of step 1
+    Note over CS,CSMS: The station stops as in use case E07 (C16.FR.07): triggerReason StopAuthorized, with the idToken that stops (E07.FR.02)
+    Note over CS,CSMS: The EV stays connected: chargingState EVConnected (C16, figure 35)
+    loop 5. for both EVSE, 1 and 2: the user selected to stop all transactions in the UI
+        CS->>CSMS: 5. TransactionEventRequest [eventType=Ended, triggerReason=StopAuthorized, stoppedReason=MasterPass, idToken.idToken=MASTERPASS_ID_TOKEN, idToken.type=MASTERPASS_ID_TOKEN_TYPE, evse.id=the EVSE]
+        CSMS-->>CS: 6. TransactionEventResponse
+        Note over CS,CSMS: Validation: idTokenInfo.status Accepted, idTokenInfo.groupIdToken.idToken the masterPassGroupId of step 1
+    end

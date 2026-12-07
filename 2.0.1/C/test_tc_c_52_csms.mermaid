@@ -1,31 +1,26 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
-    participant OCSP as OCTT OCSP Service
-    
-    Note over CS, CSMS: Prerequisites: Valid eMAID, Contract certificate signed by V2GRoot/MORoot
-    Note over CS: Initial State: EVConnectedPreSession
-    
-    CS->>+CSMS: AuthorizeRequest
-    Note right of CS: idToken.idToken: <valid_idtoken_idtoken><br>idToken.type: <valid_idtoken_type><br>certificate: <contract_certificate><br>iso15118CertificateHashData: absent
-    
-    CSMS->>+OCSP: OCSP Request
-    Note right of CSMS: Request certificate validity check
-    
-    OCSP-->>-CSMS: OCSP Response (Certificate Valid)
-    
-    CSMS-->>-CS: AuthorizeResponse
-    Note left of CSMS: idTokenInfo.status: Accepted<br>certificateStatus: Accepted
-    
-    CS->>+CSMS: TransactionEventRequest
-    Note right of CS: triggerReason: Authorized
-    
-    CSMS-->>-CS: TransactionEventResponse
-    Note left of CSMS: idTokenInfo.status: Accepted
-    
-    Note over CS, CSMS: Execute Reusable State: EnergyTransferStarted
-    
-    Note over CS, CSMS: Tool Validations
-    Note over CSMS: 1. CSMS sends OCSP request for certificate
-    Note over CS, OCSP: 2. OCTT checks received OCSP request is valid
-    Note over CS, CSMS: 3. Verify AuthorizeResponse and TransactionEventResponse status values
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
+    participant OCSP as OCSP service (Test System)
+
+    Note over CS,OCSP: TC_C_52 - Authorization using Contract Certificates 15118 - Online - Central contract certificate validation - Accepted
+    Note over CS,OCSP: Use case: C07 | Requirements: C07.FR.04, C07.FR.05
+    Note over CS,OCSP: Before: Reusable State EVConnectedPreSession, whose CablePluggedIn event starts the transaction
+    Note over CS,OCSP: Station CP201_SP1, security profile 1. Its transaction is on EVSE CONFIGURED_EVSE_ID, connector CONFIGURED_CONNECTOR_ID
+    Note over CS,OCSP: The OCSP service is mock_ocsp_responder.py at http://localhost:19082/ocsp, the OCSP URL of the certificates. It answers that the certificates are good
+    CS->>CSMS: 1. AuthorizeRequest [idToken.idToken=EMAID_ID_TOKEN, idToken.type=EMAID_ID_TOKEN_TYPE, no iso15118CertificateHashData, certificate]
+    Note over CS,CSMS: Following the specification: the configured eMAID, not VALID_ID_TOKEN (C07.FR.02)
+    Note over CS,CSMS: certificate, from the keystore: the contract certificate and its sub-CA, in PEM. Both name the OCSP service (Authority Information Access)
+    CSMS->>OCSP: 2. OCSP request (RFC 6960, by POST or GET) to the OCSP URL of the certificate
+    OCSP-->>CSMS: 3. OCSP response: the certificate is good
+    Note over CSMS,OCSP: Validation (step 2): the CSMS sent an OCSP request to the OCSP service
+    Note over CSMS,OCSP: Validation (step 3): each request is an RFC 6960 OCSP request about certificates of the chain, one of them the contract certificate
+    Note over CS,CSMS: Validation (step 3): the key type of the contract certificate is ECDSA, and the chain contains at least one sub-CA
+    CSMS-->>CS: 4. AuthorizeResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted, certificateStatus Accepted
+    CS->>CSMS: 5. TransactionEventRequest [eventType=Updated, triggerReason=Authorized, idToken.idToken=EMAID_ID_TOKEN, idToken.type=EMAID_ID_TOKEN_TYPE, chargingState=EVConnected]
+    CSMS-->>CS: 6. TransactionEventResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted
+    Note over CS,CSMS: 5. Reusable State EnergyTransferStarted, part 2 (State is Authorized, EVConnected is true)
+    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=Charging]
+    CSMS-->>CS: TransactionEventResponse
