@@ -12,13 +12,13 @@ OCPP 2.0.1 and OCPP 1.6J, and by the bundled simulator `2.0.1/csms.py`.
 
 | Files | Valid until | Lifetime when generated |
 |---|---|---|
-| `server.pem`, `server_rsa.pem`, `client.pem`, `invalid_client.pem` | **2027-02-14** | 365 days |
+| `server.pem`, `server_rsa.pem`, `client.pem`, `invalid_client.pem` | **2027-12-07** | 365 days |
 | `contract_leaf.pem` | 2028-12-03 | 2 years |
 | `oem_provisioning.pem`, `oem_sub_ca.pem`, `oem_provisioning_20.pem`, `oem_sub_ca_20.pem` | 2030-12-05 | 4 years |
 | `contract_sub_ca.pem` | 2031-12-03 | 5 years |
-| `ca.pem` | 2036-02-12 | 10 years |
 | `v2g_root_ca.pem` | 2036-12-01 | 10 years |
 | `oem_root_ca.pem`, `oem_root_ca_20.pem`, `v2g_root_ca_20.pem` | 2036-12-03 | 10 years |
+| `ca.pem` | 2036-12-04 | 10 years |
 
 Once the server and client certificates have expired, every TLS connection fails certificate verification, and almost
 every test fails. Renew them before then: see [Generation](#generation).

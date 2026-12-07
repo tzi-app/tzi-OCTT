@@ -15,11 +15,16 @@ echo
 
 openssl ecparam -genkey -name prime256v1 -out $OUTPUT_DIR/ca.key
 
+# RFC 5280 requires basicConstraints CA:TRUE and a keyUsage with keyCertSign in a CA certificate (4.2.1.9, 4.2.1.3),
+# and strict validators refuse a chain without them. They are named here because LibreSSL adds no extensions itself.
 openssl req -x509 -new \
   -key $OUTPUT_DIR/ca.key \
   -sha256 -days 3650 \
   -out $OUTPUT_DIR/ca.pem \
-  -subj "/CN=Test CSMS Root CA/O=TZI Test"
+  -subj "/CN=Test CSMS Root CA/O=TZI Test" \
+  -addext "basicConstraints=critical,CA:TRUE" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" \
+  -addext "subjectKeyIdentifier=hash"
 
 echo "  CA cert:             $OUTPUT_DIR/ca.pem"
 
