@@ -1,12 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_M_05_CSMS
-    Note over CS,CSMS: Install CA certificate - Failed
+    Note over CS,CSMS: TC_M_05 - Install CA certificate - Failed
+    Note over CS,CSMS: Use case: M05 | Requirements: M05.FR.01, M05.FR.03
+    Note over CS,CSMS: Before: N/a
 
+    Note over CS,CSMS: Manual Action (trigger API: call/InstallCertificate, certificateType CSMSRootCertificate, certificate certs/ca.pem)
     CSMS->>CS: 1. InstallCertificateRequest
-    Note left of CSMS: certificateType = CSMSRootCertificate<br/>certificate = <configured certificate>
-
-    CS-->>CSMS: 2. InstallCertificateResponse
-    Note right of CS: status = Failed
+    Note over CS,CSMS: Validation: certificateType CSMSRootCertificate, certificate a PEM encoded X.509 certificate
+    CS-->>CSMS: 2. InstallCertificateResponse [status=Failed]

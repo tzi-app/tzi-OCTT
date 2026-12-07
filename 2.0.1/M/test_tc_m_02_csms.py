@@ -1,73 +1,69 @@
 """
-TC_M_02 - Install CA certificate - ManufacturerRootCertificate
-Use case: M05 | Requirements: M05.FR.01
-M05.FR.01: The Charging Station SHALL attempt to install the certificate and respond with an InstallCertificateResponse.
-    Precondition: After receiving an InstallCertificateRequest
-System under test: CSMS
+Test case name      Install CA certificate - ManufacturerRootCertificate
+Test case Id        TC_M_02_CSMS
+Use case Id(s)      M05
+Requirement(s)      M05.FR.01
+System under test   CSMS
 
-Description:
-    The CSMS is able to request the Charging Station to install new Root CA certificates using the
-    InstallCertificateRequest message.
+Requirement Details:
+    M05.FR.01: The Charging Station SHALL attempt to install the certificate and respond with an InstallCertificateResponse.
+        Precondition: After receiving an InstallCertificateRequest
 
-Purpose:
-    To verify if the CSMS is able to request a Charging Station to install a new ManufacturerRootCertificate.
+Description         The CSMS is able to request the Charging Station to install new Root CA certificates using the
+                    InstallCertificateRequest message.
+Purpose             To verify if the CSMS is able to request a Charging Station to install a new
+                    ManufacturerRootCertificate.
+Prerequisite(s)     N/a
 
-Main:
-    1. Execute Reusable State CertificateInstalled for certificateType ManufacturerRootCertificate.
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Tool validations:
-    N/a
+Main (Test scenario)
+1. Execute Reusable State CertificateInstalled for certificateType ManufacturerRootCertificate
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Tool validations
+N/a
+
+Post scenario validations:
+N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS            - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1        - the address of the station's security profile (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT             - the CA certificate that verifies the CSMS's server certificate, at a wss:// address
+                              (default certs/ca.pem)
+    CP201_SP1               - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD  - the station's Basic Auth password (default test1234test1234)
+    The configured certificate of ManufacturerRootCertificate is made for the test run (utils.configured_certificate).
 """
+
 import asyncio
-import logging
 import os
-import sys
 import time
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    InstallCertificateUseEnumType,
-)
-
+from reusable_states.certificate_installed import certificate_installed
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, build_default_ssl_context, connect_station, finish_manual_action
-from utils import station_url
-from utils import configured_certificate
-from utils import same_certificate
-from trigger import send_call
-
-logging.basicConfig(level=logging.INFO)
+from utils import build_default_ssl_context, connect_station, get_basic_auth_headers, station_url
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
 
 @pytest.mark.asyncio
 async def test_tc_m_02():
-    """Install CA certificate - ManufacturerRootCertificate."""
     cp_id = BASIC_AUTH_CP
     uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
     ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
+        extra_headers=get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD),
         ssl=ssl_ctx,
     )
     time.sleep(0.5)
@@ -75,39 +71,9 @@ async def test_tc_m_02():
     cp = TziChargePoint(cp_id, ws)
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. Execute Reusable State CertificateInstalled for certificateType ManufacturerRootCertificate
+    #    (with the state's tool validations)
+    await certificate_installed(cp, 'ManufacturerRootCertificate')
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
-
-    # Step 1: Trigger CSMS to send InstallCertificateRequest
-    async def trigger_install_cert():
-        await asyncio.sleep(1)
-        await send_call(cp_id, "InstallCertificate", {
-            "certificateType": "ManufacturerRootCertificate",
-            "certificate": configured_certificate("ManufacturerRootCertificate"),
-        })
-    trigger_task = asyncio.create_task(trigger_install_cert())
-    await asyncio.wait_for(
-        cp._received_install_certificate.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-
-    # Validate InstallCertificateRequest content
-    assert cp._install_certificate_data is not None
-    cert_type = cp._install_certificate_data['certificate_type']
-    certificate = cp._install_certificate_data['certificate']
-
-    # Tool validation: certificateType must be ManufacturerRootCertificate
-    assert cert_type == InstallCertificateUseEnumType.manufacturer_root_certificate, \
-        f"Expected certificateType=ManufacturerRootCertificate, got {cert_type}"
-
-    # Tool validation: certificate must be the configured certificate of the certificateType
-    assert same_certificate(certificate, configured_certificate("ManufacturerRootCertificate")), \
-        "certificate must be the configured ManufacturerRootCertificate certificate"
-
-    logging.info("TC_M_02 completed successfully")
     await cp.stop_when_quiet(start_task)
     await ws.close()

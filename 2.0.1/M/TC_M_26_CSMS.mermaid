@@ -1,12 +1,14 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_M_26_CSMS
-    Note over CS,CSMS: Certificate Installation EV - Success
+    Note over CS,CSMS: TC_M_26 - Certificate Installation EV - Success
+    Note over CS,CSMS: Use case: M01 | Requirements: M01.FR.01
+    Note over CS,CSMS: Before: N/a
 
-    CS->>CSMS: 1. Get15118EVCertificateRequest
-    Note right of CS: action = Install<br/>iso15118SchemaVersion<br/>exiRequest = <EXI encoded request>
-
+    Note over CS,CSMS: The CPS proxy of the Test System (mock_cps_proxy.py) answers at http://localhost:19081
+    CS->>CSMS: 1. Get15118EVCertificateRequest [iso15118SchemaVersion=urn:iso:15118:2:2013:MsgDef, action=Install, exiRequest=the sample CertificateInstallationReq of the EV]
+    Note over CS,CSMS: Errata 2026-09: with iso15118SchemaVersion. The test keeps action Install (M01.FR.01), not the Update of the errata table
+    Note over CSMS: The CSMS passes the request on to the CPS proxy, and takes its exiResponse
     CSMS-->>CS: 2. Get15118EVCertificateResponse
-    Note left of CSMS: status = Accepted<br/>exiResponse = <Raw CertificateInstallationRes, Base64 encoded>
+    Note over CS,CSMS: Validation: status Accepted, exiResponse base64 encoded

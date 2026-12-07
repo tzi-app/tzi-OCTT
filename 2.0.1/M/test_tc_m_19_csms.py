@@ -1,125 +1,101 @@
 """
-TC_M_19 - Retrieve certificates from Charging Station - No matching certificate found
-Use case: M03 | Requirements: M03.FR.01, M03.FR.02
-M03.FR.01: The Charging Station SHALL respond with a GetInstalledCertificateIdsResponse.
-    Precondition: After receiving a GetInstalledCertificateIdsRequest
-M03.FR.02: The Charging Station SHALL indicate this by setting status in the GetInstalledCertificateIdsResponse to NotFound.
-    Precondition: M03.FR.01 AND No certificate matching certificateType was found
-System under test: CSMS
+Test case name      Retrieve certificates from Charging Station - No matching certificate found
+Test case Id        TC_M_19_CSMS
+Use case Id(s)      M03
+Requirement(s)      M03.FR.01, M03.FR.02
+System under test   CSMS
 
-Description:
-    The CSMS is able to retrieve the certificates installed at the Charging Station using the
-    GetInstalledCertificateIdsRequest message.
+Requirement Details:
+    M03.FR.01: The Charging Station SHALL respond with a GetInstalledCertificateIdsResponse.
+        Precondition: After receiving a GetInstalledCertificateIdsRequest
+    M03.FR.02: The Charging Station SHALL indicate this by setting status in the GetInstalledCertificateIdsResponse to NotFound.
+        Precondition: M03.FR.01 AND No certificate matching certificateType was found
 
-Purpose:
-    To verify if the CSMS is able to handle a response from the Charging Station indicating it was
-    not able to find a certificate for the requested criteria.
+Description         The CSMS is able to retrieve the certificates installed at the Charging Station using the
+                    GetInstalledCertificateIdsRequest message.
+Purpose             To verify if the CSMS is able to handle a response from the Charging Station indicating it was not
+                    able to find a certificate for the requested criteria.
+Prerequisite(s)     N/a
 
-Main:
-    Manual Action: Trigger the CSMS to send a GetInstalledCertificateIdsRequest with certificateType
-    ManufacturerRootCertificate.
-    1. The CSMS sends a GetInstalledCertificateIdsRequest
-    2. The OCTT responds with a GetInstalledCertificateIdsResponse
-       with status = NotFound
-       certificateHashDataChain is omitted.
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Tool validations:
-    * Step 1: GetInstalledCertificateIdsRequest
-      - certificateType is ManufacturerRootCertificate
+Main (Test scenario)
+Manual Action: Trigger the CSMS to send a GetInstalledCertificateIdsRequest with certificateType
+ManufacturerRootCertificate.
+1. The CSMS sends a GetInstalledCertificateIdsRequest
+2. The Test System responds with a GetInstalledCertificateIdsResponse
+   With status is NotFound
+   certificateHashDataChain is omitted.
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Tool validations
+* Step 1:
+    Message: GetInstalledCertificateIdsRequest
+    - certificateType is ManufacturerRootCertificate
+
+Post scenario validations:
+N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS            - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1        - the address of the station's security profile (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT             - the CA certificate that verifies the CSMS's server certificate, at a wss:// address
+                              (default certs/ca.pem)
+    CP201_SP1               - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD  - the station's Basic Auth password (default test1234test1234)
 """
+
 import asyncio
-import logging
 import os
-import sys
 import time
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    GetCertificateIdUseEnumType,
-    GetInstalledCertificateStatusEnumType,
-)
+from ocpp.v201.enums import GetInstalledCertificateStatusEnumType
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, build_default_ssl_context, connect_station, finish_manual_action
-from utils import station_url
 from trigger import send_call
-
-logging.basicConfig(level=logging.INFO)
+from utils import build_default_ssl_context, connect_station, get_basic_auth_headers, station_url
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
 
 @pytest.mark.asyncio
 async def test_tc_m_19():
-    """Retrieve certificates from Charging Station - No matching certificate found."""
     cp_id = BASIC_AUTH_CP
     uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
     ws = await connect_station(
         uri=uri,
         subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
+        extra_headers=get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD),
         ssl=ssl_ctx,
     )
     time.sleep(0.5)
 
     cp = TziChargePoint(cp_id, ws)
-    # Configure CS to respond with NotFound and no chain
-    cp._get_installed_certificate_ids_response_status = GetInstalledCertificateStatusEnumType.notFound
-    cp._get_installed_certificate_ids_response_chain = None
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # Manual Action: Trigger the CSMS to send a GetInstalledCertificateIdsRequest with certificateType
+    #                ManufacturerRootCertificate.
+    # 1. The CSMS sends a GetInstalledCertificateIdsRequest
+    # 2. The Test System responds with a GetInstalledCertificateIdsResponse With status is NotFound,
+    #    certificateHashDataChain omitted
+    cp._get_installed_certificate_ids_response_status = GetInstalledCertificateStatusEnumType.notFound
+    cp._get_installed_certificate_ids_response_chain = None
+    await cp.wait_for_request(cp._received_get_installed_certificate_ids,
+                              send_call(cp_id, 'GetInstalledCertificateIds',
+                                        {'certificateType': ['ManufacturerRootCertificate']}))
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
+    # Tool validation step 1: certificateType is ManufacturerRootCertificate
+    requested = cp._get_installed_certificate_ids_data['certificate_type']
+    assert requested == ['ManufacturerRootCertificate'], \
+        f"Expected certificateType [ManufacturerRootCertificate], got {requested}"
 
-    # Step 1: Trigger CSMS to send GetInstalledCertificateIdsRequest
-    async def trigger_get_certs():
-        await asyncio.sleep(1)
-        await send_call(cp_id, "GetInstalledCertificateIds", {
-            "certificateType": ["ManufacturerRootCertificate"],
-        })
-    trigger_task = asyncio.create_task(trigger_get_certs())
-    await asyncio.wait_for(
-        cp._received_get_installed_certificate_ids.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-
-    # Validate request content
-    assert cp._get_installed_certificate_ids_data is not None
-
-    # Tool validation: certificateType is ManufacturerRootCertificate
-    cert_type = cp._get_installed_certificate_ids_data['certificate_type']
-    assert cert_type is not None, "certificateType must be present"
-    if isinstance(cert_type, list):
-        assert GetCertificateIdUseEnumType.manufacturer_root_certificate in cert_type, \
-            f"Expected ManufacturerRootCertificate in list, got {cert_type}"
-    else:
-        assert cert_type == GetCertificateIdUseEnumType.manufacturer_root_certificate, \
-            f"Expected ManufacturerRootCertificate, got {cert_type}"
-
-    # CS responded with NotFound and no chain (configured before start)
-
-    logging.info("TC_M_19 completed successfully")
     await cp.stop_when_quiet(start_task)
     await ws.close()

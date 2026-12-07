@@ -1,12 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_M_18_CSMS
-    Note over CS,CSMS: Retrieve certificates - All certificateTypes
+    Note over CS,CSMS: TC_M_18 - Retrieve certificates from Charging Station - All certificateTypes
+    Note over CS,CSMS: Use case: M03 | Requirements: M03.FR.01
+    Note over CS,CSMS: Before: N/a
 
+    Note over CS,CSMS: Manual Action (trigger API: call/GetInstalledCertificateIds, without certificateType)
     CSMS->>CS: 1. GetInstalledCertificateIdsRequest
-    Note left of CSMS: certificateType is omitted
-
-    CS-->>CSMS: 2. GetInstalledCertificateIdsResponse
-    Note right of CS: status = Accepted<br/>certificateHashDataChain contains<br/>all certificates stored at OCTT truststore
+    Note over CS,CSMS: Validation: certificateType omitted
+    CS-->>CSMS: 2. GetInstalledCertificateIdsResponse [status=Accepted, certificateHashDataChain: the hashData (SHA256) of all certificates of the Test System truststore]
+    Note over CS,CSMS: The truststore: the configured CSMSRootCertificate, ManufacturerRootCertificate, V2GRootCertificate, MORootCertificate and V2GCertificateChain

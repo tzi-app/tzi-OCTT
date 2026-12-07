@@ -1,12 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_M_17_CSMS
-    Note over CS,CSMS: Retrieve certificates - CSMSRootCertificate & ManufacturerRootCertificate
+    Note over CS,CSMS: TC_M_17 - Retrieve certificates from Charging Station - CSMSRootCertificate & ManufacturerRootCertificate
+    Note over CS,CSMS: Use case: M03 | Requirements: M03.FR.01
+    Note over CS,CSMS: Before: N/a
 
-    CSMS->>CS: 1. GetInstalledCertificateIdsRequest
-    Note left of CSMS: certificateType = [CSMSRootCertificate, ManufacturerRootCertificate]
-
-    CS-->>CSMS: 2. GetInstalledCertificateIdsResponse
-    Note right of CS: status = Accepted<br/>certificateHashDataChain[0].certificateType = CSMSRootCertificate<br/>certificateHashDataChain[1].certificateType = ManufacturerRootCertificate
+    Note over CS,CSMS: 1. Reusable State GetInstalledCertificates for certificateType CSMSRootCertificate AND ManufacturerRootCertificate
+    Note over CS,CSMS: Manual Action (trigger API: call/GetInstalledCertificateIds, certificateType CSMSRootCertificate and ManufacturerRootCertificate)
+    CSMS->>CS: GetInstalledCertificateIdsRequest
+    Note over CS,CSMS: Validation: certificateType CSMSRootCertificate and ManufacturerRootCertificate, each once
+    CS-->>CSMS: GetInstalledCertificateIdsResponse [status=Accepted, certificateHashDataChain: an entry for each type, with the certificateHashData (SHA256) of its configured certificate]

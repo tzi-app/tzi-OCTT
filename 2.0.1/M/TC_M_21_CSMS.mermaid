@@ -1,26 +1,15 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_M_21_CSMS
-    Note over CS,CSMS: Delete a certificate - Failed
+    Note over CS,CSMS: TC_M_21 - Delete a certificate from a Charging Station - Failed
+    Note over CS,CSMS: Use case: M04 | Requirements: M04.FR.01, M04.FR.07
+    Note over CS,CSMS: Before: Reusable State CertificateInstalled for certificateType CSMSRootCertificate (trigger API: call/InstallCertificate)
 
-    Note over CS,CSMS: Before: CertificateInstalled (CSMSRootCertificate)
-
-    CSMS->>CS: InstallCertificateRequest
-    Note left of CSMS: certificateType = CSMSRootCertificate
-
-    CS-->>CSMS: InstallCertificateResponse
-    Note right of CS: status = Accepted
-
+    Note over CS,CSMS: Manual Action (trigger API: delete-certificate, certificateType CSMSRootCertificate)
     CSMS->>CS: 1. GetInstalledCertificateIdsRequest
-    Note left of CSMS: certificateType contains CSMSRootCertificate<br/>OR is omitted
-
-    CS-->>CSMS: 2. GetInstalledCertificateIdsResponse
-    Note right of CS: status = Accepted<br/>certificateHashDataChain[0].certificateType = CSMSRootCertificate<br/>certificateHashDataChain[0].hashAlgorithm = SHA256
-
+    Note over CS,CSMS: Validation: certificateType contains CSMSRootCertificate or is omitted
+    CS-->>CSMS: 2. GetInstalledCertificateIdsResponse [status=Accepted, certificateHashDataChain: certificateType=CSMSRootCertificate, certificateHashData (SHA256) of certs/ca.pem]
     CSMS->>CS: 3. DeleteCertificateRequest
-    Note left of CSMS: certificateHashData = <from Step 2>
-
-    CS-->>CSMS: 4. DeleteCertificateResponse
-    Note right of CS: status = Failed
+    Note over CS,CSMS: Validation: certificateHashData that of step 2: hashAlgorithm, issuerNameHash, issuerKeyHash, serialNumber (M04.FR.07)
+    CS-->>CSMS: 4. DeleteCertificateResponse [status=Failed]

@@ -1,27 +1,22 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_M_20_CSMS
-    Note over CS,CSMS: Delete a certificate - Success
-    Note over CS,CSMS: Steps 1-5 repeated for SHA256, SHA384, SHA512
+    Note over CS,CSMS: TC_M_20 - Delete a certificate from a Charging Station - Success
+    Note over CS,CSMS: Use case: M04 | Requirements: M04.FR.01, M04.FR.07
+    Note over CS,CSMS: Before: N/a
 
-    Note over CS,CSMS: Reusable State: CertificateInstalled (CSMSRootCertificate)
-
-    CSMS->>CS: 1. InstallCertificateRequest
-    Note left of CSMS: certificateType = CSMSRootCertificate
-
-    CS-->>CSMS: InstallCertificateResponse
-    Note right of CS: status = Accepted
-
-    CSMS->>CS: 2. GetInstalledCertificateIdsRequest
-    Note left of CSMS: certificateType contains CSMSRootCertificate<br/>OR is omitted
-
-    CS-->>CSMS: 3. GetInstalledCertificateIdsResponse
-    Note right of CS: status = Accepted<br/>certificateHashDataChain[0].certificateType = CSMSRootCertificate<br/>certificateHashDataChain[0].hashAlgorithm = SHA256
-
-    CSMS->>CS: 4. DeleteCertificateRequest
-    Note left of CSMS: certificateHashData = <from Step 3>
-
-    CS-->>CSMS: 5. DeleteCertificateResponse
-    Note right of CS: status = Accepted
+    loop Steps 1 to 5 for each hashAlgorithm: SHA256, then SHA384, then SHA512
+        Note over CS,CSMS: 1. Reusable State CertificateInstalled for certificateType CSMSRootCertificate
+        Note over CS,CSMS: Manual Action (trigger API: call/InstallCertificate, certificateType CSMSRootCertificate, certificate certs/ca.pem)
+        CSMS->>CS: InstallCertificateRequest
+        Note over CS,CSMS: Validation: certificateType CSMSRootCertificate, certificate the configured certificate, certs/ca.pem
+        CS-->>CSMS: InstallCertificateResponse [status=Accepted]
+        Note over CS,CSMS: Manual Action (trigger API: delete-certificate, certificateType CSMSRootCertificate)
+        CSMS->>CS: 2. GetInstalledCertificateIdsRequest
+        Note over CS,CSMS: Validation: certificateType contains CSMSRootCertificate or is omitted
+        CS-->>CSMS: 3. GetInstalledCertificateIdsResponse [status=Accepted, certificateHashDataChain: certificateType=CSMSRootCertificate, certificateHashData of certs/ca.pem with the hashAlgorithm of the round]
+        CSMS->>CS: 4. DeleteCertificateRequest
+        Note over CS,CSMS: Validation: certificateHashData that of step 3: hashAlgorithm, issuerNameHash, issuerKeyHash, serialNumber (M04.FR.07)
+        CS-->>CSMS: 5. DeleteCertificateResponse [status=Accepted]
+    end

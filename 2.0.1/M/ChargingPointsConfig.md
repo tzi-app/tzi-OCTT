@@ -1,166 +1,100 @@
-# Charging Points Configuration - M Test Suite (Certificate Management)
-
-## Overview
+# Charging Points Configuration - M (Certificate Management)
 
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-All tests in the M suite target **OCPP 2.0.1** and test the **CSMS** as the system under test. The simulated Charging Station connects via WebSocket using **Basic Authentication (Security Profile 1)**.
+The 18 tests of block M play a Charging Station against your CSMS: the installation (M05), retrieval (M03) and
+deletion (M04) of certificates on the station, the status of a certificate (M06), and the ISO 15118 certificate
+installation and update of an EV (M01, M02). [CSMS_SETUP.md](../../CSMS_SETUP.md) describes the setup of your CSMS,
+and [docs/csms_setup.yaml](../../docs/csms_setup.yaml) has it as data. This page lists what the tests of block M use
+of it. Each test's docstring lists its settings, and the `.mermaid` file next to it shows its messages.
 
----
+## Station
 
-## Charging Point: CP_1
+Every test connects as one station, registered as step 3 of the setup describes:
 
-This is the single charging point used across **all 18 test cases** (TC_M_01 through TC_M_28).
+| Setting | Default | What it is |
+|---|---|---|
+| `CP201_SP1` | `CP201_SP1` | The station ID. Security profile 1: Basic Auth, with the station ID as username |
+| `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` | The station's Basic Auth password |
+| `CSMS_ADDRESS` | `wss://localhost:9000` | The address of the CSMS |
+| `CSMS_ADDRESS_SP1` | empty: `CSMS_ADDRESS` | The address of security profile 1. The station connects at `<address>/<station ID>` |
+| `TLS_CA_CERT` | `certs/ca.pem` | At a `wss://` address, the CA certificate that verifies the CSMS's server certificate |
 
-### Identity & Authentication
+- The WebSocket subprotocol is `ocpp2.0.1`.
+- The station has no client certificate: security profile 1 does not use one. At a `ws://` address it connects
+  without TLS.
 
-| Parameter | Env Variable | Default Value | Description |
-|-----------|-------------|---------------|-------------|
-| Charging Point ID | `BASIC_AUTH_CP` | `CP_1` | Unique identifier for the charging point in the CSMS |
-| Password | `BASIC_AUTH_CP_PASSWORD` | `0123456789123456` | Basic Auth password (16 characters) |
-| Security Profile | — | **1 (Basic Auth)** | HTTP Basic Authentication over WebSocket |
-| OCPP Protocol | — | `ocpp2.0.1` | WebSocket subprotocol |
+## EVSE, connector and ID tokens
 
-### Connection
+The tests of block M start no transaction: they use no EVSE, connector or ID token.
 
-| Parameter | Env Variable | Default Value | Description |
-|-----------|-------------|---------------|-------------|
-| CSMS Address | `CSMS_ADDRESS` | `ws://localhost:9000` | WebSocket URL of the CSMS |
-| Connection URI | — | `{CSMS_ADDRESS}/{CP_ID}` | Full WebSocket URI (e.g. `ws://localhost:9000/CP_1`) |
+## Settings of the block
 
-### Hardware Configuration
+The tests read no settings beyond those of the station. The certificates that they ask your CSMS to install, and
+whose hash data the station reports as installed, are "the configured certificate" of each certificateType: files in
+`certs/`, or root certificates made for the test run (`utils.configured_certificate`,
+`utils.certificate_hash_data_chain`).
 
-| Parameter | Env Variable | Default Value | Used By |
-|-----------|-------------|---------------|---------|
-| Connector ID | `CONFIGURED_CONNECTOR_ID` | `1` | All tests |
+| certificateType | The configured certificate | Tests |
+|---|---|---|
+| CSMSRootCertificate | `certs/ca.pem` | TC_M_01, TC_M_05, TC_M_12, TC_M_17, TC_M_18, TC_M_20, TC_M_21 |
+| ManufacturerRootCertificate | A root certificate made for the test run (CN `TZI OCTT Manufacturer Root CA`) | TC_M_02, TC_M_13, TC_M_17, TC_M_18 |
+| V2GRootCertificate | `certs/v2g_root_ca.pem` | TC_M_03, TC_M_14, TC_M_18 |
+| MORootCertificate | A root certificate made for the test run (CN `TZI OCTT MO Root CA`) | TC_M_04, TC_M_16, TC_M_18 |
+| V2GCertificateChain | `certs/contract_leaf.pem`, with its sub-CA `certs/contract_sub_ca.pem` as child certificate (M03.FR.05) | TC_M_15, TC_M_18 |
 
-### Timing
+- The station hashes with SHA256. TC_M_12 and TC_M_20 go through SHA256, SHA384 and SHA512, a round each.
+- TC_M_19 asks for a ManufacturerRootCertificate, and the station answers NotFound.
+- The station keeps no certificates between tests: it answers from the configured certificates, whatever an earlier
+  test installed or deleted.
 
-| Parameter | Env Variable | Default Value | Description |
-|-----------|-------------|---------------|-------------|
-| CSMS Action Timeout | `CSMS_ACTION_TIMEOUT` | `30` seconds | Max time to wait for CSMS-initiated requests |
+## Mock services
 
----
+TC_M_24, TC_M_26 and TC_M_28 start services of the Test System on the localhost of the machine they run on, over plain
+HTTP. Your CSMS has to reach them
+([step 6](../../CSMS_SETUP.md#step-6--set-up-iso-15118-contract-certificates-and-ocsp)).
 
-## CSMS Configuration Requirements Per Test
+| Test | Service | Address | What your CSMS does with it |
+|---|---|---|---|
+| TC_M_24 | OCSP responder (`mock_ocsp_responder.py`) | `http://localhost:19080` | Asks it for the status of `certs/contract_sub_ca.pem`, at the responderURL of the GetCertificateStatusRequest, and returns its OCSPResponse as ocspResult |
+| TC_M_26, TC_M_28 | CPS proxy (`mock_cps_proxy.py`) | `http://localhost:19081` | Passes the Get15118EVCertificateRequest on, and returns its exiResponse |
 
-The CSMS must be configured to initiate specific actions when the Charging Station connects and reaches the `Available` state.
+- TC_M_24 checks that ocspResult is a base64 encoded DER OCSPResponse (RFC 6960). Your CSMS passes the response on,
+  so it needs no trust in the V2G root for this test.
+- The exiRequests of TC_M_26 and TC_M_28 are samples, in `certs/ev_certificate_requests.json`: an ISO 15118-2
+  CertificateInstallationReq and CertificateUpdateReq. The tests check that exiResponse is base64 encoded.
+- A CSMS that reaches its certificate provisioning service in another way needs an adapter for TC_M_26 and TC_M_28.
 
-### Install CA Certificate Tests (Use Case M05)
+## Trigger API
 
-| Test | Name | CSMS Action Required | Certificate Type | Expected CS Response |
-|------|------|---------------------|-----------------|---------------------|
-| TC_M_01 | Install CSMSRootCertificate | Send `InstallCertificateRequest` | `CSMSRootCertificate` | `Accepted` |
-| TC_M_02 | Install ManufacturerRootCertificate | Send `InstallCertificateRequest` | `ManufacturerRootCertificate` | `Accepted` |
-| TC_M_03 | Install V2GRootCertificate | Send `InstallCertificateRequest` | `V2GRootCertificate` | `Accepted` |
-| TC_M_04 | Install MORootCertificate | Send `InstallCertificateRequest` | `MORootCertificate` | `Accepted` |
-| TC_M_05 | Install Failed | Send `InstallCertificateRequest` | `CSMSRootCertificate` | `Failed` |
+Every test except TC_M_24, TC_M_26 and TC_M_28 asks your CSMS for its requests through the trigger API, under
+`/api/octt/2.0.1/<station ID>/` ([step 7](../../CSMS_SETUP.md#step-7--implement-the-trigger-api)): as its Manual
+Action, or as the Manual Action of its reusable states. In those three tests the station sends the request.
 
-**Notes for TC_M_01 through TC_M_04:**
-- CSMS must send `InstallCertificateRequest` with the specified `certificateType` and a valid PEM-encoded `certificate`
-- These are automatic tests — CSMS should trigger the install after the CS boots and reports `Available`
+| Test | Endpoint | Body | The station answers |
+|---|---|---|---|
+| TC_M_01–TC_M_04 | `call/InstallCertificate` | certificateType: the type of the test, certificate: its configured certificate | Accepted |
+| TC_M_05 | `call/InstallCertificate` | certificateType CSMSRootCertificate, certificate `certs/ca.pem` | Failed |
+| TC_M_12 | `call/GetInstalledCertificateIds`, three times | certificateType [CSMSRootCertificate] | Accepted, with the hash data of `certs/ca.pem`: SHA256, SHA384, then SHA512 |
+| TC_M_13–TC_M_16 | `call/GetInstalledCertificateIds` | certificateType [the type of the test] | Accepted, with the hash data of the configured certificate |
+| TC_M_17 | `call/GetInstalledCertificateIds` | certificateType [CSMSRootCertificate, ManufacturerRootCertificate] | Accepted, with an entry for each type |
+| TC_M_18 | `call/GetInstalledCertificateIds` | empty: no certificateType | Accepted, with the hash data of all five types |
+| TC_M_19 | `call/GetInstalledCertificateIds` | certificateType [ManufacturerRootCertificate] | NotFound, without certificateHashDataChain |
+| TC_M_20 | `call/InstallCertificate`, then `delete-certificate`, in three rounds | As TC_M_01, then certificateType CSMSRootCertificate | Accepted, then the DeleteCertificateRequest Accepted |
+| TC_M_21 | `call/InstallCertificate` (its Before state), then `delete-certificate` | As TC_M_01, then certificateType CSMSRootCertificate | Accepted, then the DeleteCertificateRequest Failed |
 
-**Notes for TC_M_05:**
-- Manual action: Trigger the CSMS to send `InstallCertificateRequest` with `certificateType=CSMSRootCertificate`
-- The CS will respond with `status=Failed` — CSMS must handle this gracefully
+- The tests check the certificateType of each request. TC_M_01–04, TC_M_20 and TC_M_21 also check that the
+  InstallCertificateRequest has the configured certificate, and TC_M_05 that it has a PEM encoded X.509 certificate.
+- `delete-certificate`: your CSMS asks the station for its installed certificates (GetInstalledCertificateIdsRequest,
+  for CSMSRootCertificate or without certificateType) and sends a DeleteCertificateRequest with the
+  certificateHashData that the station reported, with the same hashAlgorithm (M04.FR.07). The tests check all four
+  fields of the certificateHashData.
 
-### Retrieve Certificates Tests (Use Case M03)
+## Boots and changes at the CSMS
 
-| Test | Name | CSMS Action Required | Certificate Type Filter | Hash Algorithms | Expected CS Response |
-|------|------|---------------------|------------------------|----------------|---------------------|
-| TC_M_12 | Retrieve CSMSRootCertificate | Send `GetInstalledCertificateIdsRequest` **3 times** | `[CSMSRootCertificate]` | SHA256, SHA384, SHA512 | `Accepted` with hash data |
-| TC_M_13 | Retrieve ManufacturerRootCertificate | Send `GetInstalledCertificateIdsRequest` | `[ManufacturerRootCertificate]` | SHA256 | `Accepted` with hash data |
-| TC_M_14 | Retrieve V2GRootCertificate | Send `GetInstalledCertificateIdsRequest` | `[V2GRootCertificate]` | SHA256 | `Accepted` with hash data |
-| TC_M_15 | Retrieve V2GCertificateChain | Send `GetInstalledCertificateIdsRequest` | `[V2GCertificateChain]` | SHA256 | `Accepted` with hash data + child certs |
-| TC_M_16 | Retrieve MORootCertificate | Send `GetInstalledCertificateIdsRequest` | `[MORootCertificate]` | SHA256 | `Accepted` with hash data |
-| TC_M_17 | Retrieve CSMS + Manufacturer | Send `GetInstalledCertificateIdsRequest` | `[CSMSRootCertificate, ManufacturerRootCertificate]` | SHA256 | `Accepted` with both types |
-| TC_M_18 | Retrieve All Types | Send `GetInstalledCertificateIdsRequest` | **Omitted** (no filter) | SHA256 | `Accepted` with all cert types |
-| TC_M_19 | No Matching Certificate | Send `GetInstalledCertificateIdsRequest` | `[ManufacturerRootCertificate]` | — | `NotFound` (no chain) |
-
-**Notes for TC_M_12:**
-- CSMS must send the request **3 separate times** so the CS can respond with different hash algorithms each time (SHA256, SHA384, SHA512)
-
-**Notes for TC_M_17:**
-- CSMS must include **both** `CSMSRootCertificate` and `ManufacturerRootCertificate` in the `certificateType` list
-
-**Notes for TC_M_18:**
-- Manual action: Trigger the CSMS to send `GetInstalledCertificateIdsRequest` **without** the `certificateType` field
-
-**Notes for TC_M_19:**
-- Manual action: Trigger the CSMS to send `GetInstalledCertificateIdsRequest` with `certificateType=[ManufacturerRootCertificate]`
-- The CS will respond with `status=NotFound` and no `certificateHashDataChain` — CSMS must handle this gracefully
-
-### Delete Certificate Tests (Use Case M04)
-
-| Test | Name | CSMS Actions Required | Hash Algorithms | Expected CS Response |
-|------|------|----------------------|----------------|---------------------|
-| TC_M_20 | Delete Success | 1. `InstallCertificateRequest` (CSMSRootCertificate) 2. `GetInstalledCertificateIdsRequest` 3. `DeleteCertificateRequest` | SHA256, SHA384, SHA512 | `Accepted` for all |
-| TC_M_21 | Delete Failed | 1. `InstallCertificateRequest` (CSMSRootCertificate) 2. `GetInstalledCertificateIdsRequest` 3. `DeleteCertificateRequest` | SHA256 | Delete response: `Failed` |
-
-**Notes for TC_M_20:**
-- Steps 1–3 are **repeated for each hash algorithm** (SHA256, SHA384, SHA512), each in a separate WebSocket session
-- The `DeleteCertificateRequest` must use the **same `certificateHashData`** returned in the `GetInstalledCertificateIdsResponse` (M04.FR.07)
-- CSMS may send `GetInstalledCertificateIdsRequest` with `certificateType` containing `CSMSRootCertificate` or omitted
-
-**Notes for TC_M_21:**
-- Before (Reusable State): CSMS installs a `CSMSRootCertificate` first
-- Manual action: Trigger the CSMS to request deletion
-- The CS will respond with `status=Failed` — CSMS must handle this gracefully
-- The `DeleteCertificateRequest` must use the **same `certificateHashData`** from the `GetInstalledCertificateIdsResponse` (M04.FR.07)
-
-### Get Certificate Status Tests (Use Case M06)
-
-| Test | Name | CS Action | CSMS Response Required |
-|------|------|----------|----------------------|
-| TC_M_24 | Get Status Success | CS sends `GetCertificateStatusRequest` with OCSP data | `GetCertificateStatusResponse` with `status=Accepted` and `ocspResult` |
-
-**Notes for TC_M_24:**
-- The **CS initiates** this request (not the CSMS)
-- CSMS must respond with `status=Accepted` and a valid `ocspResult` (OCSPResponse per IETF RFC 6960, DER encoded, then Base64 encoded)
-- The request contains `ocspRequestData` with hashes from configured V2G certificate chain SubCA's
-
-### ISO 15118 EV Certificate Tests (Use Cases M01, M02)
-
-| Test | Name | CS Action | Action Type | CSMS Response Required |
-|------|------|----------|------------|----------------------|
-| TC_M_26 | Certificate Installation EV | CS sends `Get15118EVCertificateRequest` | `Install` | `Get15118EVCertificateResponse` with `status=Accepted` and `exiResponse` |
-| TC_M_28 | Certificate Update EV | CS sends `Get15118EVCertificateRequest` | `Update` | `Get15118EVCertificateResponse` with `status=Accepted` and `exiResponse` |
-
-**Notes for TC_M_26 and TC_M_28:**
-- The **CS initiates** these requests (not the CSMS)
-- `iso15118SchemaVersion`: `urn:iso:15118:2:2013:MsgDef`
-- CSMS must respond with `status=Accepted` and a valid `exiResponse` (Raw CertificateInstallationRes, Base64 encoded)
-- CSMS must support forwarding to a contract certificate pool or signing authority
-
----
-
-## CSMS Charging Point Setup Summary
-
-To run the full M test suite, configure the following in your CSMS:
-
-1. **Register Charging Point**
-   - ID: `CP_1`
-   - Security Profile: 1 (Basic Authentication)
-   - Password: `0123456789123456`
-
-2. **Hardware Topology**
-   - 1 Connector (ID: `1`)
-
-3. **Certificate Management Capabilities**
-   - CSMS must be able to trigger `InstallCertificateRequest` with:
-     - `certificateType`: any of `CSMSRootCertificate`, `ManufacturerRootCertificate`, `V2GRootCertificate`, `MORootCertificate`
-     - A valid PEM-encoded `certificate`
-   - CSMS must be able to trigger `GetInstalledCertificateIdsRequest` with:
-     - Specific `certificateType` filter (single or multiple types)
-     - No `certificateType` filter (to retrieve all)
-   - CSMS must be able to trigger `DeleteCertificateRequest` with:
-     - `certificateHashData` matching data from a prior `GetInstalledCertificateIdsResponse`
-     - Support for SHA256, SHA384, and SHA512 hash algorithms
-
-4. **ISO 15118 / V2G Support**
-   - CSMS must respond to `Get15118EVCertificateRequest` (actions: `Install`, `Update`)
-   - CSMS must respond to `GetCertificateStatusRequest` with valid OCSP data
-   - CSMS must have access to a certificate signing authority or contract certificate pool
-
-5. **Boot Notification Handling**
-   - CSMS must respond with `status=Accepted` to `BootNotificationRequest`
+- No test of block M boots the station: none of their test cases has a boot step.
+- No test changes what step 10 of the setup restores. The tests need `CP201_SP1` as step 3 registers it: restore
+  it first after TC_A_09 or TC_A_10, which change its password, or TC_A_19 with `CONFIGURED_SECURITY_PROFILE` 1,
+  which upgrades it to security profile 2.
+- What your CSMS records about the certificates of the station, after TC_M_01–05, TC_M_20 and TC_M_21, does not
+  change the tests that follow.

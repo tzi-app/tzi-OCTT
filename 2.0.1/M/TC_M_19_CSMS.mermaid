@@ -1,12 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_M_19_CSMS
-    Note over CS,CSMS: Retrieve certificates - No matching certificate found
+    Note over CS,CSMS: TC_M_19 - Retrieve certificates from Charging Station - No matching certificate found
+    Note over CS,CSMS: Use case: M03 | Requirements: M03.FR.01, M03.FR.02
+    Note over CS,CSMS: Before: N/a
 
+    Note over CS,CSMS: Manual Action (trigger API: call/GetInstalledCertificateIds, certificateType ManufacturerRootCertificate)
     CSMS->>CS: 1. GetInstalledCertificateIdsRequest
-    Note left of CSMS: certificateType = [ManufacturerRootCertificate]
-
-    CS-->>CSMS: 2. GetInstalledCertificateIdsResponse
-    Note right of CS: status = NotFound<br/>certificateHashDataChain is omitted
+    Note over CS,CSMS: Validation: certificateType ManufacturerRootCertificate
+    CS-->>CSMS: 2. GetInstalledCertificateIdsResponse [status=NotFound, no certificateHashDataChain]

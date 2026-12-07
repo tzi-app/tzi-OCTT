@@ -1,12 +1,14 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_M_24_CSMS
-    Note over CS,CSMS: Get Charging Station Certificate status - Success
+    Note over CS,CSMS: TC_M_24 - Get Charging Station Certificate status - Success
+    Note over CS,CSMS: Use case: M06 | Requirements: M06.FR.01, M06.FR.02, M06.FR.03, M06.FR.08, M06.FR.09
+    Note over CS,CSMS: Before: N/a
 
-    CS->>CSMS: 1. GetCertificateStatusRequest
-    Note right of CS: ocspRequestData contains<br/>hashes from configured V2G<br/>certificate chain SubCA's
-
+    Note over CS,CSMS: The OCSP responder of the Test System (mock_ocsp_responder.py) answers at http://localhost:19080
+    CS->>CSMS: 1. GetCertificateStatusRequest [ocspRequestData: hashAlgorithm=SHA256, issuerNameHash, issuerKeyHash and serialNumber of certs/contract_sub_ca.pem, responderURL=http://localhost:19080]
+    Note over CS,CSMS: 1. One request: the configured (V2G) certificate chain has one sub-CA, under certs/v2g_root_ca.pem
+    Note over CSMS: The CSMS asks the OCSP responder at responderURL for the status of the certificate (RFC 6960)
     CSMS-->>CS: 2. GetCertificateStatusResponse
-    Note left of CSMS: status = Accepted<br/>ocspResult = <OCSPResponse, DER+Base64 encoded>
+    Note over CS,CSMS: Validation: status Accepted, ocspResult an OCSPResponse (RFC 6960), DER encoded, then base64 encoded

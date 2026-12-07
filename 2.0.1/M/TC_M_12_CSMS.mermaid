@@ -1,30 +1,15 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_M_12_CSMS
-    Note over CS,CSMS: Retrieve certificates - CSMSRootCertificate
+    Note over CS,CSMS: TC_M_12 - Retrieve certificates from Charging Station - CSMSRootCertificate
+    Note over CS,CSMS: Use case: M03 | Requirements: M03.FR.01
+    Note over CS,CSMS: Before: N/a
 
-    Note over CS,CSMS: Step 1: GetInstalledCertificates (SHA256)
-
-    CSMS->>CS: 1. GetInstalledCertificateIdsRequest
-    Note left of CSMS: certificateType = [CSMSRootCertificate]
-
-    CS-->>CSMS: 2. GetInstalledCertificateIdsResponse
-    Note right of CS: status = Accepted<br/>certificateHashDataChain[0].hashAlgorithm = SHA256
-
-    Note over CS,CSMS: Step 2: GetInstalledCertificates (SHA384)
-
-    CSMS->>CS: 3. GetInstalledCertificateIdsRequest
-    Note left of CSMS: certificateType = [CSMSRootCertificate]
-
-    CS-->>CSMS: 4. GetInstalledCertificateIdsResponse
-    Note right of CS: status = Accepted<br/>certificateHashDataChain[0].hashAlgorithm = SHA384
-
-    Note over CS,CSMS: Step 3: GetInstalledCertificates (SHA512)
-
-    CSMS->>CS: 5. GetInstalledCertificateIdsRequest
-    Note left of CSMS: certificateType = [CSMSRootCertificate]
-
-    CS-->>CSMS: 6. GetInstalledCertificateIdsResponse
-    Note right of CS: status = Accepted<br/>certificateHashDataChain[0].hashAlgorithm = SHA512
+    loop Steps 1, 2 and 3: the station hashes with SHA256, then SHA384, then SHA512
+        Note over CS,CSMS: Reusable State GetInstalledCertificates for certificateType CSMSRootCertificate
+        Note over CS,CSMS: Manual Action (trigger API: call/GetInstalledCertificateIds, certificateType CSMSRootCertificate)
+        CSMS->>CS: GetInstalledCertificateIdsRequest
+        Note over CS,CSMS: Validation: certificateType CSMSRootCertificate
+        CS-->>CSMS: GetInstalledCertificateIdsResponse [status=Accepted, certificateHashDataChain: certificateType=CSMSRootCertificate, certificateHashData of certs/ca.pem with the hashAlgorithm of the step]
+    end
