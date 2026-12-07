@@ -1,12 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_O_19_CSMS
-    Note over CS,CSMS: Set Display Message - NotSupportedMessageFormat
-
-    CSMS->>CS: 1. SetDisplayMessageRequest
-    Note left of CSMS: message.id = <Generated Id>
-
-    CS-->>CSMS: 2. SetDisplayMessageResponse
-    Note right of CS: status = NotSupportedMessageFormat
+    Note over CS,CSMS: TC_O_19 - Set Display Message - NotSupportedMessageFormat
+    Note over CS,CSMS: Use case: O01 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Trigger API: call/SetDisplayMessage
+    Note over CS,CSMS: The message: id CONFIGURED_DISPLAY_MESSAGE_ID, priority CONFIGURED_DISPLAY_MESSAGE_PRIORITY, format URI, content https://example.com/tzi-octt-display-message
+    CSMS->>CS: 1. SetDisplayMessageRequest [message.message.format=URI]
+    Note over CS,CSMS: Validation: message.id present
+    CS-->>CSMS: 2. SetDisplayMessageResponse [status=NotSupportedMessageFormat]

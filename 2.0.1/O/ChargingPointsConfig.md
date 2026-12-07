@@ -1,142 +1,128 @@
-# Charging Points Configuration - O Test Suite (Display Message)
-
-## Overview
+# Charging Points Configuration - O (Display Message)
 
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-All tests in the O suite target **OCPP 2.0.1** and test the **CSMS** as the system under test. The simulated Charging Station connects via WebSocket using **Basic Authentication (Security Profile 1)**.
+The 21 tests of block O play a Charging Station against your CSMS: display messages that your CSMS sets, also for a
+transaction, gets, clears and replaces. [CSMS_SETUP.md](../../CSMS_SETUP.md) describes the setup of your CSMS, and
+[docs/csms_setup.yaml](../../docs/csms_setup.yaml) has it as data. This page lists what the tests of block O use of it.
+Each test's docstring lists its settings, and the `.mermaid` file next to it shows its messages.
 
----
+| Use case | Tests |
+|---|---|
+| O01 Set DisplayMessage | TC_O_01, TC_O_13, TC_O_14, TC_O_17, TC_O_18, TC_O_19, TC_O_25, TC_O_26 |
+| O02 Set DisplayMessage for Transaction | TC_O_06, TC_O_10, TC_O_27, TC_O_28 |
+| O03 Get All DisplayMessages | TC_O_02, TC_O_03 |
+| O04 Get Specific DisplayMessages | TC_O_07, TC_O_08, TC_O_09, TC_O_11 |
+| O05 Clear a DisplayMessage | TC_O_04, TC_O_05 |
+| O06 Replace DisplayMessage | TC_O_12 |
 
-## Charging Point: CP_1
+## Station
 
-This is the single charging point used across **all 21 test cases** (TC_O_01 through TC_O_28).
+Every test connects as one station, registered as
+[step 3 of the setup](../../CSMS_SETUP.md#step-3--register-the-charging-stations) describes:
 
-### Identity & Authentication
+| Setting | Default | What it is |
+|---|---|---|
+| `CP201_SP1` | `CP201_SP1` | The station ID. Security profile 1: Basic Auth, with the station ID as user name |
+| `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` | The station's Basic Auth password |
+| `CSMS_ADDRESS` | `wss://localhost:9000` | The address of the CSMS |
+| `CSMS_ADDRESS_SP1` | empty: `CSMS_ADDRESS` | The address of security profile 1. The station connects at `<address>/<station ID>` |
+| `TLS_CA_CERT` | `certs/ca.pem` | At a `wss://` address, the CA certificate that verifies the CSMS's server certificate |
 
-| Parameter | Env Variable | Default Value | Description |
-|-----------|-------------|---------------|-------------|
-| Charging Point ID | `BASIC_AUTH_CP` | `CP_1` | Unique identifier for the charging point in the CSMS |
-| Password | `BASIC_AUTH_CP_PASSWORD` | `0123456789123456` | Basic Auth password (16 characters) |
-| Security Profile | — | **1 (Basic Auth)** | HTTP Basic Authentication over WebSocket |
-| OCPP Protocol | — | `ocpp2.0.1` | WebSocket subprotocol |
+- The WebSocket subprotocol is `ocpp2.0.1`.
+- The station has no client certificate: security profile 1 does not use one. At a `ws://` address it connects
+  without TLS.
+- No block O test uses the other stations, `CSMS_ADDRESS_SP2`, `CSMS_ADDRESS_SP3` or a client certificate.
 
-### Connection
+## EVSE and connector
 
-| Parameter | Env Variable | Default Value | Description |
-|-----------|-------------|---------------|-------------|
-| CSMS Address | `CSMS_ADDRESS` | `ws://localhost:9000` | WebSocket URL of the CSMS |
-| Connection URI | — | `{CSMS_ADDRESS}/{CP_ID}` | Full WebSocket URI (e.g. `ws://localhost:9000/CP_1`) |
+TC_O_06, TC_O_10, TC_O_27 and TC_O_28 run a transaction on connector `CONFIGURED_CONNECTOR_ID` (default 1) of EVSE
+`CONFIGURED_EVSE_ID` (default 1): the Reusable State EnergyTransferStarted, after Authorized. The other tests send no
+EVSE or connector messages.
 
-### Hardware Configuration
+## ID tokens
 
-| Parameter | Env Variable | Default Value | Used By |
-|-----------|-------------|---------------|---------|
-| EVSE ID | `CONFIGURED_EVSE_ID` | `1` | TC_O_06, TC_O_10, TC_O_27, TC_O_28 |
-| Connector ID | `CONFIGURED_CONNECTOR_ID` | `1` | All tests |
+| Token | Type | Status at the CSMS | Group | Settings | Tests |
+|---|---|---|---|---|---|
+| `100000C01` | Central | Accepted | GROUP001 | `VALID_IDTOKEN_IDTOKEN`, `VALID_IDTOKEN_TYPE` | TC_O_06, TC_O_10, TC_O_27, TC_O_28 |
 
-### Timing
+Add it as [step 4](../../CSMS_SETUP.md#step-4--add-the-id-tokens) describes. The Reusable State Authorized checks that
+your CSMS answers the AuthorizeRequest and the TransactionEventRequest of the transaction with idTokenInfo status
+Accepted. TC_O_06 checks the same in the TransactionEventResponse of StopAuthorized.
 
-| Parameter | Env Variable | Default Value | Description |
-|-----------|-------------|---------------|-------------|
-| CSMS Action Timeout | `CSMS_ACTION_TIMEOUT` | `30` seconds | Max time to wait for CSMS-initiated requests |
+## Display messages
 
-### Authorization (Transaction Tests Only)
+The display messages that the tests ask your CSMS to set, and those that the station holds, are made from the
+settings below: id `CONFIGURED_DISPLAY_MESSAGE_ID`, priority `CONFIGURED_DISPLAY_MESSAGE_PRIORITY`, and content
+`TZI OCTT display message` in format `CONFIGURED_DISPLAY_MESSAGE_FORMAT`. A test adds a state, a transactionId, a
+startDateTime or an endDateTime where its test case has one.
 
-| Parameter | Env Variable | Default Value | Used By |
-|-----------|-------------|---------------|---------|
-| ID Token | `VALID_IDTOKEN_IDTOKEN` | `TEST_TOKEN_1` | TC_O_06, TC_O_10, TC_O_27, TC_O_28 |
-| ID Token Type | `VALID_IDTOKEN_TYPE` | `ISO14443` | TC_O_06, TC_O_10, TC_O_27, TC_O_28 |
+- In TC_O_02, TC_O_04, TC_O_07, TC_O_08, TC_O_09, TC_O_11 and TC_O_12 the Memory State gives the station a display
+  message. The station holds it from the start of the test: your CSMS does not set it. In TC_O_02, TC_O_07, TC_O_08
+  and TC_O_09 the station reports it in a NotifyDisplayMessagesRequest.
+- In TC_O_03 and TC_O_05 the station has no display message.
+- A startDateTime is 60 seconds after the trigger API call, an endDateTime 600 seconds after it, so that it is still
+  to come when your CSMS sends the message. The tests compare them with the request as moments.
 
----
+## Settings of the block
 
-## CSMS Configuration Requirements Per Test
+| Setting | Default | What it is | Tests |
+|---|---|---|---|
+| `CONFIGURED_DISPLAY_MESSAGE_ID` | `1` | The id of the message that the tests ask your CSMS to set, or that the station holds (`<Configured_Id>`) | All except TC_O_03, TC_O_05 |
+| `CONFIGURED_DISPLAY_MESSAGE_PRIORITY` | `NormalCycle` | `<Configured Priority>`: the priority of the message | All except TC_O_03, TC_O_04, TC_O_05, TC_O_11, TC_O_26 |
+| `CONFIGURED_DISPLAY_MESSAGE_FORMAT` | `UTF8` | `<Configured Format>`: the format of its content | All except TC_O_03, TC_O_04, TC_O_05, TC_O_11, TC_O_19 |
+| `CONFIGURED_DISPLAY_MESSAGE_STATE` | `Idle` | `<Configured State>`: the state in which it is shown | TC_O_01, TC_O_09, TC_O_18, TC_O_25 |
+| `VALID_IDTOKEN_IDTOKEN`, `VALID_IDTOKEN_TYPE` | `100000C01`, `Central` | `<Configured valid_idtoken_idtoken>`, `<Configured valid_idtoken_type>`: the idToken of the transaction | TC_O_06, TC_O_10, TC_O_27, TC_O_28 |
+| `CONFIGURED_EVSE_ID`, `CONFIGURED_CONNECTOR_ID` | `1`, `1` | `<Configured evseId>`, `<Configured connectorId>`: the EVSE and connector of the transaction | TC_O_06, TC_O_10, TC_O_27, TC_O_28 |
+| `TRANSACTION_DURATION` | `5` | `<Configured Transaction Duration>`: how long the Reusable State StopAuthorized waits, in seconds | TC_O_06 |
 
-The CSMS must be configured to initiate specific actions when the Charging Station connects and reaches the `Available` state.
+- TC_O_19 sends format URI, the format that the station does not support.
+- TC_O_26 sends priority NormalCycle, which its Manual Action names.
+- The Purpose of TC_O_25 names the state Charging: set `CONFIGURED_DISPLAY_MESSAGE_STATE` to Charging to send that
+  one.
 
-### Set Display Message Tests (Use Case O01 — Non-Transaction)
+The general run settings, such as `CSMS_TRIGGER_ADDRESS` and `CSMS_ACTION_TIMEOUT`, are in the
+[settings reference](../../CSMS_SETUP.md#reference-all-settings).
 
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_O_01 | Set Display Message - Success | Send `SetDisplayMessageRequest` | `message.state` = configured state; CS responds `Accepted`. **O01.FR.04**: `message.transactionId` must be omitted |
-| TC_O_13 | Display message at StartTime | Send `SetDisplayMessageRequest` | `message.startDateTime` = configured start time; CS responds `Accepted`. **O01.FR.05** |
-| TC_O_14 | Remove message after EndTime | Send `SetDisplayMessageRequest` | `message.endDateTime` = configured end time; CS responds `Accepted`. **O01.FR.05** |
-| TC_O_17 | NotSupportedPriority | Send `SetDisplayMessageRequest` | `message.priority` = a configured priority; CS will respond `NotSupportedPriority` |
-| TC_O_18 | NotSupportedState | Send `SetDisplayMessageRequest` | `message.state` = a configured state; CS will respond `NotSupportedState` |
-| TC_O_19 | NotSupportedMessageFormat | Send `SetDisplayMessageRequest` | CS will respond `NotSupportedMessageFormat` |
-| TC_O_25 | Send Specific state | Send `SetDisplayMessageRequest` | `message.state` = a configured state (e.g. `Charging`); CS responds `Accepted` |
-| TC_O_26 | Rejected | Send `SetDisplayMessageRequest` | `message.priority` = `NormalCycle`; CS will respond `Rejected` |
+## Trigger API
 
-### Set Display Message - Specific Transaction Tests (Use Case O02)
+The tests make your CSMS send its requests through the trigger API, under `/api/octt/2.0.1/<station ID>/`
+([step 7](../../CSMS_SETUP.md#step-7--implement-the-trigger-api)). The bodies have the field names of the OCPP
+messages: the SetDisplayMessage bodies are `{"message": {...}}`, a MessageInfoType.
 
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_O_06 | Specific transaction - Success | Send `SetDisplayMessageRequest` | Reusable State: `EnergyTransferStarted`. `message.transactionId` must match the CS transaction. CS responds `Accepted`, then executes `EVDisconnected` |
-| TC_O_10 | Specific transaction - UnknownTransaction | Send `SetDisplayMessageRequest` | Reusable State: `EnergyTransferStarted`. `message.transactionId` must be present (not omitted) but does not match a known transaction. CS responds `UnknownTransaction` |
-| TC_O_27 | Specific transaction - StartTime | Send `SetDisplayMessageRequest` | Reusable State: `EnergyTransferStarted`. `message.state` = omitted, `message.startDateTime` = configured, `message.endDateTime` = omitted, `message.transactionId` = CS transaction. CS responds `Accepted` |
-| TC_O_28 | Specific transaction - EndTime | Send `SetDisplayMessageRequest` | Reusable State: `EnergyTransferStarted`. `message.state` = omitted, `message.startDateTime` = omitted, `message.endDateTime` = configured, `message.transactionId` = CS transaction. CS responds `Accepted` |
+| Test | Endpoint | Body | The station answers |
+|---|---|---|---|
+| TC_O_01 | `call/SetDisplayMessage` | the message, with state `CONFIGURED_DISPLAY_MESSAGE_STATE` | Accepted |
+| TC_O_06 | `call/SetDisplayMessage` | the message, with the transactionId of the station's transaction | Accepted |
+| TC_O_10 | `call/SetDisplayMessage` | the message, with a new transactionId, which the station does not know | UnknownTransaction |
+| TC_O_12 | `call/SetDisplayMessage` | the message of the Memory State, with new content | Accepted |
+| TC_O_13 | `call/SetDisplayMessage` | the message, with a startDateTime | Accepted |
+| TC_O_14 | `call/SetDisplayMessage` | the message, with an endDateTime | Accepted |
+| TC_O_17 | `call/SetDisplayMessage` | the message | NotSupportedPriority |
+| TC_O_18 | `call/SetDisplayMessage` | the message, with state `CONFIGURED_DISPLAY_MESSAGE_STATE` | NotSupportedState |
+| TC_O_19 | `call/SetDisplayMessage` | the message, with format URI and the content `https://example.com/tzi-octt-display-message` | NotSupportedMessageFormat |
+| TC_O_25 | `call/SetDisplayMessage` | the message, with state `CONFIGURED_DISPLAY_MESSAGE_STATE` | Accepted |
+| TC_O_26 | `call/SetDisplayMessage` | the message, with priority NormalCycle | Rejected |
+| TC_O_27 | `call/SetDisplayMessage` | the message, with the transactionId of the station's transaction and a startDateTime | Accepted |
+| TC_O_28 | `call/SetDisplayMessage` | the message, with the transactionId of the station's transaction and an endDateTime | Accepted |
+| TC_O_02 | `call/GetDisplayMessages` | requestId 1 | Accepted, then a NotifyDisplayMessagesRequest with its message |
+| TC_O_03 | `call/GetDisplayMessages` | requestId 1 | Unknown |
+| TC_O_07 | `call/GetDisplayMessages` | requestId 1, id [`CONFIGURED_DISPLAY_MESSAGE_ID`] | Accepted, then a NotifyDisplayMessagesRequest with its message |
+| TC_O_08 | `call/GetDisplayMessages` | requestId 1, priority `CONFIGURED_DISPLAY_MESSAGE_PRIORITY` | Accepted, then a NotifyDisplayMessagesRequest with its message |
+| TC_O_09 | `call/GetDisplayMessages` | requestId 1, state `CONFIGURED_DISPLAY_MESSAGE_STATE` | Accepted, then a NotifyDisplayMessagesRequest with its message |
+| TC_O_11 | `call/GetDisplayMessages` | requestId 1, id [`CONFIGURED_DISPLAY_MESSAGE_ID` + 1000], an id that the station does not have | Unknown |
+| TC_O_04 | `call/ClearDisplayMessage` | id `CONFIGURED_DISPLAY_MESSAGE_ID` | Accepted |
+| TC_O_05 | `call/ClearDisplayMessage` | id 999, an id that the station does not have | Unknown |
 
-### Get All Display Messages Tests (Use Case O03)
+TC_O_04 does not use the help method of its test case, a GetDisplayMessagesRequest before the
+ClearDisplayMessageRequest: the trigger API call names the message to clear.
 
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_O_02 | Get all - Success | Send `SetDisplayMessageRequest` then `GetDisplayMessagesRequest` | Memory State: a display message is configured first. `id`, `priority`, `state` all **omitted**. CS responds `Accepted` + sends `NotifyDisplayMessagesRequest`; CSMS responds with `NotifyDisplayMessagesResponse` |
-| TC_O_03 | Get all - No messages configured | Send `GetDisplayMessagesRequest` | No display messages configured. CS responds `Unknown` |
+## Boots and changes at the CSMS
 
-### Get Specific Display Messages Tests (Use Case O04)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_O_07 | By Id | Send `SetDisplayMessageRequest` then `GetDisplayMessagesRequest` | Memory State: message configured. `id` = configured message id, `priority`/`state` **omitted**. CS responds `Accepted` + sends `NotifyDisplayMessagesRequest` |
-| TC_O_08 | By Priority | Send `SetDisplayMessageRequest` then `GetDisplayMessagesRequest` | Memory State: message with configured priority. `priority` = configured priority, `id`/`state` **omitted**. CS responds `Accepted` + sends `NotifyDisplayMessagesRequest` |
-| TC_O_09 | By State | Send `SetDisplayMessageRequest` then `GetDisplayMessagesRequest` | Memory State: message with configured state. `state` = configured state, `priority`/`id` **omitted**. CS responds `Accepted` + sends `NotifyDisplayMessagesRequest` |
-| TC_O_11 | Unknown parameters | Send `SetDisplayMessageRequest` then `GetDisplayMessagesRequest` | Memory State: message configured. `id` = a **different** id (not matching the configured message). CS responds `Unknown` |
-
-### Clear Display Message Tests (Use Case O05)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_O_04 | Clear - Success | Send `SetDisplayMessageRequest` then `ClearDisplayMessageRequest` | Memory State: message configured. `id` must match the previously set message id. CS responds `Accepted` |
-| TC_O_05 | Clear - Unknown Key | Send `ClearDisplayMessageRequest` | No matching message configured. CS responds `Unknown` |
-
-### Replace Display Message Tests (Use Case O06)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_O_12 | Replace DisplayMessage | Send **2** `SetDisplayMessageRequest`s | Memory State: message configured. Second request must use **same** `message.id` as the first. CS responds `Accepted` to both |
-
----
-
-## CSMS Charging Point Setup Summary
-
-To run the full O test suite, configure the following in your CSMS:
-
-1. **Register Charging Point**
-   - ID: `CP_1`
-   - Security Profile: 1 (Basic Authentication)
-   - Password: `0123456789123456`
-
-2. **Hardware Topology**
-   - 1 EVSE (ID: `1`)
-   - 1 Connector per EVSE (ID: `1`)
-
-3. **Authorization**
-   - Register idToken `TEST_TOKEN_1` (type: `ISO14443`) as valid — required for TC_O_06, TC_O_10, TC_O_27, TC_O_28
-
-4. **Display Message Capabilities**
-   - CSMS must be able to send `SetDisplayMessageRequest` with configurable `message.id`, `message.priority`, `message.message.format`, `message.state`, `message.startDateTime`, `message.endDateTime`, and `message.transactionId`
-   - CSMS must be able to send `GetDisplayMessagesRequest` with optional filters: `id` (list), `priority`, `state`
-   - CSMS must be able to send `ClearDisplayMessageRequest` with a specific `id`
-   - CSMS must handle `NotifyDisplayMessagesRequest` and respond with `NotifyDisplayMessagesResponse`
-
-5. **Transaction Support (TC_O_06, TC_O_10, TC_O_27, TC_O_28)**
-   - CSMS must accept `AuthorizeRequest` and respond with `status=Accepted` for the configured idToken
-   - CSMS must accept `TransactionEventRequest` (Started, Updated) and respond with `TransactionEventResponse`
-   - CSMS must be able to send `SetDisplayMessageRequest` with `message.transactionId` matching an active transaction
-   - For TC_O_10: CSMS must be able to send `SetDisplayMessageRequest` with a `transactionId` that does not match any known transaction
-
-6. **Message Replacement (TC_O_12)**
-   - CSMS must be able to send a second `SetDisplayMessageRequest` with the same `message.id` as a previously sent message
-
-7. **Boot Notification Handling**
-   - CSMS must respond with `status=Accepted` to `BootNotificationRequest`
+- No test of block O boots the station: none of their test cases has a boot step.
+- No test changes what [step 10](../../CSMS_SETUP.md#step-10--reset-the-stations-before-a-rerun) restores. The tests
+  need `CP201_SP1` as step 3 registers it: restore it first after TC_A_09 or TC_A_10, which change its password, or
+  TC_A_19 with `CONFIGURED_SECURITY_PROFILE` 1, which upgrades it to security profile 2.
+- TC_O_06 ends its transaction (Reusable State EVDisconnected). TC_O_10, TC_O_27 and TC_O_28 leave theirs running, as
+  their test cases do: the station ends it at the end of the test
+  ([step 9](../../CSMS_SETUP.md#step-9--run-the-tests)).

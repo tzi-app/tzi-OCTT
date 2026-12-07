@@ -1,14 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_O_26_CSMS
-    Note over CS,CSMS: Set Display Message - Rejected
-
-    Note over CS,CSMS: Manual Action: Request the CSMS to send a SetDisplayMessageRequest with a Normal Cycle priority
-
-    CSMS->>CS: 1. SetDisplayMessageRequest
-    Note left of CSMS: message.id = <Generated Id><br/>message.priority = <Configured Priority>
-
-    CS-->>CSMS: 2. SetDisplayMessageResponse
-    Note right of CS: status = Rejected
+    Note over CS,CSMS: TC_O_26 - Set Display Message - Rejected
+    Note over CS,CSMS: Use case: O01 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action: request the CSMS to send a SetDisplayMessageRequest with a Normal Cycle priority (trigger API: call/SetDisplayMessage)
+    Note over CS,CSMS: The message: id CONFIGURED_DISPLAY_MESSAGE_ID, priority NormalCycle, format CONFIGURED_DISPLAY_MESSAGE_FORMAT
+    CSMS->>CS: 1. SetDisplayMessageRequest [message.priority=NormalCycle]
+    Note over CS,CSMS: Validation: message.id present, message.priority NormalCycle, the Configured Priority of the Manual Action
+    CS-->>CSMS: 2. SetDisplayMessageResponse [status=Rejected]

@@ -1,14 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_O_13_CSMS
-    Note over CS,CSMS: Set Display Message - Display message at StartTime
-
-    Note over CS,CSMS: Manual Action: Request the CSMS to send a SetDisplayMessageRequest with a startTime
-
-    CSMS->>CS: 1. SetDisplayMessageRequest
-    Note left of CSMS: message.id = <Generated Id><br/>message.startDateTime = <Configured startDateTime>
-
-    CS-->>CSMS: 2. SetDisplayMessageResponse
-    Note right of CS: status = Accepted
+    Note over CS,CSMS: TC_O_13 - Set Display Message - Display message at StartTime
+    Note over CS,CSMS: Use case: O01 | Requirements: O01.FR.05
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action: request the CSMS to send a SetDisplayMessageRequest with a startTime (trigger API: call/SetDisplayMessage)
+    Note over CS,CSMS: The message: id CONFIGURED_DISPLAY_MESSAGE_ID, priority CONFIGURED_DISPLAY_MESSAGE_PRIORITY, format CONFIGURED_DISPLAY_MESSAGE_FORMAT
+    Note over CS,CSMS: The message also has: startDateTime 60 seconds after the Manual Action
+    CSMS->>CS: 1. SetDisplayMessageRequest [message.startDateTime]
+    Note over CS,CSMS: Validation: message.id present, message.startDateTime the startDateTime of the Manual Action (the same moment)
+    CS-->>CSMS: 2. SetDisplayMessageResponse [status=Accepted]

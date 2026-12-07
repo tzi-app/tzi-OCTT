@@ -1,115 +1,88 @@
 """
-TC_O_13 - Set Display Message - Display message at StartTime
-Use case: O01 | Requirements: O01.FR.05
-O01.FR.05: The CSMS MAY include a startTime and endTime when setting a message.
-System under test: CSMS
+Test case name      Set Display Message - Display message at StartTime
+Test case Id        TC_O_13_CSMS
+Use case Id(s)      O01
+Requirement(s)      O01.FR.05
+System under test   CSMS
 
-Description:
-    This test case describes how the CSMS can be requested to sent an SetDisplayMessageRequest to the
-    charging station. Depending on the given parameters the message shall be displayed a certain way
-    and at a certain moment on the Charging Station.
+Requirement Details:
+    O01.FR.05: The CSMS MAY include a startTime and endTime when setting a message.
 
-Purpose:
-    To verify if the CSMS is able to send the request with a startTime according to the
-    DisplayMessage mechanism as described in the OCPP specification.
+Description         This test case describes how the CSMS can be requested to sent an SetDisplayMessageRequest to the
+                    charging station. Depending on the given parameters the message shall be displayed a certain way and
+                    at a certain moment on the Charging Station. These messages are displayed additionally on a Charging
+                    Station and are not part of the firmware.
+Purpose             To verify if the CSMS is able to send the request with a startTime according to the DisplayMessage
+                    mechanism as described in the OCPP specification.
+Prerequisite(s)     N/a
 
-Main:
-    Manual Action: Request the CSMS to send a SetDisplayMessageRequest with a startTime.
-    1. The CSMS sends a SetDisplayMessageRequest
-    2. The Test System responds with a SetDisplayMessageResponse with status Accepted
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Tool validations:
-    * Step 1: Message SetDisplayMessageRequest
-      - message.id <Generated Id>
-      - message.startDateTime <Configured startDateTime>
+Main (Test scenario)
+Manual Action: Request the CSMS to send a SetDisplayMessageRequest with a startTime.
+1. The CSMS sends a SetDisplayMessageRequest
+2. The Test System responds with a SetDisplayMessageResponse with status Accepted
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Tool validations
+* Step 1:
+    Message SetDisplayMessageRequest
+    - message.id <Generated Id>
+    - message.startDateTime <Configured startDateTime>
+
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                         - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1                     - the address of the CSMS for security profile 1, the station's profile
+                                           (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                          - the CA certificate that the station verifies the CSMS's server certificate
+                                           with, at a wss:// address (default certs/ca.pem)
+    CP201_SP1                            - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD               - the station's Basic Auth password (default test1234test1234)
+    CONFIGURED_DISPLAY_MESSAGE_ID        - the id of the message that the Manual Action asks for (default 1)
+    CONFIGURED_DISPLAY_MESSAGE_PRIORITY  - its priority (default NormalCycle)
+    CONFIGURED_DISPLAY_MESSAGE_FORMAT    - its format (default UTF8)
+    <Configured startDateTime> has no setting: it is 60 s after the Manual Action, a moment still to come when the CSMS
+    sends the message (a fixed date would lie in the past).
 """
 import asyncio
-import logging
 import os
-import sys
-import time
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-)
-
-from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
-from utils import station_url
+from display_messages import date_time_from_now, display_message, validate_message
 from trigger import send_call
-
-logging.basicConfig(level=logging.INFO)
+from tzi_charge_point import TziChargePoint
+from utils import get_basic_auth_headers
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
 
 @pytest.mark.asyncio
-async def test_tc_o_13():
+@pytest.mark.parametrize("connection", [
+    (BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))
+], indirect=True)
+async def test_tc_o_13(connection):
     """Set Display Message - Display message at StartTime."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
+    assert connection.open
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # Manual Action: Request the CSMS to send a SetDisplayMessageRequest with a startTime.
+    # 1. The CSMS sends a SetDisplayMessageRequest
+    # 2. The Test System responds with a SetDisplayMessageResponse with status Accepted
+    start_date_time = date_time_from_now(60)
+    await cp.wait_for_request(cp._received_set_display_message, send_call(
+        BASIC_AUTH_CP, 'SetDisplayMessage', {'message': display_message(startDateTime=start_date_time)}))
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
+    # Tool validations step 1: message.id <Generated Id>, message.startDateTime <Configured startDateTime>
+    validate_message(cp._set_display_message_data, priority=None, format=None, start_date_time=start_date_time)
 
-    # Trigger CSMS to send SetDisplayMessageRequest with startTime
-    await send_call(cp_id, "SetDisplayMessage", {"message": {
-        "id": 1, "priority": "NormalCycle",
-        "startDateTime": "2026-03-04T12:00:00Z",
-        "message": {"format": "UTF8", "content": "Scheduled message"},
-    }})
-
-    # Step 1-2: Wait for CSMS to send SetDisplayMessageRequest
-    await asyncio.wait_for(
-        cp._received_set_display_message.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-
-    assert cp._set_display_message_data is not None
-    message = cp._set_display_message_data['message']
-
-    # Tool validation: message.id must be present
-    msg_id = message.get('id')
-    assert msg_id is not None, "message.id must be present in SetDisplayMessageRequest"
-
-    # Tool validation: message.startDateTime must be present
-    msg_start_dt = message.get('start_date_time') or message.get('startDateTime')
-    assert msg_start_dt is not None, \
-        "message.startDateTime must be present in SetDisplayMessageRequest"
-
-    # CS responded with Accepted (handled by on_set_display_message handler)
-
-    logging.info("TC_O_13 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()

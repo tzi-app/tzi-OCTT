@@ -1,14 +1,14 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_O_28_CSMS
-    Note over CS,CSMS: Set Display Message - Specific transaction - Remove message after EndTime
-
-    Note over CS,CSMS: Reusable State: EnergyTransferStarted
-
-    CSMS->>CS: 1. SetDisplayMessageRequest
-    Note left of CSMS: message.state = <omitted><br/>message.startDateTime = <omitted><br/>message.endDateTime = <Configured endDateTime><br/>message.transactionId = <Generated transactionId from Before>
-
-    CS-->>CSMS: 2. SetDisplayMessageResponse
-    Note right of CS: status = Accepted
+    Note over CS,CSMS: TC_O_28 - Set Display Message - Specific transaction - Remove message after EndTime
+    Note over CS,CSMS: Use case: O02 | Requirements: N/a
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted (State is not Authorized, so Authorized first), with the idToken VALID_IDTOKEN_IDTOKEN
+    Note over CS,CSMS: Trigger API: call/SetDisplayMessage
+    Note over CS,CSMS: The message: id CONFIGURED_DISPLAY_MESSAGE_ID, priority CONFIGURED_DISPLAY_MESSAGE_PRIORITY, format CONFIGURED_DISPLAY_MESSAGE_FORMAT
+    Note over CS,CSMS: The message also has: the transactionId of the transaction, endDateTime 600 seconds after the trigger API call
+    CSMS->>CS: 1. SetDisplayMessageRequest [message.transactionId, message.endDateTime]
+    Note over CS,CSMS: Validation: message.state omitted, message.startDateTime omitted
+    Note over CS,CSMS: Validation: message.endDateTime the endDateTime of the trigger API call (the same moment), message.transactionId the transactionId of the Reusable State
+    CS-->>CSMS: 2. SetDisplayMessageResponse [status=Accepted]

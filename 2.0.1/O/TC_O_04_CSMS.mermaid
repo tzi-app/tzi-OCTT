@@ -1,14 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_O_04_CSMS
-    Note over CS,CSMS: Clear Display Message - Success
-
-    Note over CS,CSMS: Before: A display message is configured
-
-    CSMS->>CS: 1. ClearDisplayMessageRequest
-    Note left of CSMS: id = <Generated Id from set display message>
-
-    CS-->>CSMS: 2. ClearDisplayMessageResponse
-    Note right of CS: status = Accepted
+    Note over CS,CSMS: TC_O_04 - Clear Display Message - Success
+    Note over CS,CSMS: Use case: O05 | Requirements: N/a
+    Note over CS,CSMS: Before: Memory State: A display message is configured
+    Note over CS,CSMS: The station holds the message from the start (the CSMS does not set it), with id CONFIGURED_DISPLAY_MESSAGE_ID
+    Note over CS,CSMS: The help method, a GetDisplayMessagesRequest first, is not used: the trigger API call names the message
+    Note over CS,CSMS: Trigger API: call/ClearDisplayMessage, id CONFIGURED_DISPLAY_MESSAGE_ID
+    CSMS->>CS: 1. ClearDisplayMessageRequest [id=CONFIGURED_DISPLAY_MESSAGE_ID]
+    Note over CS,CSMS: Validation: id CONFIGURED_DISPLAY_MESSAGE_ID, the id of the configured message
+    CS-->>CSMS: 2. ClearDisplayMessageResponse [status=Accepted]

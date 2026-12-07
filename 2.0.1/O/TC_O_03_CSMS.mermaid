@@ -1,12 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_O_03_CSMS
-    Note over CS,CSMS: Get all Display Messages - No DisplayMessages configured
-
-    CSMS->>CS: 1. GetDisplayMessagesRequest
-    Note left of CSMS: requestId = <Generated request id>
-
-    CS-->>CSMS: 2. GetDisplayMessagesResponse
-    Note right of CS: status = Unknown
+    Note over CS,CSMS: TC_O_03 - Get all Display Messages - No DisplayMessages configured
+    Note over CS,CSMS: Use case: O03 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Trigger API: call/GetDisplayMessages, requestId 1
+    CSMS->>CS: 1. GetDisplayMessagesRequest [requestId]
+    Note over CS,CSMS: Validation: requestId present
+    CS-->>CSMS: 2. GetDisplayMessagesResponse [status=Unknown]

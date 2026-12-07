@@ -1,14 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_O_14_CSMS
-    Note over CS,CSMS: Set Display Message - Remove message after EndTime
-
-    Note over CS,CSMS: Manual Action: Request the CSMS to send a SetDisplayMessageRequest with a endTime
-
-    CSMS->>CS: 1. SetDisplayMessageRequest
-    Note left of CSMS: message.id = <Generated Id><br/>message.endDateTime = <Configured endDateTime>
-
-    CS-->>CSMS: 2. SetDisplayMessageResponse
-    Note right of CS: status = Accepted
+    Note over CS,CSMS: TC_O_14 - Set Display Message - Remove message after EndTime
+    Note over CS,CSMS: Use case: O01 | Requirements: O01.FR.05
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action: request the CSMS to send a SetDisplayMessageRequest with an endTime (trigger API: call/SetDisplayMessage)
+    Note over CS,CSMS: The message: id CONFIGURED_DISPLAY_MESSAGE_ID, priority CONFIGURED_DISPLAY_MESSAGE_PRIORITY, format CONFIGURED_DISPLAY_MESSAGE_FORMAT
+    Note over CS,CSMS: The message also has: endDateTime 600 seconds after the Manual Action
+    CSMS->>CS: 1. SetDisplayMessageRequest [message.endDateTime]
+    Note over CS,CSMS: Validation: message.id present, message.endDateTime the endDateTime of the Manual Action (the same moment)
+    CS-->>CSMS: 2. SetDisplayMessageResponse [status=Accepted]

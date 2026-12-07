@@ -1,12 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_O_05_CSMS
-    Note over CS,CSMS: Clear Display Message - Unknown Key
-
-    CSMS->>CS: 1. ClearDisplayMessageRequest
-    Note left of CSMS: id = <unknown id>
-
-    CS-->>CSMS: 2. ClearDisplayMessageResponse
-    Note right of CS: status = Unknown
+    Note over CS,CSMS: TC_O_05 - Clear Display Message - Unknown Key
+    Note over CS,CSMS: Use case: O05 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Prerequisite: the CSMS supports sending a ClearDisplayMessageRequest with an unknown id
+    Note over CS,CSMS: Trigger API: call/ClearDisplayMessage, id 999 (the station has no display messages)
+    CSMS->>CS: 1. ClearDisplayMessageRequest [id]
+    CS-->>CSMS: 2. ClearDisplayMessageResponse [status=Unknown]

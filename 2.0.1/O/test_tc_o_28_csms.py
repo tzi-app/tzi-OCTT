@@ -1,146 +1,106 @@
 """
-TC_O_28 - Set Display Message - Specific transaction - Remove message after EndTime
-Use case: O02 | Requirements: N/a
-System under test: CSMS
+Test case name      Set Display Message - Specific transaction - Remove message after EndTime
+Test case Id        TC_O_28_CSMS
+Use case Id(s)      O02
+Requirement(s)      N/a
+System under test   CSMS
 
-Description:
-    This test case describes how the CSMS can be requested to send a SetDisplayMessageRequest to the
-    charging station. Depending on the given parameters the message shall be displayed a certain way
-    and at a certain moment on the Charging Station.
+Description         This test case describes how the CSMS can be requested to send a SetDisplayMessageRequest to the
+                    charging station. Depending on the given parameters the message shall be displayed a certain way and
+                    at a certain moment on the Charging Station. These messages are displayed additionally on a Charging
+                    Station and are not part of the firmware.
+Purpose             To verify if the CSMS is able to send the request with an endTime for a specific transaction
+                    according to the DisplayMessage mechanism as described in the OCPP specification.
+Prerequisite(s)     N/a
 
-Purpose:
-    To verify if the CSMS is able to send the request with an endTime for a specific transaction
-    according to the DisplayMessage mechanism as described in the OCPP specification.
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     State is EnergyTransferStarted
 
-Before:
-    Reusable State: State is EnergyTransferStarted
+Main (Test scenario)
+1. The CSMS sends a SetDisplayMessageRequest
+2. The Test System responds with a SetDisplayMessageResponse with status Accepted
 
-Main:
-    1. The CSMS sends a SetDisplayMessageRequest
-    2. The Test System responds with a SetDisplayMessageResponse with status Accepted
+Tool validations
+* Step 1:
+    Message SetDisplayMessageRequest
+    - message.state is <omitted>
+    - message.startDateTime is <omitted>
+    - message.endDateTime is <Configured endDateTime>
+    - message.transactionId is <Generated transactionId from Before>
 
-Tool validations:
-    * Step 1: Message SetDisplayMessageRequest
-      - message.state is <omitted>
-      - message.startDateTime is <omitted>
-      - message.endDateTime is <Configured endDateTime>
-      - message.transactionId is <Generated transactionId from Before>
+Post scenario validations:
+- N/a
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
-    VALID_IDTOKEN_IDTOKEN     - Valid idToken (default TEST_TOKEN_1)
-    VALID_IDTOKEN_TYPE        - Valid idToken type (default ISO14443)
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                         - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1                     - the address of the CSMS for security profile 1, the station's profile
+                                           (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                          - the CA certificate that the station verifies the CSMS's server certificate
+                                           with, at a wss:// address (default certs/ca.pem)
+    CP201_SP1                            - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD               - the station's Basic Auth password (default test1234test1234)
+    VALID_IDTOKEN_IDTOKEN                - <Configured valid_idtoken_idtoken>: the idToken of the transaction (Reusable
+                                           State Authorized), which the CSMS answers Accepted (default 100000C01)
+    VALID_IDTOKEN_TYPE                   - <Configured valid_idtoken_type> (default Central)
+    CONFIGURED_EVSE_ID                   - <Configured evseId>, of the transaction (default 1)
+    CONFIGURED_CONNECTOR_ID              - <Configured connectorId>, of the transaction (default 1)
+    CONFIGURED_DISPLAY_MESSAGE_ID        - the id of the message that the test asks the CSMS to set (default 1)
+    CONFIGURED_DISPLAY_MESSAGE_PRIORITY  - its priority (default NormalCycle)
+    CONFIGURED_DISPLAY_MESSAGE_FORMAT    - its format (default UTF8)
+    <Configured endDateTime> has no setting: it is 600 s after the request to the CSMS, so that the CSMS is not asked to
+    set a message that has already expired (a fixed date would lie in the past).
 """
 import asyncio
-import logging
 import os
-import sys
-import time
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-)
-
-from tzi_charge_point import TziChargePoint
+from display_messages import date_time_from_now, display_message, validate_message
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
-from utils import get_basic_auth_headers, generate_transaction_id, build_default_ssl_context, connect_station
-from utils import station_url
 from trigger import send_call
-
-logging.basicConfig(level=logging.INFO)
+from tzi_charge_point import TziChargePoint
+from utils import get_basic_auth_headers
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 VALID_IDTOKEN_IDTOKEN = os.environ['VALID_IDTOKEN_IDTOKEN']
 VALID_IDTOKEN_TYPE = os.environ['VALID_IDTOKEN_TYPE']
 
 
 @pytest.mark.asyncio
-async def test_tc_o_28():
+@pytest.mark.parametrize("connection", [
+    (BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))
+], indirect=True)
+async def test_tc_o_28(connection):
     """Set Display Message - Specific transaction - Remove message after EndTime."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
-
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
+    assert connection.open
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # Before: State is EnergyTransferStarted (EnergyTransferStarted executes Authorized first)
+    transaction_id = await authorized(cp, VALID_IDTOKEN_IDTOKEN, VALID_IDTOKEN_TYPE)
+    await energy_transfer_started(cp, transaction_id)
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
+    # 1. The CSMS sends a SetDisplayMessageRequest
+    # 2. The Test System responds with a SetDisplayMessageResponse with status Accepted
+    end_date_time = date_time_from_now(600)
+    await cp.wait_for_request(cp._received_set_display_message, send_call(
+        BASIC_AUTH_CP, 'SetDisplayMessage',
+        {'message': display_message(transactionId=transaction_id, endDateTime=end_date_time)}))
+    request = cp._set_display_message_data
+    message = request['message']
 
-    # Before: Execute Reusable State Authorized + EnergyTransferStarted
-    transaction_id = generate_transaction_id()
-    await authorized(cp, VALID_IDTOKEN_IDTOKEN, VALID_IDTOKEN_TYPE,
-                     transaction_id=transaction_id, evse_id=EVSE_ID, connector_id=CONNECTOR_ID)
-    await energy_transfer_started(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                                  transaction_id=transaction_id)
+    # Tool validations step 1: message.state is <omitted>, message.startDateTime is <omitted>, message.endDateTime is
+    # <Configured endDateTime>, message.transactionId is <Generated transactionId from Before>
+    assert message.get('state') is None, \
+        f"SetDisplayMessageRequest.message.state must be omitted, got {message['state']}"
+    assert message.get('start_date_time') is None, \
+        f"SetDisplayMessageRequest.message.startDateTime must be omitted, got {message['start_date_time']}"
+    validate_message(request, priority=None, format=None, end_date_time=end_date_time, transaction_id=transaction_id)
 
-    # Trigger CSMS to send SetDisplayMessageRequest with transactionId + endTime
-    await send_call(cp_id, "SetDisplayMessage", {"message": {
-        "id": 1, "priority": "NormalCycle", "transactionId": transaction_id,
-        "endDateTime": "2026-03-04T18:00:00Z",
-        "message": {"format": "UTF8", "content": "Expiring transaction message"},
-    }})
-
-    # Step 1-2: Wait for CSMS to send SetDisplayMessageRequest
-    await asyncio.wait_for(
-        cp._received_set_display_message.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-
-    assert cp._set_display_message_data is not None
-    message = cp._set_display_message_data['message']
-
-    # Tool validation: message.state must be omitted
-    msg_state = message.get('state')
-    assert msg_state is None, \
-        f"message.state should be omitted, got {msg_state}"
-
-    # Tool validation: message.startDateTime must be omitted
-    msg_start_dt = message.get('start_date_time') or message.get('startDateTime')
-    assert msg_start_dt is None, \
-        f"message.startDateTime should be omitted, got {msg_start_dt}"
-
-    # Tool validation: message.endDateTime must be present
-    msg_end_dt = message.get('end_date_time') or message.get('endDateTime')
-    assert msg_end_dt is not None, \
-        "message.endDateTime must be present in SetDisplayMessageRequest"
-
-    # Tool validation: message.transactionId must match
-    msg_transaction_id = message.get('transaction_id') or message.get('transactionId')
-    assert msg_transaction_id is not None, \
-        "message.transactionId must be present in SetDisplayMessageRequest"
-    assert msg_transaction_id == transaction_id, \
-        f"Expected transactionId={transaction_id}, got {msg_transaction_id}"
-
-    # CS responded with Accepted (handled by on_set_display_message handler)
-
-    logging.info("TC_O_28 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()
