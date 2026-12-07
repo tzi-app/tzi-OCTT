@@ -1,19 +1,15 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_F_14_CSMS
-    Note over CS,CSMS: Trigger message - TransactionEvent - All EVSE
+    Note over CS,CSMS: TC_F_14 - Trigger message - TransactionEvent - All EVSE
+    Note over CS,CSMS: Use case: F06 | Requirements: F06.FR.01
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted, after Authorized, on CONFIGURED_EVSE_ID
 
-    Note over CS,CSMS: Reusable State: EnergyTransferStarted
-
+    Note over CSMS: The test asks the CSMS for this request (trigger API: call/TriggerMessage)
     CSMS->>CS: 1. TriggerMessageRequest
-    Note left of CSMS: requestedMessage = TransactionEvent
-
-    CS-->>CSMS: 2. TriggerMessageResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. TransactionEventRequest
-    Note right of CS: evse.id omitted<br/>triggerReason = Trigger<br/>transactionInfo.chargingState = Charging<br/>meterValue is present<br/>meterValue[0].sampledValue.context = Trigger<br/>Note: This step will be executed for every EVSE.
-
+    Note over CS,CSMS: Validation: requestedMessage TransactionEvent
+    CS-->>CSMS: 2. TriggerMessageResponse [status=Accepted]
+    Note over CS,CSMS: Step 3 for every EVSE with a transaction to report: the EVSE of the Before state
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Updated, triggerReason=Trigger, evse omitted, chargingState=Charging, meterValue[0].sampledValue.context=Trigger]
     CSMS-->>CS: 4. TransactionEventResponse

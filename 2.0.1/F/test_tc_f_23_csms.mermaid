@@ -1,17 +1,17 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_F_23_CSMS
-    Note over CS,CSMS: Trigger message - StatusNotification<br/>Specific EVSE - Available
+    Note over CS,CSMS: TC_F_23 - Trigger message - StatusNotification - Specific EVSE - Available
+    Note over CS,CSMS: Use case: F06 | Requirements: F06.FR.01, F06.FR.02, F06.FR.13
+    Note over CS,CSMS: Before: N/a
 
+    Note over CSMS: The test asks the CSMS for this request (trigger API: call/TriggerMessage)
     CSMS->>CS: 1. TriggerMessageRequest
-    Note left of CSMS: requestedMessage = StatusNotification<br/>evse.id = <Configured evseId>
-
-    CS-->>CSMS: 2. TriggerMessageResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. StatusNotificationRequest + NotifyEventRequest
-    Note right of CS: StatusNotificationRequest:<br/>connectorStatus = Available<br/>evseId = <Configured evseId><br/>connectorId = <Configured connectorId><br/><br/>NotifyEventRequest:<br/>trigger = Delta<br/>actualValue = "Available"<br/>component.name = "Connector"<br/>component.evse.id = <Configured evseId><br/>component.evse.connectorId = <Configured connectorId><br/>variable.name = "AvailabilityState"
-
-    CSMS-->>CS: 4. The CSMS responds accordingly
+    Note over CS,CSMS: Validation: requestedMessage StatusNotification, evse.id CONFIGURED_EVSE_ID
+    Note over CS,CSMS: The test also checks evse.connectorId CONFIGURED_CONNECTOR_ID: the CSMS SHALL set it for a StatusNotification (F06.FR.13)
+    CS-->>CSMS: 2. TriggerMessageResponse [status=Accepted]
+    CS->>CSMS: 3. StatusNotificationRequest [connectorStatus=Available, evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID]
+    CSMS-->>CS: 4. StatusNotificationResponse
+    CS->>CSMS: 3. NotifyEventRequest [trigger=Delta, actualValue=Available, component=Connector (evse.id CONFIGURED_EVSE_ID, connectorId CONFIGURED_CONNECTOR_ID), variable=AvailabilityState]
+    CSMS-->>CS: 4. NotifyEventResponse

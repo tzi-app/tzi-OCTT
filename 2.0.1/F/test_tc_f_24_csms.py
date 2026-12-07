@@ -1,41 +1,84 @@
 """
-TC_F_24 - Trigger message - StatusNotification - Specific EVSE - Occupied
-Use case: F06 | Requirements: F06.FR.01, F06.FR.02, F06.FR.13
-F06.FR.01: In the TriggerMessageRequest message, the CSMS SHALL indicate which message(s) it wishes to receive.
-F06.FR.02: The CSMS MAY indicate to which EVSE this request applies.
-    Precondition: F06.FR.01. For every such requested message.
-F06.FR.13: The CSMS SHALL set the connectorId field
-    Precondition: When sending a TriggerMessageRequest with requestedMessage set to: StatusNotification
-System under test: CSMS
+Test case name      Trigger message - StatusNotification - Specific EVSE - Occupied
+Test case Id        TC_F_24_CSMS
+Use case Id(s)      F06
+Requirement(s)      F06.FR.01,F06.FR.02,F06.FR.13
+System under test   CSMS
 
-Description:
-    The CSMS can request a Charging Station to send Charging Station-initiated messages. In the request
-    the CSMS indicates which message it wishes to receive.
+Requirement Details:
+    F06.FR.01: In the TriggerMessageRequest message, the CSMS SHALL indicate which message(s) it wishes to receive.
+    F06.FR.02: The CSMS MAY indicate to which EVSE this request applies.
+        Precondition: F06.FR.01. For every such requested message.
+    F06.FR.13: The CSMS SHALL set the connectorId field
+        Precondition: When sending a TriggerMessageRequest with requestedMessage set to: StatusNotification
 
-Purpose:
-    To verify if the CSMS is able to trigger the Charging Station to send a StatusNotificationRequest
-    for a specific occupied EVSE, using a TriggerMessageRequest.
+Description         The CSMS can request a Charging Station to send Charging Station-initiated messages. In the request
+                    the CSMS indicates which message it wishes to receive.
+Purpose             To verify if the CSMS is able to trigger the Charging Station to send a StatusNotificationRequest
+                    for a specific occupied EVSE, using a TriggerMessageRequest.
+Prerequisite(s)     N/a
 
-Main:
-    1. CS sends StatusNotificationRequest (connectorStatus=Occupied) + NotifyEventRequest (Occupied)
-    2. CSMS responds accordingly
-    3. CSMS sends TriggerMessageRequest (requestedMessage=StatusNotification, evse.id=<configured>)
-    4. CS responds with TriggerMessageResponse (status=Accepted)
-    5. CS sends StatusNotificationRequest (connectorStatus=Occupied) + NotifyEventRequest (Occupied)
-    6. CSMS responds accordingly
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Tool validations:
-    * Step 1 (Step 3 in spec): TriggerMessageRequest
-      - requestedMessage must be StatusNotification
-      - evse.id must be <Configured evseId>
+Main (Test scenario)
+1. The Test System notifies the CSMS about the current state of the connector.
+   Message: StatusNotificationRequest
+   - connectorStatus Occupied
+   - evseId <Configured evseId>
+   - connectorId <Configured connectorId>
+   Message: NotifyEventRequest
+   - trigger Delta
+   - actualValue "Occupied"
+   - component.name "Connector"
+   - component.evse.id <Configured evseId>
+   - component.evse.connectorid <Configured connectorId>
+   - variable.name "AvailabilityState"
+2. The CSMS responds accordingly.
+3. The CSMS sends a TriggerMessageRequest
+4. The Test System responds with a TriggerMessageResponse
+   with status Accepted
+5. The Test System notifies the CSMS about the current state of the connector.
+   Message: StatusNotificationRequest
+   - connectorStatus Occupied
+   - evseId <Configured evseId>
+   - connectorId <Configured connectorId>
+   Message: NotifyEventRequest
+   - trigger Delta
+   - actualValue "Occupied"
+   - component.name "Connector"
+   - component.evse.id <Configured evseId>
+   - component.evse.connectorid <Configured connectorId>
+   - variable.name "AvailabilityState"
+6. The CSMS responds accordingly.
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Tool validations
+* Step 1:
+Message: TriggerMessageRequest
+- requestedMessage must be StatusNotification
+- evse.id must be <Configured evseId>
+
+Post scenario validations:
+N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS             - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1         - the address of the station's security profile (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT              - the CA certificate that verifies the CSMS's server certificate, at a wss:// address
+                               (default certs/ca.pem)
+    CP201_SP1                - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD   - the station's Basic Auth password (default test1234test1234)
+    CONFIGURED_EVSE_ID       - <Configured evseId>: the evse.id of the TriggerMessageRequest of step 3 that the test
+                               asks for (trigger API: call/TriggerMessage, requestedMessage StatusNotification), which
+                               the tool validations check (they are labelled Step 1), and the EVSE that steps 1 and 5
+                               report (default 1)
+    CONFIGURED_CONNECTOR_ID  - <Configured connectorId>: its evse.connectorId, which the CSMS SHALL set for a
+                               StatusNotification (F06.FR.13, a requirement of this test case) and the test checks along
+                               with the tool validations, and the connector that steps 1 and 5 report (default 1)
 """
 import asyncio
 import logging
@@ -48,18 +91,12 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
     ConnectorStatusEnumType,
     MessageTriggerEnumType,
 )
-from ocpp.v201.datatypes import EventDataType, ComponentType, VariableType, EVSEType
-from ocpp.v201.enums import (
-    EventTriggerEnumType as EventTriggerType,
-    EventNotificationEnumType as EventNotificationType,
-)
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station, finish_manual_action
+from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
 from utils import station_url
 from trigger import send_call
 
@@ -69,31 +106,6 @@ BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
 CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
-
-
-async def _send_occupied_status(cp, evse_id, connector_id):
-    """Send StatusNotification(Occupied) + NotifyEvent(Occupied) for the given EVSE/connector."""
-    await cp.send_status_notification(
-        connector_id=connector_id,
-        status=ConnectorStatusEnumType.occupied,
-        evse_id=evse_id,
-    )
-    event_data = [
-        EventDataType(
-            trigger=EventTriggerType.delta,
-            actual_value='Occupied',
-            component=ComponentType(
-                name='Connector',
-                evse=EVSEType(id=evse_id, connector_id=connector_id),
-            ),
-            variable=VariableType(name='AvailabilityState'),
-            timestamp=now_iso(),
-            event_id=1,
-            event_notification_type=EventNotificationType.custom_monitor,
-        )
-    ]
-    await cp.send_notify_event(data=event_data)
 
 
 @pytest.mark.asyncio
@@ -115,45 +127,36 @@ async def test_tc_f_24():
     cp = TziChargePoint(cp_id, ws)
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. The Test System notifies the CSMS about the current state of the connector:
+    #    StatusNotificationRequest - connectorStatus Occupied, evseId <Configured evseId>, connectorId <Configured
+    #    connectorId>; NotifyEventRequest - trigger Delta, actualValue "Occupied", component.name "Connector",
+    #    component.evse.id <Configured evseId>, component.evse.connectorId <Configured connectorId>, variable.name
+    #    "AvailabilityState"
+    # 2. The CSMS responds accordingly.
+    await cp.send_connector_status(ConnectorStatusEnumType.occupied, evse_id=EVSE_ID, connector_id=CONNECTOR_ID)
 
-    await cp.send_status_notification(1, ConnectorStatusEnumType.available, evse_id=EVSE_ID)
+    # 3. The CSMS sends a TriggerMessageRequest
+    # 4. The Test System responds with a TriggerMessageResponse with status Accepted (the default of TziChargePoint)
+    await cp.wait_for_request(cp._received_trigger_message, send_call(BASIC_AUTH_CP, "TriggerMessage", {
+        "requestedMessage": "StatusNotification",
+        "evse": {"id": EVSE_ID, "connectorId": CONNECTOR_ID},
+    }))
 
-    # Step 1-2: CS notifies CSMS about Occupied state
-    await _send_occupied_status(cp, EVSE_ID, CONNECTOR_ID)
-
-    # Step 3-4: Trigger CSMS to send TriggerMessageRequest
-    async def trigger_msg():
-        await asyncio.sleep(1)
-        await send_call(BASIC_AUTH_CP, "TriggerMessage", {
-            "requestedMessage": "StatusNotification",
-            "evse": {"id": EVSE_ID},
-        })
-
-    trigger_task = asyncio.create_task(trigger_msg())
-
-    await asyncio.wait_for(
-        cp._received_trigger_message.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-
-    # Validate Step 3: TriggerMessageRequest content
-    assert cp._trigger_message_data == MessageTriggerEnumType.status_notification or \
-           cp._trigger_message_data == 'StatusNotification', \
+    # Tool validation (labelled Step 1 in the test case; the TriggerMessageRequest of step 3): requestedMessage must be
+    # StatusNotification, evse.id must be <Configured evseId>
+    assert cp._trigger_message_data == MessageTriggerEnumType.status_notification, \
         f"Expected requestedMessage=StatusNotification, got {cp._trigger_message_data}"
-
-    assert cp._trigger_message_evse is not None, "Expected evse to be present"
     evse = cp._trigger_message_evse
-    if isinstance(evse, dict):
-        assert evse.get('id') == EVSE_ID, \
-            f"Expected evse.id={EVSE_ID}, got {evse.get('id')}"
+    assert evse is not None, "Expected evse to be present"
+    assert evse.get('id') == EVSE_ID, f"Expected evse.id={EVSE_ID}, got {evse.get('id')}"
+    # F06.FR.13: for a StatusNotification the CSMS SHALL set the connectorId: the connector the station reports on
+    assert evse.get('connector_id') == CONNECTOR_ID, \
+        f"Expected evse.connectorId={CONNECTOR_ID} (F06.FR.13), got {evse.get('connector_id')}"
 
-    # Step 5-6: CS sends StatusNotification(Occupied) + NotifyEvent(Occupied) again
-    await _send_occupied_status(cp, EVSE_ID, CONNECTOR_ID)
+    # 5. The Test System notifies the CSMS about the current state of the connector: the same StatusNotificationRequest
+    #    and NotifyEventRequest as in step 1 (Occupied)
+    # 6. The CSMS responds accordingly.
+    await cp.send_connector_status(ConnectorStatusEnumType.occupied, evse_id=EVSE_ID, connector_id=CONNECTOR_ID)
 
-    logging.info("TC_F_24 completed successfully")
     await cp.stop_when_quiet(start_task)
     await ws.close()

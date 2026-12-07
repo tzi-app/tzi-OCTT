@@ -1,12 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_F_06_CSMS
-    Note over CS,CSMS: Remote unlock Connector<br/>Without ongoing transaction - Accepted
+    Note over CS,CSMS: TC_F_06 - Remote unlock Connector - Without ongoing transaction - Accepted
+    Note over CS,CSMS: Use case: F05 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
+    Note over CSMS: The test asks the CSMS for this request (trigger API: call/UnlockConnector)
     CSMS->>CS: 1. UnlockConnectorRequest
-    Note left of CSMS: evseId = <Configured evseId><br/>connectorId = <Configured connectorId>
-
-    CS-->>CSMS: 2. UnlockConnectorResponse
-    Note right of CS: status = Unlocked
+    Note over CS,CSMS: Validation: evseId CONFIGURED_EVSE_ID, connectorId CONFIGURED_CONNECTOR_ID
+    CS-->>CSMS: 2. UnlockConnectorResponse [status=Unlocked]

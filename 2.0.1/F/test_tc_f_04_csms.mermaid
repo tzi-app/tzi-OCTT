@@ -1,26 +1,21 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_F_04_CSMS
-    Note over CS,CSMS: Remote start transaction - Remote start first<br/>Cable plugin timeout
+    Note over CS,CSMS: TC_F_04 - Remote start transaction - Remote start first - Cable plugin timeout
+    Note over CS,CSMS: Use cases: F02, E03 | Requirements: E03.FR.04, E03.FR.05
+    Note over CS,CSMS: Before: N/a
 
-    Note over CSMS: Manual Action: Trigger the CSMS to request<br/>the Charging Station to start a transaction.
-
+    Note over CSMS: Manual Action (trigger API: call/RequestStartTransaction)
     CSMS->>CS: 1. RequestStartTransactionRequest
-    Note left of CSMS: idToken.idToken = <Configured valid_idtoken_idtoken><br/>idToken.type = <Configured valid_idtoken_type>
+    Note over CS,CSMS: Validation: idToken.idToken VALID_ID_TOKEN, idToken.type VALID_ID_TOKEN_TYPE
+    CS-->>CSMS: 2. RequestStartTransactionResponse [status=Accepted, transactionId omitted]
 
-    CS-->>CSMS: 2. RequestStartTransactionResponse
-    Note right of CS: status = Accepted<br/>transactionId is omitted
-
-    CS->>CSMS: 3. TransactionEventRequest
-    Note right of CS: triggerReason = RemoteStart<br/>transactionInfo.remoteStartId = <By OCTT generated remoteStartID><br/>eventType = Started
-
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Started, triggerReason=RemoteStart, remoteStartId=that of step 1, chargingState=Idle, idToken=VALID_ID_TOKEN]
+    Note over CS,CSMS: Following the specification: the remoteStartId of step 1 (F02.FR.01, F02.FR.21), and chargingState Idle, no EV is connected yet (E01.FR.18)
     CSMS-->>CS: 4. TransactionEventResponse
 
-    Note over CS,CSMS: Wait for <Configured Transaction Duration>
-
-    CS->>CSMS: 5. TransactionEventRequest
-    Note right of CS: triggerReason = EVConnectTimeout<br/>eventType = Updated
-
+    Note over CS: Waits TRANSACTION_DURATION seconds: the EV is not plugged in
+    CS->>CSMS: 5. TransactionEventRequest [eventType=Ended, triggerReason=EVConnectTimeout, stoppedReason=Timeout]
+    Note over CS,CSMS: Following the specification: Ended, not Updated, as TxStopPoint EVConnected has no ParkingBayOccupancy (F02.FR.07, E03.FR.05)
     CSMS-->>CS: 6. TransactionEventResponse

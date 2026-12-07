@@ -1,17 +1,17 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_F_12_CSMS
-    Note over CS,CSMS: Trigger message - MeterValues - All EVSE
+    Note over CS,CSMS: TC_F_12 - Trigger message - MeterValues - All EVSE
+    Note over CS,CSMS: Use case: F06 | Requirements: F06.FR.01
+    Note over CS,CSMS: Before: N/a
 
+    Note over CSMS: The test asks the CSMS for this request (trigger API: call/TriggerMessage)
     CSMS->>CS: 1. TriggerMessageRequest
-    Note left of CSMS: requestedMessage = MeterValues
-
-    CS-->>CSMS: 2. TriggerMessageResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. MeterValuesRequest
-    Note right of CS: evseId omitted<br/>meterValue[0].sampledValue.context = Trigger<br/>Note: This step will be executed for every EVSE.
-
-    CSMS-->>CS: 4. MeterValuesResponse
+    Note over CS,CSMS: Validation: requestedMessage MeterValues
+    CS-->>CSMS: 2. TriggerMessageResponse [status=Accepted]
+    Note over CS,CSMS: Following the specification: step 3 carries the evseId of each EVSE, which the schema requires
+    loop For every EVSE, 1 to CONFIGURED_NUMBER_OF_EVSES
+        CS->>CSMS: 3. MeterValuesRequest [evseId=the EVSE, meterValue[0].sampledValue.context=Trigger]
+        CSMS-->>CS: 4. MeterValuesResponse
+    end

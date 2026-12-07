@@ -1,41 +1,64 @@
 """
-TC_F_01 - Remote start transaction - Cable plugin first
-Use case: F01 | Requirements: N/a
-System under test: CSMS
+Test case name      Remote start transaction - Cable plugin first
+Test case Id        TC_F_01_CSMS
+Use case Id(s)      F01
+Requirement(s)      N/a
+System under test   CSMS
 
-Description:
-    OCPP 2.x.x allows an EV driver to either first connect the EV and EVSE OR wait for/trigger a
-    RequestStartTransactionRequest. Both sequences will result in being able to charge.
+Description         OCPP 2.x.x allows an EV driver to either first connect the EV and EVSE OR wait for/trigger a
+                    RequestStartTransactionRequest. Both sequences will result in being able to charge.
+Purpose             To verify if the CSMS is able to handle a Charging Station that is starts a charging session when
+                    the EV driver first connects the EV and EVSE, before receiving a RequestStartTransactionRequest
+                    message.
+Prerequisite(s)     N/a
 
-Purpose:
-    To verify if the CSMS is able to handle a Charging Station that starts a charging session when the EV
-    driver first connects the EV and EVSE, before receiving a RequestStartTransactionRequest message.
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     State is EVConnectedPreSession
 
-Before:
-    Reusable State: EVConnectedPreSession
+Main (Test scenario)
+Manual Action: Trigger the CSMS to request the Charging Station to start a transaction.
+1. The CSMS sends a RequestStartTransactionRequest
+2. The Test System responds with a RequestStartTransactionResponse
+   with status Accepted
+   transactionId is <Generated transactionId>
+3. The Test System sends a TransactionEventRequest.
+   with triggerReason is RemoteStart
+   transactionInfo.remoteStartId is <By CSMS provided remoteStartID>
+   eventType is Updated
+4. The CSMS responds with a TransactionEventResponse.
+5. Execute Reusable State EnergyTransferStarted (State is Authorized and EVConnected = true)
 
-Main:
-    Manual Action: Trigger the CSMS to request the Charging Station to start a transaction.
-    1. CSMS sends RequestStartTransactionRequest
-    2. CS responds with RequestStartTransactionResponse (status=Accepted, transactionId=<generated>)
-    3. CS sends TransactionEventRequest (triggerReason=RemoteStart, remoteStartId, eventType=Updated)
-    4. CSMS responds with TransactionEventResponse
-    5. Execute Reusable State EnergyTransferStarted (Authorized, _EVConnected=true)
+Tool validations
+* Step 1:
+Message: RequestStartTransactionRequest
+- idToken.idToken <Configured valid_idtoken_idtoken>
+- idToken.type <Configured valid_idtoken_type>
 
-Tool validations:
-    * Step 1: RequestStartTransactionRequest
-      - idToken.idToken <Configured valid_idtoken_idtoken>
-      - idToken.type <Configured valid_idtoken_type>
+Post scenario validations:
+N/a
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    VALID_ID_TOKEN            - Valid idToken value
-    VALID_ID_TOKEN_TYPE       - Valid idToken type
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+--- Not part of the official test case ---
+
+Following the specification: the TransactionEventRequest of step 3 also carries the idToken of the
+RequestStartTransactionRequest, which the Charging Station SHALL use in the TransactionEventRequest it sends to the
+CSMS (F01.FR.04).
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS             - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1         - the address of the station's security profile (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT              - the CA certificate that verifies the CSMS's server certificate, at a wss:// address
+                               (default certs/ca.pem)
+    CP201_SP1                - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD   - the station's Basic Auth password (default test1234test1234)
+    VALID_ID_TOKEN           - <Configured valid_idtoken_idtoken>: the idToken with which the Manual Action
+                               (trigger API: call/RequestStartTransaction, remoteStartId 1) asks the CSMS to start the
+                               transaction, which step 1 checks (default AABBCC01)
+    VALID_ID_TOKEN_TYPE      - <Configured valid_idtoken_type> (default ISO14443)
+    CONFIGURED_EVSE_ID       - <Configured evseId>: the evseId of the Manual Action, and the EVSE of the transaction
+                               (default 1)
+    CONFIGURED_CONNECTOR_ID  - <Configured connectorId>: the connector of the transaction (default 1)
 """
 import asyncio
 import logging
@@ -49,18 +72,17 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ocpp.v201.call import TransactionEvent
 from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
     TransactionEventEnumType as TransactionEventType,
     TriggerReasonEnumType as TriggerReasonType,
     ChargingStateEnumType as ChargingStateType,
 )
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station, finish_manual_action
+from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station
 from utils import station_url
 from trigger import send_call
 from reusable_states.ev_connected_pre_session import ev_connected_pre_session
+from reusable_states.energy_transfer_started import energy_transfer_started
 
 logging.basicConfig(level=logging.INFO)
 
@@ -70,7 +92,6 @@ VALID_ID_TOKEN = os.environ['VALID_ID_TOKEN']
 VALID_ID_TOKEN_TYPE = os.environ['VALID_ID_TOKEN_TYPE']
 EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
 CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 
 
 @pytest.mark.asyncio
@@ -92,51 +113,39 @@ async def test_tc_f_01():
     cp = TziChargePoint(cp_id, ws)
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # Before: State is EVConnectedPreSession. Its CablePluggedIn event starts the transaction (TxStartPoint
+    # "EVConnected,Authorized", E01.FR.02), which is not authorized yet.
+    transaction_id = await ev_connected_pre_session(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID)
 
-    await cp.send_status_notification(1, ConnectorStatusEnumType.available, evse_id=EVSE_ID)
-
-    # Before: EVConnectedPreSession
-    transaction_id = generate_transaction_id()
-    await ev_connected_pre_session(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                                   transaction_id=transaction_id)
-
-    # Configure handler to include transactionId in response (spec: transactionId = <Generated>)
+    # Manual Action: Trigger the CSMS to request the Charging Station to start a transaction.
+    # 1. The CSMS sends a RequestStartTransactionRequest
+    # 2. The Test System responds with a RequestStartTransactionResponse with status Accepted, transactionId
+    #    <Generated transactionId>: the transaction that was created but not authorized yet (F01.FR.13)
     cp._request_start_transaction_response_transaction_id = transaction_id
-
-    # Step 1-2: Trigger CSMS to send RequestStartTransactionRequest
-    async def trigger_remote_start():
-        await asyncio.sleep(1)
-        await send_call(BASIC_AUTH_CP, "RequestStartTransaction", {
+    await cp.wait_for_request(cp._received_request_start_transaction, send_call(
+        BASIC_AUTH_CP, "RequestStartTransaction", {
             "idToken": {"idToken": VALID_ID_TOKEN, "type": VALID_ID_TOKEN_TYPE},
             "remoteStartId": 1,
             "evseId": EVSE_ID,
-        })
+        }))
 
-    trigger_task = asyncio.create_task(trigger_remote_start())
-
-    await asyncio.wait_for(
-        cp._received_request_start_transaction.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-
-    # Validate Step 1: RequestStartTransactionRequest content
-    assert cp._request_start_transaction_data is not None
     req_data = cp._request_start_transaction_data
+    assert req_data is not None
+    # Tool validation step 1: idToken.idToken <Configured valid_idtoken_idtoken>, idToken.type <Configured
+    # valid_idtoken_type>
     id_token = req_data['id_token']
-    if isinstance(id_token, dict):
-        assert id_token.get('id_token') == VALID_ID_TOKEN, \
-            f"Expected idToken={VALID_ID_TOKEN}, got {id_token.get('id_token')}"
-        assert id_token.get('type') == VALID_ID_TOKEN_TYPE, \
-            f"Expected idToken.type={VALID_ID_TOKEN_TYPE}, got {id_token.get('type')}"
+    assert id_token.get('id_token') == VALID_ID_TOKEN, \
+        f"Expected idToken={VALID_ID_TOKEN}, got {id_token.get('id_token')}"
+    assert id_token.get('type') == VALID_ID_TOKEN_TYPE, \
+        f"Expected idToken.type={VALID_ID_TOKEN_TYPE}, got {id_token.get('type')}"
 
     remote_start_id = req_data['remote_start_id']
     assert remote_start_id is not None
 
-    # Step 3-4: CS sends TransactionEventRequest (Updated, RemoteStart)
+    # 3. The Test System sends a TransactionEventRequest with triggerReason RemoteStart, transactionInfo.remoteStartId
+    #    <By CSMS provided remoteStartID>, eventType Updated. Following the specification, it carries the idToken of the
+    #    RequestStartTransactionRequest (F01.FR.04), whose authorization the CSMS checks (F01.FR.02, F01.FR.03).
+    # 4. The CSMS responds with a TransactionEventResponse.
     event = TransactionEvent(
         event_type=TransactionEventType.updated,
         timestamp=now_iso(),
@@ -147,6 +156,7 @@ async def test_tc_f_01():
             'remote_start_id': remote_start_id,
             'charging_state': ChargingStateType.ev_connected,
         },
+        id_token=id_token,
         evse={
             'id': EVSE_ID,
             'connector_id': CONNECTOR_ID,
@@ -155,25 +165,8 @@ async def test_tc_f_01():
     event_response = await cp.send_transaction_event_request(event)
     assert event_response is not None
 
-    # Step 5: Execute Reusable State EnergyTransferStarted (Authorized, _EVConnected=true)
-    # Part 2 only since EV is already connected
-    charging_event = TransactionEvent(
-        event_type=TransactionEventType.updated,
-        timestamp=now_iso(),
-        trigger_reason=TriggerReasonType.charging_state_changed,
-        seq_no=cp.next_seq_no(),
-        transaction_info={
-            'transaction_id': transaction_id,
-            'charging_state': ChargingStateType.charging,
-        },
-        evse={
-            'id': EVSE_ID,
-            'connector_id': CONNECTOR_ID,
-        },
-    )
-    charging_response = await cp.send_transaction_event_request(charging_event)
-    assert charging_response is not None
+    # 5. Execute Reusable State EnergyTransferStarted (State is Authorized and EVConnected = true): only its part 2
+    await energy_transfer_started(cp, transaction_id, evse_id=EVSE_ID, connector_id=CONNECTOR_ID, ev_connected=True)
 
-    logging.info("TC_F_01 completed successfully")
     await cp.stop_when_quiet(start_task)
     await ws.close()

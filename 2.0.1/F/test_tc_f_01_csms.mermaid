@@ -1,23 +1,20 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_F_01_CSMS
-    Note over CS,CSMS: Remote start transaction - Cable plugin first
+    Note over CS,CSMS: TC_F_01 - Remote start transaction - Cable plugin first
+    Note over CS,CSMS: Use case: F01 | Requirements: N/a
+    Note over CS,CSMS: Before: Reusable State EVConnectedPreSession, which starts the transaction
 
-    Note over CS,CSMS: Reusable State: EVConnectedPreSession
-
-    Note over CSMS: Manual Action: Trigger the CSMS to request<br/>the Charging Station to start a transaction.
-
+    Note over CSMS: Manual Action (trigger API: call/RequestStartTransaction)
     CSMS->>CS: 1. RequestStartTransactionRequest
-    Note left of CSMS: idToken.idToken = <Configured valid_idtoken_idtoken><br/>idToken.type = <Configured valid_idtoken_type>
+    Note over CS,CSMS: Validation: idToken.idToken VALID_ID_TOKEN, idToken.type VALID_ID_TOKEN_TYPE
+    CS-->>CSMS: 2. RequestStartTransactionResponse [status=Accepted, transactionId=that of the Before state (F01.FR.13)]
 
-    CS-->>CSMS: 2. RequestStartTransactionResponse
-    Note right of CS: status = Accepted<br/>transactionId = <Generated transactionId>
-
-    CS->>CSMS: 3. TransactionEventRequest
-    Note right of CS: triggerReason = RemoteStart<br/>transactionInfo.remoteStartId = <CSMS provided remoteStartId><br/>eventType = Updated
-
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Updated, triggerReason=RemoteStart, remoteStartId=that of step 1, idToken=that of step 1, chargingState=EVConnected]
+    Note over CS,CSMS: Following the specification: the idToken of step 1, which the station SHALL use (F01.FR.04)
     CSMS-->>CS: 4. TransactionEventResponse
 
-    Note over CS,CSMS: 5. Execute Reusable State EnergyTransferStarted<br/>(State is Authorized and _EVConnected = true)
+    Note over CS,CSMS: 5. Reusable State EnergyTransferStarted, part 2 (State is Authorized, EVConnected is true)
+    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=Charging]
+    CSMS-->>CS: TransactionEventResponse

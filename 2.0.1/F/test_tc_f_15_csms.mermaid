@@ -1,17 +1,14 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_F_15_CSMS
-    Note over CS,CSMS: Trigger message - LogStatusNotification - Idle
+    Note over CS,CSMS: TC_F_15 - Trigger message - LogStatusNotification - Idle
+    Note over CS,CSMS: Use case: F06 | Requirements: F06.FR.01
+    Note over CS,CSMS: Before: N/a
 
+    Note over CSMS: The test asks the CSMS for this request (trigger API: call/TriggerMessage)
     CSMS->>CS: 1. TriggerMessageRequest
-    Note left of CSMS: requestedMessage = LogStatusNotification
-
-    CS-->>CSMS: 2. TriggerMessageResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. LogStatusNotificationRequest
-    Note right of CS: status = Idle
-
+    Note over CS,CSMS: Validation: requestedMessage LogStatusNotification
+    CS-->>CSMS: 2. TriggerMessageResponse [status=Accepted]
+    CS->>CSMS: 3. LogStatusNotificationRequest [status=Idle]
     CSMS-->>CS: 4. LogStatusNotificationResponse

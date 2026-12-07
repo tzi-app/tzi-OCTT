@@ -1,21 +1,27 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_F_03_CSMS
-    Note over CS,CSMS: Remote start transaction - Remote start first<br/>AuthorizeRemoteStart is false
+    Note over CS,CSMS: TC_F_03 - Remote start transaction - Remote start first - AuthorizeRemoteStart is false
+    Note over CS,CSMS: Use case: F02 | Requirements: F02.FR.01, F01.FR.02
+    Note over CS,CSMS: Before: N/a
 
-    Note over CSMS: Manual Action: Trigger the CSMS to request<br/>the Charging Station to start a transaction.
-
+    Note over CSMS: Manual Action (trigger API: call/RequestStartTransaction)
     CSMS->>CS: 1. RequestStartTransactionRequest
-    Note left of CSMS: idToken.idToken = <Configured valid_idtoken_idtoken><br/>idToken.type = <Configured valid_idtoken_type>
+    Note over CS,CSMS: Validation: idToken.idToken VALID_ID_TOKEN, idToken.type VALID_ID_TOKEN_TYPE
+    CS-->>CSMS: 2. RequestStartTransactionResponse [status=Accepted, transactionId omitted]
 
-    CS-->>CSMS: 2. RequestStartTransactionResponse
-    Note right of CS: status = Accepted<br/>transactionId is omitted
-
-    CS->>CSMS: 3. TransactionEventRequest
-    Note right of CS: triggerReason = RemoteStart<br/>transactionInfo.remoteStartId = <By OCTT generated remoteStartID><br/>eventType = Started
-
+    Note over CS,CSMS: No AuthorizeRequest: AuthorizeRemoteStart is false (F01.FR.02)
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Started, triggerReason=RemoteStart, remoteStartId=that of step 1, chargingState=Idle, idToken=VALID_ID_TOKEN]
+    Note over CS,CSMS: Following the specification: the remoteStartId of step 1 (F02.FR.01, F02.FR.21), and chargingState Idle, no EV is connected yet (E01.FR.18)
     CSMS-->>CS: 4. TransactionEventResponse
 
-    Note over CS,CSMS: 5. Execute Reusable State EnergyTransferStarted<br/>(State is Authorized and _EVConnected = false)
+    Note over CS,CSMS: 5. Reusable State EnergyTransferStarted, parts 1 and 2 (State is Authorized, EVConnected is false)
+    CS->>CSMS: StatusNotificationRequest [connectorStatus=Occupied, evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID]
+    CSMS-->>CS: StatusNotificationResponse
+    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Occupied, component=Connector, variable=AvailabilityState]
+    CSMS-->>CS: NotifyEventResponse
+    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=CablePluggedIn, chargingState=EVConnected]
+    CSMS-->>CS: TransactionEventResponse
+    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=Charging]
+    CSMS-->>CS: TransactionEventResponse
