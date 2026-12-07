@@ -21,9 +21,9 @@ Steps 2–7 are changes in your CSMS. Their default values are in `pytest.ini`; 
 them in step 8.
 
 Each step ends with a check: a command, and what it prints when the step is done. The checks of steps 3–7 run tests,
-so if your CSMS is not at the default addresses, set them first (step 8). [csms_setup.yaml](csms_setup.yaml) has the
-requirements of these steps as data, and [trigger_api.openapi.yaml](trigger_api.openapi.yaml) the trigger API of step
-7 as an OpenAPI document.
+so if your CSMS is not at the default addresses, set them first (step 8).
+[docs/csms_setup.yaml](docs/csms_setup.yaml) has the requirements of these steps as data, and
+[docs/trigger_api.openapi.yaml](docs/trigger_api.openapi.yaml) the trigger API of step 7 as an OpenAPI document.
 
 ---
 
@@ -282,8 +282,8 @@ the CSMS side of those exchanges, and the tests fail.
   asks, answer with an error status (4xx or 5xx) and the reason: the test then fails at once, instead of waiting for a
   request that does not come.
 
-[trigger_api.openapi.yaml](trigger_api.openapi.yaml) has these endpoints as an OpenAPI 3.1 document, with a JSON
-schema for each request body, and the experimental OCPP 2.1 endpoints as well.
+[docs/trigger_api.openapi.yaml](docs/trigger_api.openapi.yaml) has these endpoints as an OpenAPI 3.1 document, with
+a JSON schema for each request body, and the experimental OCPP 2.1 endpoints as well.
 
 ### OCPP 2.0.1: `/api/octt/2.0.1/{stationId}/…`
 
@@ -431,7 +431,7 @@ For any failure, run the test alone with `--log-messages` and compare the messag
 ## Reference: all settings
 
 Defaults are from `pytest.ini`. Override any of them with an environment variable of the same name.
-[csms_setup.yaml](csms_setup.yaml) lists the ones that your CSMS has to match.
+[docs/csms_setup.yaml](docs/csms_setup.yaml) lists the ones that your CSMS has to match.
 
 ### Connection
 

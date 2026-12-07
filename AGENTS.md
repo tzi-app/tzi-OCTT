@@ -29,8 +29,8 @@ Someone wants their CSMS to pass the tests, or to know where it fails.
 | File | What it has |
 |---|---|
 | `CSMS_SETUP.md` | The setup in ten steps, each with a check. Start here |
-| `csms_setup.yaml` | The same requirements as data: addresses, TLS, stations, ID tokens, tariffs, ISO 15118 trust |
-| `trigger_api.openapi.yaml` | The trigger API: the HTTP endpoints through which the tests make the CSMS send its own requests |
+| `docs/csms_setup.yaml` | The same requirements as data: addresses, TLS, stations, ID tokens, tariffs, ISO 15118 trust |
+| `docs/trigger_api.openapi.yaml` | The trigger API: the HTTP endpoints through which the tests make the CSMS send its own requests |
 | `DEBUGGING.md` | Reading the OCPP messages of a failing test |
 | `2.1/OPEN_QUESTIONS.md` | OCPP 2.1, which `CSMS_SETUP.md` does not cover yet: the choices the tests make, and the settings they added (part 3) |
 | `adapters/citrineos/` | A run against CitrineOS, which has no trigger API: `bridge.py` serves it through CitrineOS's operator API, and `provision.py` loads the test data. Its README says why each failing test fails |
@@ -38,8 +38,8 @@ Someone wants their CSMS to pass the tests, or to know where it fails.
 ### How to work
 
 1. Do the steps of `CSMS_SETUP.md` in order. Run each step's check, and go on when it prints what the step says.
-2. The trigger API (step 7) is the largest part. Build it from `trigger_api.openapi.yaml`. A CSMS with an operator API
-   can also serve it from a separate bridge, as `adapters/citrineos/bridge.py` does.
+2. The trigger API (step 7) is the largest part. Build it from `docs/trigger_api.openapi.yaml`. A CSMS with an operator
+   API can also serve it from a separate bridge, as `adapters/citrineos/bridge.py` does.
 3. Run one block at a time, then whole suites (step 9).
 4. For a failure, run the test alone with `--log-messages` and compare the messages with the test's docstring, which
    also lists the OCPP requirements it checks. The option writes to the terminal, so without one, run pytest under
@@ -65,9 +65,9 @@ a feature the CSMS lacks, a bug in it, or a test that you think is wrong.
   `adapters/`; the docs outside it only point there. Describe a test fix by the OCPP rule it follows.
 - **Commit samples, not the tools that make them.** The EV requests in `certs/ev_certificate_requests.json` are such
   samples. `generate_certs.sh` and `generate_contract_certs.sh` are there for users who need certificates of their own.
-- **Keep the descriptions in step.** A trigger API change goes into `trigger_api.openapi.yaml`, step 7 of
+- **Keep the descriptions in step.** A trigger API change goes into `docs/trigger_api.openapi.yaml`, step 7 of
   `CSMS_SETUP.md` (part 2 of `2.1/OPEN_QUESTIONS.md` for 2.1), and the simulators. A new or changed setting goes into
-  `pytest.ini`, the settings reference of `CSMS_SETUP.md`, and `csms_setup.yaml` if the CSMS has to match it.
+  `pytest.ini`, the settings reference of `CSMS_SETUP.md`, and `docs/csms_setup.yaml` if the CSMS has to match it.
 - **Commit messages** name the test case or the area, then the change, then the OCPP requirement:
   `TC_A_19: boot with the serial number of the renewed certificate (B01.FR.11)`. No AI attribution lines in commits or
   pull requests.

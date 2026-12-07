@@ -44,6 +44,9 @@ Based on:
 │   └── trigger.py                # Trigger API client
 ├── adapters/                     # Example runs against open-source CSMSs, each with a trigger API bridge
 ├── certs/                        # Test certificates and keys (see certs/README.md)
+├── docs/
+│   ├── csms_setup.yaml           # What a CSMS needs for the tests, as data
+│   └── trigger_api.openapi.yaml  # The trigger API as an OpenAPI 3.1 document
 ├── tzi_charge_point.py           # Mock charge point (2.0.1)
 ├── utils.py                      # Shared helpers (TLS, auth, ids, timestamps, schemas)
 ├── contract_pki.py               # ISO 15118 test certificate chain helpers
@@ -53,11 +56,9 @@ Based on:
 ├── generate_contract_certs.sh    # Regenerates the ISO 15118 certificate chain
 ├── AGENTS.md                     # Instructions for AI coding agents
 ├── CSMS_SETUP.md                 # Setup guide: testing your CSMS
-├── csms_setup.yaml               # What a CSMS needs for the tests, as data
 ├── DEBUGGING.md                  # Debugging OCPP traffic with --log-messages
 ├── pytest.ini                    # Test settings (defaults) and pytest options
-├── requirements.txt              # Python dependencies
-└── trigger_api.openapi.yaml      # The trigger API as an OpenAPI 3.1 document
+└── requirements.txt              # Python dependencies
 ```
 
 ## Implemented Coverage
@@ -131,7 +132,7 @@ One of them, TC_Q_102, is skipped: the 2026-09 errata removed the test case.
 ## Testing your CSMS
 
 The [setup guide](CSMS_SETUP.md) walks through each step, with a check for each, and
-[csms_setup.yaml](csms_setup.yaml) has the same requirements as data. In short, your CSMS needs:
+[docs/csms_setup.yaml](docs/csms_setup.yaml) has the same requirements as data. In short, your CSMS needs:
 
 1. **TLS on its WebSocket endpoint.** Security profiles 2 and 3 connect over `wss://`, and by default profile 1 too,
    which can also have a `ws://` address of its own (`CSMS_ADDRESS_SP1`). The CSMS needs an EC and an RSA server
@@ -190,9 +191,9 @@ answers with HTTP 200 and a JSON body.
 
 Step 7 of the setup guide has [the full contract](CSMS_SETUP.md#step-7--implement-the-trigger-api): every
 action, and the body and behavior of each control endpoint. tzi-csms, for example, provides the API when it is built
-with `--features octt-triggers`. [trigger_api.openapi.yaml](trigger_api.openapi.yaml) has the same contract as an
-OpenAPI 3.1 document, with the OCPP 2.1 endpoints as well. The setup guide does not cover those yet; part 2 of
-[2.1/OPEN_QUESTIONS.md](2.1/OPEN_QUESTIONS.md) explains them, and they may still change.
+with `--features octt-triggers`. [docs/trigger_api.openapi.yaml](docs/trigger_api.openapi.yaml) has the same
+contract as an OpenAPI 3.1 document, with the OCPP 2.1 endpoints as well. The setup guide does not cover those yet;
+part 2 of [2.1/OPEN_QUESTIONS.md](2.1/OPEN_QUESTIONS.md) explains them, and they may still change.
 
 ## OCPP 2.1 Support (Experimental)
 
@@ -212,8 +213,8 @@ There is no complete list yet of what a CSMS needs for the 2.1 tests. The starti
    (profile 3). The Basic Auth password is `test1234test1234`.
 3. **The trigger API under `/api/octt/2.1/…`.** It follows the conventions of the 2.0.1 API. The tests send 49
    actions through `call/{Action}`, 13 of which are new in OCPP 2.1, and use the control endpoints.
-   [trigger_api.openapi.yaml](trigger_api.openapi.yaml) and part 2 of [2.1/OPEN_QUESTIONS.md](2.1/OPEN_QUESTIONS.md)
-   have the contract, and `2.1/trigger.py` is the client.
+   [docs/trigger_api.openapi.yaml](docs/trigger_api.openapi.yaml) and part 2 of
+   [2.1/OPEN_QUESTIONS.md](2.1/OPEN_QUESTIONS.md) have the contract, and `2.1/trigger.py` is the client.
 4. **The settings in `pytest.ini`.** Part 3 of 2.1/OPEN_QUESTIONS.md lists the ones that the 2.1 tests added, such
    as the prepaid cards, the VAT numbers and the QR code payment settings.
 

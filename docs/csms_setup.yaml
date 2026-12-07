@@ -1,6 +1,6 @@
 # What a CSMS needs for the tzi-OCTT tests, as data: addresses, TLS, stations, ID tokens, tariffs, ISO 15118 trust,
 # and the values the CSMS has to match. CSMS_SETUP.md describes each item in the step that `step` names, and
-# trigger_api.openapi.yaml describes the trigger API.
+# trigger_api.openapi.yaml, next to this file, describes the trigger API. Paths are relative to the repository root.
 #
 # Each value is the default of the setting that `settings` names for it. pytest.ini holds every default, and an
 # environment variable of the same name overrides it, so provision the values that the tests will use. Settings that
