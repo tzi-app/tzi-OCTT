@@ -1,25 +1,64 @@
 """
-TC_E_16 - Stop transaction options - Deauthorized - Invalid idToken
-Use case: E06(S3) | Requirements: E06.FR.04, E01.FR.11, E01.FR.12
-E06.FR.04: See use case E05 - Start Transaction - Id not Accepted,
-    Precondition: TxStopPoint contains: Authorized AND CSMS returns a non-valid idTokenInfo in a TransactionEventResponse
-E01.FR.11: The CSMS SHALL verify the validity of the identifier in TransactionEventRequest.
-    Precondition: E01.FR.10
-E01.FR.12: The CSMS SHALL send a TransactionEventResponse that includes in idTokenInfo an authorization status value and the groupIdToken if one exists for the idToken.
-    Precondition: E01.FR.11
-System under test: CSMS
+Test case name      Stop transaction options - Deauthorized - Invalid idToken
+Test case Id        TC_E_16_CSMS
+Use case Id(s)      E06(S3)
+Requirement(s)      E06.FR.04,E01.FR.11,E01.FR.12
+System under test   CSMS
 
-Purpose: Verify the CSMS handles a Charging Station that stops a transaction when the transaction
-gets deauthorized via idTokenInfo.status=Invalid/Unknown in TransactionEventResponse.
+Requirement Details:
+    E06.FR.04: See use case E05 - Start Transaction - Id not Accepted,
+        Precondition: TxStopPoint contains: Authorized AND CSMS returns a non-valid idTokenInfo in a TransactionEventResponse
+    E01.FR.11: The CSMS SHALL verify the validity of the identifier in TransactionEventRequest.
+        Precondition: E01.FR.10
+    E01.FR.12: The CSMS SHALL send a TransactionEventResponse that includes in idTokenInfo an authorization status value and the groupIdToken if one exists for the idToken.
+        Precondition: E01.FR.11
 
-Configuration:
-    CSMS_ADDRESS        - WebSocket URL of the CSMS
-    BASIC_AUTH_CP       - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD - Charge Point password
-    INVALID_ID_TOKEN    - Invalid idToken value (CSMS should return Invalid/Unknown)
-    INVALID_ID_TOKEN_TYPE - Invalid idToken type
-    CONFIGURED_EVSE_ID  - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID - Connector id (default 1)
+Description         OCPP 2.x.x has a flexible transaction mechanism that allows the transaction start and stop points to
+                    be configured differently. This test covers one of the start options.
+Purpose             To verify if the CSMS is able to handle a Charging Station that stops a transaction when the
+                    transaction gets deauthorized by the status from the idTokenInfo at a TransactionEventResponse
+                    message and it has been configured to do so.
+Prerequisite(s)     N/a
+
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
+
+Main (Test scenario)
+1. The Test System sends a TransactionEventRequest With triggerReason is Authorized idToken.idToken <Configured
+   invalid_idtoken_idtoken> idToken.type <Configured invalid_idtoken_type> eventType is Started
+2. The CSMS responds with a TransactionEventResponse
+3. The Test System sends a TransactionEventRequest With eventType Ended triggerReason Deauthorized
+   transactionInfo.stoppedReason DeAuthorized
+4. The CSMS responds with a TransactionEventResponse
+
+Tool validations
+* Step 2:
+Message: TransactionEventResponse
+- idTokenInfo.status must be Invalid or Unknown+
+
+Post scenario validations:
+N/a
+
+--- Not part of the official test case ---
+
+Following the specification: the TransactionEventRequest of step 1 also carries transactionInfo.chargingState Idle (no
+EV is connected): a TransactionEventRequest with eventType Started always has a chargingState, "because the state goes
+from non-existent to a value" (E01.FR.18, E02.FR.13 and the clarification of chargingState in Part 2 E, 1.5).
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS             - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1         - the address of the station's security profile (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT              - the CA certificate that verifies the CSMS's server certificate, at a wss:// address
+                               (default certs/ca.pem)
+    CP201_SP1                - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD   - the station's Basic Auth password (default test1234test1234)
+    INVALID_ID_TOKEN         - <Configured invalid_idtoken_idtoken>: the idToken of step 1, which the CSMS answers
+                               Invalid or Unknown (default AABBCC02)
+    INVALID_ID_TOKEN_TYPE    - <Configured invalid_idtoken_type> (default ISO14443)
+    CONFIGURED_EVSE_ID       - the EVSE of the transaction (step 1) (default 1)
+    CONFIGURED_CONNECTOR_ID  - the connector of the transaction (step 1) (default 1)
 """
 import asyncio
 import os
@@ -31,6 +70,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ocpp.v201.call import TransactionEvent
 from ocpp.v201.enums import (
+    ChargingStateEnumType as ChargingStateType,
     TransactionEventEnumType as TransactionEventType,
     TriggerReasonEnumType as TriggerReasonType,
     ReasonEnumType as StoppedReasonType,
@@ -67,17 +107,19 @@ async def test_tc_e_16(connection):
     cp = TziChargePoint(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
+    # 1. The Test System sends a TransactionEventRequest With triggerReason Authorized, idToken.idToken <Configured
+    #    invalid_idtoken_idtoken>, idToken.type <Configured invalid_idtoken_type>, eventType Started; chargingState
+    #    Idle, since a Started event always has a chargingState (E01.FR.18) and no EV is connected
+    # 2. The CSMS responds with a TransactionEventResponse
     transaction_id = generate_transaction_id()
-
-    # Step 1-2: TransactionEvent Started with invalid idToken
-    # CSMS must respond with idTokenInfo.status = Invalid or Unknown
-    started_event = TransactionEvent(
+    started_response = await cp.send_transaction_event_request(TransactionEvent(
         event_type=TransactionEventType.started,
         timestamp=now_iso(),
         trigger_reason=TriggerReasonType.authorized,
         seq_no=cp.next_seq_no(),
         transaction_info={
             'transaction_id': transaction_id,
+            'charging_state': ChargingStateType.idle,
         },
         id_token={
             'id_token': INVALID_ID_TOKEN,
@@ -87,17 +129,21 @@ async def test_tc_e_16(connection):
             'id': EVSE_ID,
             'connector_id': CONNECTOR_ID,
         },
-    )
-    started_response = await cp.send_transaction_event_request(started_event)
-    assert started_response is not None
-    assert started_response.id_token_info is not None
+    ))
+    assert started_response is not None, "No TransactionEventResponse"
+    # Tool validation step 2: idTokenInfo.status must be Invalid or Unknown
+    assert started_response.id_token_info is not None, \
+        "TransactionEventResponse has no idTokenInfo, which is required when the request has an idToken (E01.FR.12)"
     assert started_response.id_token_info.status in (
         AuthorizationStatusType.invalid,
         AuthorizationStatusType.unknown,
-    )
+    ), f"Expected TransactionEventResponse.idTokenInfo.status Invalid or Unknown, got " \
+       f"{started_response.id_token_info.status}"
 
-    # Step 3-4: TransactionEvent Ended / Deauthorized / DeAuthorized
-    end_event = TransactionEvent(
+    # 3. The Test System sends a TransactionEventRequest With eventType Ended, triggerReason Deauthorized and
+    #    transactionInfo.stoppedReason DeAuthorized
+    # 4. The CSMS responds with a TransactionEventResponse
+    end_response = await cp.send_transaction_event_request(TransactionEvent(
         event_type=TransactionEventType.ended,
         timestamp=now_iso(),
         trigger_reason=TriggerReasonType.deauthorized,
@@ -106,8 +152,7 @@ async def test_tc_e_16(connection):
             'transaction_id': transaction_id,
             'stopped_reason': StoppedReasonType.de_authorized,
         },
-    )
-    end_response = await cp.send_transaction_event_request(end_event)
-    assert end_response is not None
+    ))
+    assert end_response is not None, "No TransactionEventResponse"
 
     await cp.stop_when_quiet(start_task)

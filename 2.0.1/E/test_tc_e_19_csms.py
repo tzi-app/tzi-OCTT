@@ -1,23 +1,60 @@
 """
-TC_E_19 - Stop transaction options - ParkingBayUnoccupied
-Use case: E06(S1) | Requirement: E06.FR.01
-E06.FR.01: The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
-    Precondition: TxStopPoint contains: ParkingBayOccupancy AND Parking Bay Detector no longer detects the "EV"
-System under test: CSMS
+Test case name      Stop transaction options - ParkingBayUnoccupied
+Test case Id        TC_E_19_CSMS
+Use case Id(s)      E06(S1)
+Requirement(s)      E06.FR.01
+System under test   CSMS
 
-Purpose: Verify the CSMS handles a Charging Station that stops a transaction when the EV left
-the parking bay (TxStopPoint = ParkingBayOccupancy).
+Requirement Details:
+    E06.FR.01: The Charging Station SHALL stop the transaction and send a TransactionEventRequest (eventType = Ended) to the CSMS.
+        Precondition: TxStopPoint contains: ParkingBayOccupancy AND Parking Bay Detector no longer detects the "EV"
 
-Before: Reusable State EVDisconnected
+Description         OCPP 2.x.x has a flexible transaction mechanism that allows the transaction start and stop points to
+                    be configured differently. This test covers one of the stop options.
+Purpose             To verify if the CSMS is able to handle a Charging Station that stops a transaction when the EV left
+                    the parking bay.
+Prerequisite(s)     N/a
 
-Configuration:
-    CSMS_ADDRESS     - WebSocket URL of the CSMS
-    BASIC_AUTH_CP    - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD - Charge Point password
-    VALID_ID_TOKEN   - Valid idToken value
-    VALID_ID_TOKEN_TYPE - Valid idToken type
-    CONFIGURED_EVSE_ID   - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID - Connector id (default 1)
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     State is EVDisconnected
+
+Main (Test scenario)
+1. The Test System sends a TransactionEventRequest With triggerReason is EVDeparted transactionInfo.stoppedReason is
+   Local eventType is Ended
+2. The CSMS responds with a TransactionEventResponse
+
+Tool validations
+N/a
+
+Post scenario validations:
+N/a
+
+--- Not part of the official test case ---
+
+Following the specification: the Reusable State EVDisconnected ends the transaction (its step 3: eventType Ended,
+stoppedReason EVDisconnected), after which step 1 would end it a second time. With TxStopPoint ParkingBayOccupancy the
+transaction does not end when the EV is disconnected, but when the EV leaves the parking bay (E06.FR.01; Figure 54,
+Transaction locally stopped by IdToken: "else TxStopPoint = ParkingBayOccupancy: TransactionEventRequest(eventType =
+Updated, ..., triggerReason = EVCommunicationLost)", then "eventType = Ended, ..., triggerReason = EVDeparted,
+stoppedReason = Local"). The test performs EVDisconnected with its step 3 as eventType Updated, triggerReason
+EVCommunicationLost and transactionInfo.chargingState Idle, without stoppedReason, and step 1 ends the transaction.
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS             - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1         - the address of the station's security profile (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT              - the CA certificate that verifies the CSMS's server certificate, at a wss:// address
+                               (default certs/ca.pem)
+    CP201_SP1                - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD   - the station's Basic Auth password (default test1234test1234)
+    VALID_ID_TOKEN           - <Configured valid_idtoken_idtoken>: the idToken of Authorized and StopAuthorized, which
+                               the CSMS accepts (default AABBCC01)
+    VALID_ID_TOKEN_TYPE      - <Configured valid_idtoken_type> (default ISO14443)
+    CONFIGURED_EVSE_ID       - <Configured evseId>: the EVSE of the transaction (default 1)
+    CONFIGURED_CONNECTOR_ID  - <Configured connectorId>: the connector of the transaction, which EVDisconnected reports
+                               Available (default 1)
+    TRANSACTION_DURATION     - <Configured Transaction Duration>, which StopAuthorized waits, in seconds (default 5)
 """
 import asyncio
 import os
@@ -28,11 +65,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ocpp.v201.call import TransactionEvent
-from ocpp.v201.datatypes import ComponentType, VariableType, EventDataType
 from ocpp.v201.enums import (
     ConnectorStatusEnumType as ConnectorStatusType,
-    EventTriggerEnumType as EventTriggerType,
-    EventNotificationEnumType as EventNotificationType,
     TransactionEventEnumType as TransactionEventType,
     TriggerReasonEnumType as TriggerReasonType,
     ChargingStateEnumType as ChargingStateType,
@@ -40,7 +74,7 @@ from ocpp.v201.enums import (
 )
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso
+from utils import get_basic_auth_headers, now_iso
 from reusable_states.authorized import authorized
 from reusable_states.energy_transfer_started import energy_transfer_started
 from reusable_states.stop_authorized import stop_authorized
@@ -69,39 +103,25 @@ async def test_tc_e_19(connection):
     cp = TziChargePoint(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
-    transaction_id = generate_transaction_id()
-
-    # Before: EVDisconnected
-    # Build up through Authorized → EnergyTransferStarted → StopAuthorized → EVConnectedPostSession
-    await authorized(cp, id_token_id=VALID_ID_TOKEN, id_token_type=VALID_ID_TOKEN_TYPE,
-                     transaction_id=transaction_id, evse_id=EVSE_ID, connector_id=CONNECTOR_ID)
+    # Before: State is EVDisconnected (EVDisconnected executes EVConnectedPostSession first, which executes
+    # StopAuthorized, which executes EnergyTransferStarted, which executes Authorized)
+    transaction_id = await authorized(cp, id_token_id=VALID_ID_TOKEN, id_token_type=VALID_ID_TOKEN_TYPE,
+                                      evse_id=EVSE_ID, connector_id=CONNECTOR_ID)
     await energy_transfer_started(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
                                   transaction_id=transaction_id)
     await stop_authorized(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
-                           transaction_id=transaction_id)
+                           transaction_id=transaction_id,
+                           id_token_id=VALID_ID_TOKEN, id_token_type=VALID_ID_TOKEN_TYPE)
     await ev_connected_post_session(cp, evse_id=EVSE_ID, connector_id=CONNECTOR_ID,
                                     transaction_id=transaction_id)
 
-    # EVDisconnected state (without ending the transaction, since TxStopPoint=ParkingBayOccupancy)
-    # The transaction ends on EVDeparted (parking bay), not on EVDisconnected.
-    status_response = await cp.send_status_notification(
-        connector_id=CONNECTOR_ID, status=ConnectorStatusType.available
-    )
-    assert status_response is not None
-
-    event_data = [EventDataType(
-        trigger=EventTriggerType.delta,
-        actual_value='Available',
-        component=ComponentType(name='Connector'),
-        variable=VariableType(name='AvailabilityState'),
-        timestamp=now_iso(),
-        event_id=EVSE_ID,
-        event_notification_type=EventNotificationType.custom_monitor,
-    )]
-    notify_response = await cp.send_notify_event(data=event_data)
-    assert notify_response is not None
-
-    ev_comm_lost_event = TransactionEvent(
+    # EVDisconnected, steps 1-2: StatusNotificationRequest connectorStatus Available, NotifyEventRequest trigger Delta,
+    # actualValue Available, component.name Connector, variable.name AvailabilityState
+    await cp.send_connector_status(ConnectorStatusType.available, evse_id=EVSE_ID, connector_id=CONNECTOR_ID)
+    # EVDisconnected, steps 3-4, as the specification has them for TxStopPoint ParkingBayOccupancy (Figure 54): the
+    # disconnect does not end the transaction (eventType Updated, triggerReason EVCommunicationLost, chargingState Idle,
+    # no stoppedReason); leaving the parking bay ends it (step 1)
+    ev_comm_lost_response = await cp.send_transaction_event_request(TransactionEvent(
         event_type=TransactionEventType.updated,
         timestamp=now_iso(),
         trigger_reason=TriggerReasonType.ev_communication_lost,
@@ -110,12 +130,13 @@ async def test_tc_e_19(connection):
             'transaction_id': transaction_id,
             'charging_state': ChargingStateType.idle,
         },
-    )
-    ev_comm_lost_response = await cp.send_transaction_event_request(ev_comm_lost_event)
-    assert ev_comm_lost_response is not None
+    ))
+    assert ev_comm_lost_response is not None, "No TransactionEventResponse"
 
-    # Step 1-2: TransactionEvent Ended / EVDeparted / Local
-    end_event = TransactionEvent(
+    # 1. The Test System sends a TransactionEventRequest With triggerReason EVDeparted, transactionInfo.stoppedReason
+    #    Local, eventType Ended
+    # 2. The CSMS responds with a TransactionEventResponse
+    end_response = await cp.send_transaction_event_request(TransactionEvent(
         event_type=TransactionEventType.ended,
         timestamp=now_iso(),
         trigger_reason=TriggerReasonType.ev_departed,
@@ -124,8 +145,7 @@ async def test_tc_e_19(connection):
             'transaction_id': transaction_id,
             'stopped_reason': StoppedReasonType.local,
         },
-    )
-    end_response = await cp.send_transaction_event_request(end_event)
-    assert end_response is not None
+    ))
+    assert end_response is not None, "No TransactionEventResponse"
 
     await cp.stop_when_quiet(start_task)

@@ -1,21 +1,19 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
     Note over CS,CSMS: TC_E_26 - Disconnect cable on EV-side - Suspend transaction
-    Note over CS,CSMS: Use case: E10 | Requirement: E10.FR.01
-    Note over CS,CSMS: Before: Reusable State EnergyTransferSuspended
+    Note over CS,CSMS: Use case: E10 | Requirements: E10.FR.01
+    Note over CS,CSMS: Before: Reusable State EnergyTransferSuspended, after Authorized and EnergyTransferStarted (EnergyTransferSuspended waits TRANSACTION_DURATION seconds)
 
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=EVCommunicationLost, chargingState=Idle]
-    CSMS-->>CS: TransactionEventResponse
-
-    CS->>CSMS: StatusNotificationRequest [connectorStatus=Available]
-    CSMS-->>CS: StatusNotificationResponse
-    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
-    CSMS-->>CS: NotifyEventResponse
-
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=CablePluggedIn, chargingState=EVConnected]
-    CSMS-->>CS: TransactionEventResponse
-
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=Charging]
-    CSMS-->>CS: TransactionEventResponse
+    CS->>CSMS: 1. TransactionEventRequest [eventType=Updated, triggerReason=EVCommunicationLost, chargingState=Idle]
+    CSMS-->>CS: 2. TransactionEventResponse
+    CS->>CSMS: 3. StatusNotificationRequest [evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID, connectorStatus=Available]
+    CSMS-->>CS: 4. StatusNotificationResponse
+    CS->>CSMS: 3. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, component.evse.id=CONFIGURED_EVSE_ID, component.evse.connectorId=CONFIGURED_CONNECTOR_ID, variable.name=AvailabilityState]
+    CSMS-->>CS: 4. NotifyEventResponse
+    CS->>CSMS: 5. TransactionEventRequest [eventType=Updated, triggerReason=CablePluggedIn, chargingState=EVConnected, evse.id=CONFIGURED_EVSE_ID, evse.connectorId=CONFIGURED_CONNECTOR_ID]
+    Note over CS,CSMS: Following the specification: with the evse, as the first TransactionEventRequest after the EV is connected again (E01.FR.16)
+    CSMS-->>CS: 6. TransactionEventResponse
+    CS->>CSMS: 7. TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=Charging]
+    CSMS-->>CS: 8. TransactionEventResponse

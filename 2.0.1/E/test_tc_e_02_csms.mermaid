@@ -1,17 +1,18 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
     Note over CS,CSMS: TC_E_02 - Start transaction options - EnergyTransfer
-    Note over CS,CSMS: Use case: E01(S6) | Requirement: E01.FR.06
+    Note over CS,CSMS: Use case: E01(S6) | Requirements: E01.FR.06
+    Note over CS,CSMS: Before: N/a
 
-    CS->>CSMS: AuthorizeRequest [idToken.idToken=<valid_idtoken>, idToken.type=<valid_type>]
-    CSMS-->>CS: AuthorizeResponse [idTokenInfo.status=Accepted]
-
-    CS->>CSMS: StatusNotificationRequest [connectorStatus=Occupied]
-    CSMS-->>CS: StatusNotificationResponse
-    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Occupied, component.name=Connector, variable.name=AvailabilityState]
-    CSMS-->>CS: NotifyEventResponse
-
-    CS->>CSMS: TransactionEventRequest [eventType=Started, triggerReason=ChargingStateChanged, chargingState=Charging, idToken]
-    CSMS-->>CS: TransactionEventResponse [idTokenInfo.status=Accepted]
+    CS->>CSMS: 1. AuthorizeRequest [idToken.idToken=VALID_ID_TOKEN, idToken.type=VALID_ID_TOKEN_TYPE]
+    CSMS-->>CS: 2. AuthorizeResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted
+    CS->>CSMS: 3. StatusNotificationRequest [evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID, connectorStatus=Occupied]
+    CSMS-->>CS: 4. StatusNotificationResponse
+    CS->>CSMS: 3. NotifyEventRequest [trigger=Delta, actualValue=Occupied, component.name=Connector, variable.name=AvailabilityState]
+    CSMS-->>CS: 4. NotifyEventResponse
+    CS->>CSMS: 5. TransactionEventRequest [eventType=Started, triggerReason=ChargingStateChanged, idToken=VALID_ID_TOKEN (type VALID_ID_TOKEN_TYPE), evse.id=CONFIGURED_EVSE_ID, evse.connectorId=CONFIGURED_CONNECTOR_ID, chargingState=Charging]
+    CSMS-->>CS: 6. TransactionEventResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted

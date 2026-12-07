@@ -1,20 +1,22 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
     Note over CS,CSMS: TC_E_11 - Start transaction options - DataSigned
-    Note over CS,CSMS: Use case: E01(S4) | Requirement: E01.FR.04
+    Note over CS,CSMS: Use case: E01(S4) | Requirements: E01.FR.04
+    Note over CS,CSMS: Before: N/a
 
-    CS->>CSMS: AuthorizeRequest [idToken]
-    CSMS-->>CS: AuthorizeResponse [idTokenInfo.status=Accepted]
-
-    CS->>CSMS: StatusNotificationRequest [connectorStatus=Occupied]
-    CSMS-->>CS: StatusNotificationResponse
-    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Occupied]
-    CSMS-->>CS: NotifyEventResponse
-
-    CS->>CSMS: TransactionEventRequest [eventType=Started, triggerReason=SignedDataReceived, idToken, meterValue with signedMeterValue, chargingState=SuspendedEVSE]
-    CSMS-->>CS: TransactionEventResponse [idTokenInfo.status=Accepted]
-
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=Charging]
-    CSMS-->>CS: TransactionEventResponse
+    CS->>CSMS: 1. AuthorizeRequest [idToken.idToken=VALID_ID_TOKEN, idToken.type=VALID_ID_TOKEN_TYPE]
+    CSMS-->>CS: 2. AuthorizeResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted
+    CS->>CSMS: 3. StatusNotificationRequest [evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID, connectorStatus=Occupied]
+    CSMS-->>CS: 4. StatusNotificationResponse
+    CS->>CSMS: 3. NotifyEventRequest [trigger=Delta, actualValue=Occupied, component.name=Connector, variable.name=AvailabilityState]
+    CSMS-->>CS: 4. NotifyEventResponse
+    CS->>CSMS: 5. TransactionEventRequest [eventType=Started, triggerReason=SignedDataReceived, idToken=VALID_ID_TOKEN (type VALID_ID_TOKEN_TYPE), evse.id=CONFIGURED_EVSE_ID, evse.connectorId=CONFIGURED_CONNECTOR_ID, chargingState=SuspendedEVSE]
+    Note over CS,CSMS: 5. meterValue: sampledValue.value 0.0, context Transaction.Begin, signedMeterValue the reading signed by the meter (OCMF, ECDSA-secp256r1-SHA256, with its publicKey)
+    Note over CS,CSMS: Following the specification: chargingState SuspendedEVSE, as a Started event always has a chargingState (E01.FR.18)
+    CSMS-->>CS: 6. TransactionEventResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted
+    CS->>CSMS: 7. TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=Charging]
+    CSMS-->>CS: 8. TransactionEventResponse

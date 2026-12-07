@@ -1,17 +1,17 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: TC_E_33 - Check Transaction status - without transactionId - with message in queue
+    Note over CS,CSMS: TC_E_33 - Check Transaction status - Without transactionId - with message in queue
     Note over CS,CSMS: Use case: E14 | Requirements: E14.FR.06, E14.FR.07
-    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted, after Authorized
 
-    CS->>CS: Close WebSocket connection
-    Note over CS,CSMS: Wait <TRANSACTION_DURATION> seconds then reconnect
-    CS->>CSMS: WebSocket reconnect
-
-    CSMS->>CS: GetTransactionStatusRequest [transactionId=OMITTED]
-    CS-->>CSMS: GetTransactionStatusResponse [ongoingIndicator=OMITTED, messagesInQueue=true]
-
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, meterValues present, offline=true]
-    CSMS-->>CS: TransactionEventResponse
+    Note over CS,CSMS: 1. The station closes its WebSocket connection
+    Note over CS: While offline, the station queues the TransactionEventRequest of step 5
+    Note over CS,CSMS: 2. After TRANSACTION_DURATION seconds the station connects again
+    Note over CS,CSMS: The test asks the CSMS for this request (trigger API: call/GetTransactionStatus, without transactionId)
+    CSMS->>CS: 3. GetTransactionStatusRequest
+    Note over CS,CSMS: Validation: transactionId omitted
+    CS-->>CSMS: 4. GetTransactionStatusResponse [no ongoingIndicator, messagesInQueue=true]
+    CS->>CSMS: 5. TransactionEventRequest [eventType=Updated, triggerReason=MeterValuePeriodic, offline=true, meterValue with a sampledValue, timestamp in the offline period]
+    CSMS-->>CS: 6. TransactionEventResponse

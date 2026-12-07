@@ -1,228 +1,89 @@
-# Charging Points Configuration - E (Transactions) Test Suite
-
-## Overview
+# Charging Points Configuration - E (Transactions)
 
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-All tests in the E test suite validate **CSMS** (Charging Station Management System) behavior for OCPP 2.0.1 Transaction Management use cases. The tests simulate a mock Charging Point that connects to the CSMS under test.
+The 27 tests of block E play a Charging Station against your CSMS: the start and stop options of a transaction (E01,
+E06), local starts (E02, E03), a cable disconnected on the EV side (E10), the status of a transaction (E14) and the
+sequence numbers of a new transaction (TC_E_53). [CSMS_SETUP.md](../../CSMS_SETUP.md) describes the setup of your
+CSMS, and [docs/csms_setup.yaml](../../docs/csms_setup.yaml) has it as data. This page lists what the tests of block E
+use of it. Each test's docstring lists its settings, and the `.mermaid` file next to it shows its messages.
 
----
+## Station
 
-## Charging Point Identity & Connection
+Every test connects as one station, registered as step 3 of the setup describes:
 
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **Charging Point ID** | `BASIC_AUTH_CP` | `CP_1` | The identity used to connect to the CSMS |
-| **Password** | `BASIC_AUTH_CP_PASSWORD` | `0123456789123456` | Basic Auth password for CP_1 |
-| **CSMS Address** | `CSMS_ADDRESS` | `ws://localhost:9000` | WebSocket endpoint of the CSMS |
-| **Security Profile** | - | **1 (Basic Authentication)** | All E tests use HTTP Basic Auth over ws:// |
-| **WebSocket Subprotocol** | - | `ocpp2.0.1` | OCPP 2.0.1 protocol |
+| Setting | Default | What it is |
+|---|---|---|
+| `CP201_SP1` | `CP201_SP1` | The station ID. Security profile 1: Basic Auth, with the station ID as username |
+| `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` | The station's Basic Auth password |
+| `CSMS_ADDRESS` | `wss://localhost:9000` | The address of the CSMS |
+| `CSMS_ADDRESS_SP1` | empty: `CSMS_ADDRESS` | The address of security profile 1. The station connects at `<address>/<station ID>` |
+| `TLS_CA_CERT` | `certs/ca.pem` | At a `wss://` address, the CA certificate that verifies the CSMS's server certificate |
 
-### Boot Notification Parameters
+- The WebSocket subprotocol is `ocpp2.0.1`.
+- The station has no client certificate: security profile 1 does not use one. At a `ws://` address it connects
+  without TLS.
+- TC_E_29, TC_E_31 and TC_E_33 close the connection, and connect again `TRANSACTION_DURATION` seconds later with the
+  same settings. They then send the TransactionEventRequests that the station queued while it was offline, with
+  offline true. TC_E_31 sends the last one first: its Ended event, and then the two events whose seqNo it skipped.
 
-| Field | Value |
-|---|---|
-| `chargingStation.model` | `CP Model 1.0` |
-| `chargingStation.vendorName` | `tzi.app` |
-| `reason` | `PowerUp` |
+## EVSE and connector
 
----
+The tests use connector `CONFIGURED_CONNECTOR_ID` (default 1) of EVSE `CONFIGURED_EVSE_ID` (default 1): the EVSE of
+the transaction, and the connector whose status the station reports (Occupied, Available). TC_E_12 and TC_E_34 use
+neither: the transaction of TC_E_12 starts when an EV parks, before it is connected, and TC_E_34 has no transaction.
 
-## EVSE & Connector Configuration
+## ID tokens
 
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **EVSE ID** | `CONFIGURED_EVSE_ID` | `1` | The EVSE used for tests |
-| **Connector ID** | `CONFIGURED_CONNECTOR_ID` | `1` | The connector within the EVSE |
-
----
-
-## Authorization / IdToken Configuration
-
-Required for most E tests that involve transactions.
-
-### Valid IdToken
-
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **Valid IdToken** | `VALID_ID_TOKEN` | `100000C01` | A token the CSMS must accept as Authorized |
-| **Valid IdToken Type** | `VALID_ID_TOKEN_TYPE` | `Central` | Token type (Central, ISO14443, ISO15693, etc.) |
-
-> **CSMS Requirement:** The CSMS must have this idToken pre-configured and respond with `AuthorizationStatus: Accepted` when it receives an `AuthorizeRequest` with this token.
-
-### Invalid IdToken (TC_E_16 only)
-
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **Invalid IdToken** | `INVALID_ID_TOKEN` | `AABBCC02` | A token the CSMS must reject (Invalid/Unknown) |
-| **Invalid IdToken Type** | `INVALID_ID_TOKEN_TYPE` | `Cash` | Token type |
-
-> **CSMS Requirement:** The CSMS must respond with a non-valid `idTokenInfo` (e.g. `Invalid` or `Unknown`) when this token is presented in a `TransactionEventRequest`.
-
----
-
-## Timeout Configuration
-
-| Parameter | Env Variable | Default Value | Used By |
-|---|---|---|---|
-| **CSMS Action Timeout** | `CSMS_ACTION_TIMEOUT` | `30` (seconds) | All tests |
-| **Transaction Duration** | `TRANSACTION_DURATION` | `5` (seconds) | TC_E_29, TC_E_31, TC_E_33 (offline simulation wait) |
-
----
-
-## CSMS Configuration Requirements Per Test
-
-### Start Transaction Tests (Use Case E01)
-
-| Test | Name | Use Case | Requirement | IdToken Required | Key Scenario |
+| Token | Type | Status at the CSMS | Group | Settings | Tests |
 |---|---|---|---|---|---|
-| **TC_E_01** | PowerPathClosed | E01(S5) | E01.FR.05 | Yes | Auth first, then EV connection; chargingState: SuspendedEVSE -> Charging |
-| **TC_E_02** | EnergyTransfer | E01(S6) | E01.FR.06 | Yes | Direct to charging; chargingState: Charging |
-| **TC_E_09** | EVConnected | E01(S2) | E01.FR.02 | No | Cable triggers transaction; chargingState: EVConnected |
-| **TC_E_10** | Authorized | E01(S3) | E01.FR.03 | Yes | Authorization triggers transaction; triggerReason: Authorized |
-| **TC_E_11** | DataSigned | E01(S4) | E01.FR.04 | Yes | Signed meter value triggers transaction; includes signed meter data |
-| **TC_E_12** | ParkingBayOccupied | E01(S1) | E01.FR.01 | No | EV detected by sensor; triggerReason: EVDetected |
+| `AABBCC01` | ISO14443 | Accepted | GROUP001 | `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | All tests except TC_E_09, TC_E_12, TC_E_16 and TC_E_34 |
+| `AABBCC02` | ISO14443 | Invalid (or unknown) | – | `INVALID_ID_TOKEN`, `INVALID_ID_TOKEN_TYPE` | TC_E_16 |
 
-### Local Start Transaction Tests (Use Cases E02, E03)
+The tests check that your CSMS answers `AABBCC01` with idTokenInfo.status Accepted: in its AuthorizeResponses, and in
+its TransactionEventResponses to the events of the reusable states Authorized and StopAuthorized, and to the Started
+events of TC_E_01, TC_E_02, TC_E_10 and TC_E_11. TC_E_16 checks that your CSMS answers `AABBCC02` Invalid or Unknown
+in the TransactionEventResponse to its Started event. The station then ends the transaction (Deauthorized).
 
-| Test | Name | Use Case | Requirement | IdToken Required | Key Scenario |
-|---|---|---|---|---|---|
-| **TC_E_03** | Cable plugin first | E02 | E02.FR.02 | Yes | Cable -> Auth -> Charging |
-| **TC_E_04** | Authorization first | E03 | E03.FR.02 | Yes | Auth -> Cable -> Charging |
-| **TC_E_38** | EV not ready | E03 | - | Yes | EV connects but suspended; chargingState: SuspendedEV |
+## Settings of the block
 
-### Stop Transaction Tests (Use Case E06)
+| Setting | Default | What it is | Tests |
+|---|---|---|---|
+| `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | `AABBCC01`, `ISO14443` | `<Configured valid_idtoken_idtoken>`, `<Configured valid_idtoken_type>`: the idToken that authorizes the transaction, and that ends the authorization | All tests except TC_E_09, TC_E_12, TC_E_16 and TC_E_34 |
+| `INVALID_ID_TOKEN`, `INVALID_ID_TOKEN_TYPE` | `AABBCC02`, `ISO14443` | `<Configured invalid_idtoken_idtoken>`, `<Configured invalid_idtoken_type>`: the idToken of the Started event, which your CSMS does not accept | TC_E_16 |
+| `CONFIGURED_EVSE_ID` | `1` | `<Configured evseId>`: the EVSE of the transaction and of the connector | All tests except TC_E_12 and TC_E_34 |
+| `CONFIGURED_CONNECTOR_ID` | `1` | `<Configured connectorId>`: the connector of the transaction, whose status the station reports | All tests except TC_E_12 and TC_E_34 |
+| `TRANSACTION_DURATION` | `5` | `<Configured Transaction Duration>`: the seconds that the reusable states StopAuthorized and EnergyTransferSuspended wait, and that the station is offline in TC_E_29, TC_E_31 and TC_E_33 | TC_E_08, TC_E_14, TC_E_17, TC_E_19, TC_E_20, TC_E_26, TC_E_29, TC_E_31, TC_E_33, TC_E_53 |
+| `CONFIGURED_EV_CONNECTION_TIMEOUT` | `5` | `<Configured EV connection timeout>`: the seconds after Authorized before the station ends the transaction with EVConnectTimeout | TC_E_39 |
 
-| Test | Name | Use Case | Requirement | IdToken Required | Stopped Reason |
-|---|---|---|---|---|---|
-| **TC_E_07** | PowerPathClosed - Local | E06(S5) | E06.FR.06 | Yes | Local |
-| **TC_E_08** | EnergyTransfer stopped - StopAuthorized | E06(S6) | E06.FR.07 | Yes | Local |
-| **TC_E_14** | EVDisconnected - CS side | E06(S2) | E06.FR.02 | Yes | EVDisconnected |
-| **TC_E_15** | StopAuthorized - Local | E06(S3) | E06.FR.03 | Yes | Local |
-| **TC_E_16** | Deauthorized - Invalid idToken | E06(S3) | E06.FR.04, E01.FR.11, E01.FR.12 | Invalid | DeAuthorized |
-| **TC_E_17** | Deauthorized - EV side disconnect | E06(S3) | E06.FR.04 | Yes | EVDisconnected |
-| **TC_E_19** | ParkingBayUnoccupied | E06(S1) | E06.FR.01 | Yes | Local |
-| **TC_E_20** | EVDisconnected - EV side (IEC 61851-1) | E06(S2), E10 | E06.FR.02 | Yes | EVDisconnected |
-| **TC_E_21** | StopAuthorized - Remote (CSMS initiated) | E06(S3), F03 | E06.FR.03, F03.FR.01, F03.FR.09, F03.FR.10 | Yes | Remote |
-| **TC_E_22** | EnergyTransfer stopped - SuspendedEV | E06(S6) | E06.FR.07 | Yes | StoppedByEV |
-| **TC_E_39** | Deauthorized - Timeout | E03, E06 | E03.FR.04, E03.FR.05, E06.FR.04 | Yes | Timeout |
+The general run settings, such as `CSMS_TRIGGER_ADDRESS` and `CSMS_ACTION_TIMEOUT`, are in the
+[settings reference](../../CSMS_SETUP.md#reference-all-settings).
 
-### Suspend/Resume Transaction Tests (Use Case E10)
+## Trigger API
 
-| Test | Name | Use Case | Requirement | IdToken Required | Key Scenario |
-|---|---|---|---|---|---|
-| **TC_E_26** | Disconnect cable on EV-side | E10 | E10.FR.01 | Yes | Suspend then resume transaction |
+Six tests ask your CSMS for its request through the trigger API, under `/api/octt/2.0.1/<station ID>/`
+([step 7](../../CSMS_SETUP.md#step-7--implement-the-trigger-api)). TC_E_21 does so as its Manual Action. The test
+cases of the others have no Manual Action: the CSMS sends the GetTransactionStatusRequest, and the test asks for it.
+The other 21 tests do not use the trigger API.
 
-### Transaction Status Tests (Use Case E14)
+| Test | Endpoint | Body | The station answers |
+|---|---|---|---|
+| TC_E_21 | `call/RequestStopTransaction` | transactionId: that of the transaction | Accepted, and ends the transaction (RemoteStop) |
+| TC_E_29 | `call/GetTransactionStatus` | transactionId: that of the transaction | ongoingIndicator true, messagesInQueue true |
+| TC_E_30 | `call/GetTransactionStatus` | transactionId: that of the transaction | ongoingIndicator true, messagesInQueue false |
+| TC_E_31 | `call/GetTransactionStatus` | transactionId: that of the transaction | ongoingIndicator false, messagesInQueue true |
+| TC_E_33 | `call/GetTransactionStatus` | empty: no transactionId | messagesInQueue true, no ongoingIndicator |
+| TC_E_34 | `call/GetTransactionStatus` | empty: no transactionId | messagesInQueue false, no ongoingIndicator |
 
-| Test | Name | Use Case | Requirements | Query Type | Transaction State | Messages In Queue |
-|---|---|---|---|---|---|---|
-| **TC_E_29** | Ongoing with messages | E14 | E14.FR.02, E14.FR.04 | With transactionId | Ongoing | Yes |
-| **TC_E_30** | Ongoing without messages | E14 | E14.FR.02, E14.FR.05 | With transactionId | Ongoing | No |
-| **TC_E_31** | Ended with messages | E14 | E14.FR.03, E14.FR.04 | With transactionId | Ended | Yes |
-| **TC_E_33** | Without transactionId with messages | E14 | E14.FR.06, E14.FR.07 | Without transactionId | N/A | Yes |
-| **TC_E_34** | Without transactionId without messages | E14 | E14.FR.06, E14.FR.08 | Without transactionId | N/A | No |
+The tests check that the request has the transactionId of the transaction (TC_E_21, TC_E_29–31), or none
+(TC_E_33, TC_E_34).
 
-### Sequence Number Tests (Use Case E01)
+## Boots and changes at the CSMS
 
-| Test | Name | Use Case | Requirement | Key Scenario |
-|---|---|---|---|---|
-| **TC_E_53** | Reset Sequence Number | E01 | E01.FR.07 | Verify CSMS accepts seqNo=0 at start of each transaction |
-
----
-
-## Pre-Requisite States Per Test
-
-| Test | Boot | Available | Authorized | EnergyTransferStarted | EnergyTransferSuspended | StopAuthorized | EVConnectedPostSession | EVDisconnected |
-|---|---|---|---|---|---|---|---|---|
-| TC_E_01 | Yes | Yes | - | - | - | - | - | - |
-| TC_E_02 | Yes | Yes | - | - | - | - | - | - |
-| TC_E_03 | Yes | Yes | Yes | - | - | - | - | - |
-| TC_E_04 | Yes | Yes | Yes | Yes | - | - | - | - |
-| TC_E_07 | Yes | Yes | Yes | Yes | - | - | - | - |
-| TC_E_08 | Yes | Yes | Yes | Yes | - | Yes | - | - |
-| TC_E_09 | Yes | Yes | - | - | - | - | - | - |
-| TC_E_10 | Yes | Yes | - | - | - | - | - | - |
-| TC_E_11 | Yes | Yes | - | - | - | - | - | - |
-| TC_E_12 | Yes | Yes | - | - | - | - | - | - |
-| TC_E_14 | Yes | Yes | Yes | Yes | - | Yes | Yes | Yes |
-| TC_E_15 | Yes | Yes | Yes | Yes | - | - | - | - |
-| TC_E_16 | Yes | Yes | - | - | - | - | - | - |
-| TC_E_17 | Yes | Yes | Yes | Yes | Yes | - | - | - |
-| TC_E_19 | Yes | Yes | Yes | Yes | - | Yes | Yes | - |
-| TC_E_20 | Yes | Yes | Yes | Yes | Yes | - | - | Yes |
-| TC_E_21 | Yes | Yes | Yes | Yes | - | - | - | - |
-| TC_E_22 | Yes | Yes | Yes | Yes | - | - | - | - |
-| TC_E_26 | Yes | Yes | Yes | Yes | Yes | - | - | - |
-| TC_E_29 | Yes | Yes | Yes | Yes | - | - | - | - |
-| TC_E_30 | Yes | Yes | Yes | Yes | - | - | - | - |
-| TC_E_31 | Yes | Yes | Yes | Yes | - | - | - | - |
-| TC_E_33 | Yes | Yes | Yes | Yes | - | - | - | - |
-| TC_E_34 | Yes | Yes | - | - | - | - | - | - |
-| TC_E_38 | Yes | Yes | Yes | - | - | - | - | - |
-| TC_E_39 | Yes | Yes | Yes | - | - | - | - | - |
-| TC_E_53 | Yes | Yes | Yes | Yes | - | Yes | Yes | Yes |
-
----
-
-## CSMS Charging Point Setup Checklist
-
-To run the full E test suite, the CSMS must have the following charging point configured:
-
-### 1. Charging Point Registration
-
-- **Charging Point ID:** `CP_1`
-- **Password:** `0123456789123456`
-- **Security Profile:** 1 (Basic Authentication over WebSocket)
-- **Protocol:** OCPP 2.0.1
-
-### 2. EVSE Configuration
-
-- **EVSE 1** with **Connector 1** (at minimum)
-
-### 3. Authorization
-
-- **Valid IdToken:** `100000C01` with type `Central` must be authorized (status: `Accepted`)
-- **Invalid IdToken:** `AABBCC02` with type `Cash` must be rejected (status: `Invalid` or `Unknown`)
-
-### 4. Transaction Capabilities the CSMS Must Support
-
-| Capability | Required By Tests |
-|---|---|
-| Accept `TransactionEventRequest` (eventType=Started) | E01, E02, E03, E04, E09, E10, E11, E12, E38 |
-| Accept `TransactionEventRequest` (eventType=Updated) | E07, E08, E14, E15, E17, E19, E20, E21, E22, E26, E29, E30, E31, E33, E39, E53 |
-| Accept `TransactionEventRequest` (eventType=Ended) | E07, E08, E14, E15, E16, E17, E19, E20, E21, E22, E39, E53 |
-| Respond with `idTokenInfo` in `TransactionEventResponse` | E16, E17, E39 |
-| Respond with non-valid `idTokenInfo` for invalid tokens | E16 |
-| Respond with non-valid `idTokenInfo` to trigger deauthorization | E17, E39 |
-| Send `RequestStopTransactionRequest` (remote stop) | E21 |
-| Send `GetTransactionStatusRequest` (with transactionId) | E29, E30, E31 |
-| Send `GetTransactionStatusRequest` (without transactionId) | E33, E34 |
-| Handle offline/queued `TransactionEventRequest` (offline=true) | E29, E31, E33 |
-| Handle `StatusNotificationRequest` | All tests |
-| Handle `AuthorizeRequest` and respond with valid status | E01, E02, E03, E04, E10, E11, E15, E21, E26, E38, E39 |
-
-### 5. Environment Variables Summary
-
-```bash
-# Connection
-export CSMS_ADDRESS="ws://localhost:9000"
-export BASIC_AUTH_CP="CP_1"
-export BASIC_AUTH_CP_PASSWORD="0123456789123456"
-
-# EVSE/Connector
-export CONFIGURED_EVSE_ID="1"
-export CONFIGURED_CONNECTOR_ID="1"
-
-# Authorization (Valid)
-export VALID_ID_TOKEN="100000C01"
-export VALID_ID_TOKEN_TYPE="Central"
-
-# Authorization (Invalid - for TC_E_16)
-export INVALID_ID_TOKEN="AABBCC02"
-export INVALID_ID_TOKEN_TYPE="Cash"
-
-# Timeouts
-export CSMS_ACTION_TIMEOUT="30"
-export TRANSACTION_DURATION="5"  # Seconds for offline simulation (TC_E_29, TC_E_31, TC_E_33)
-```
+- No test of block E boots the station: none of their test cases has a boot step.
+- No test changes what step 10 of the setup restores. The tests need `CP201_SP1` as step 3 registers it: restore
+  it first after TC_A_09 or TC_A_10, which change its password, or TC_A_19 with `CONFIGURED_SECURITY_PROFILE` 1,
+  which upgrades it to security profile 2.
+- TC_E_01–04, TC_E_09–12, TC_E_26, TC_E_29, TC_E_30, TC_E_33 and TC_E_38 end while their transaction runs. The
+  station ends it at the end of the test, and reports its connector Available when it last reported it Occupied
+  (step 9).

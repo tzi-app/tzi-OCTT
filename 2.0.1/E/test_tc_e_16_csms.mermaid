@@ -1,12 +1,14 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
     Note over CS,CSMS: TC_E_16 - Stop transaction options - Deauthorized - Invalid idToken
     Note over CS,CSMS: Use case: E06(S3) | Requirements: E06.FR.04, E01.FR.11, E01.FR.12
+    Note over CS,CSMS: Before: N/a
 
-    CS->>CSMS: TransactionEventRequest [eventType=Started, triggerReason=Authorized, idToken=<invalid_idtoken>]
-    CSMS-->>CS: TransactionEventResponse [idTokenInfo.status=Invalid or Unknown]
-
-    CS->>CSMS: TransactionEventRequest [eventType=Ended, triggerReason=Deauthorized, stoppedReason=DeAuthorized]
-    CSMS-->>CS: TransactionEventResponse
+    CS->>CSMS: 1. TransactionEventRequest [eventType=Started, triggerReason=Authorized, idToken=INVALID_ID_TOKEN (type INVALID_ID_TOKEN_TYPE), evse.id=CONFIGURED_EVSE_ID, evse.connectorId=CONFIGURED_CONNECTOR_ID, chargingState=Idle]
+    Note over CS,CSMS: Following the specification: chargingState Idle, as a Started event always has a chargingState (E01.FR.18)
+    CSMS-->>CS: 2. TransactionEventResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Invalid or Unknown
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Ended, triggerReason=Deauthorized, stoppedReason=DeAuthorized]
+    CSMS-->>CS: 4. TransactionEventResponse

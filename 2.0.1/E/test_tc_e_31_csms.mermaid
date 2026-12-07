@@ -1,26 +1,25 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: TC_E_31 - Check Transaction status - ended - with message in queue
+    Note over CS,CSMS: TC_E_31 - Check Transaction status - Transaction with id ended - with message in queue
     Note over CS,CSMS: Use case: E14 | Requirements: E14.FR.03, E14.FR.04
-    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted, after Authorized
 
-    CS->>CS: Close WebSocket connection
-    Note over CS,CSMS: Reconnect to CSMS
-    CS->>CSMS: WebSocket reconnect
-
-    CS->>CSMS: StatusNotificationRequest [connectorStatus=Available]
-    CSMS-->>CS: StatusNotificationResponse
-
-    CS->>CSMS: TransactionEventRequest [eventType=Ended, offline=true, triggerReason=EVCommunicationLost, chargingState=Idle, stoppedReason=EVDisconnected, seqNo=<skips 2 values>]
-    CSMS-->>CS: TransactionEventResponse
-
-    CSMS->>CS: GetTransactionStatusRequest [transactionId=<generated transactionId>]
-    CS-->>CSMS: GetTransactionStatusResponse [ongoingIndicator=false, messagesInQueue=true]
-
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=StopAuthorized, offline=true, seqNo=<first skipped>]
-    CSMS-->>CS: TransactionEventResponse
-
-    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=EVConnected, offline=true, seqNo=<second skipped>]
-    CSMS-->>CS: TransactionEventResponse
+    Note over CS,CSMS: 1. The station closes its WebSocket connection
+    Note over CS: While offline, the station queues three TransactionEventRequests: those of steps 9, 11 and 5, with seqNo N+1, N+2 and N+3
+    Note over CS,CSMS: N: the seqNo of the last TransactionEventRequest before the station went offline
+    Note over CS,CSMS: 2. After TRANSACTION_DURATION seconds the station connects again
+    CS->>CSMS: 3. StatusNotificationRequest [evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID, connectorStatus=Available]
+    CSMS-->>CS: 4. StatusNotificationResponse
+    CS->>CSMS: 5. TransactionEventRequest [eventType=Ended, offline=true, triggerReason=EVCommunicationLost, chargingState=Idle, seqNo=N+3]
+    CSMS-->>CS: 6. TransactionEventResponse
+    Note over CS,CSMS: The test asks the CSMS for this request (trigger API: call/GetTransactionStatus, transactionId of the Before state)
+    CSMS->>CS: 7. GetTransactionStatusRequest
+    Note over CS,CSMS: Validation: transactionId that of the Before state (the test case lists it under step 5)
+    CS-->>CSMS: 8. GetTransactionStatusResponse [ongoingIndicator=false, messagesInQueue=true]
+    CS->>CSMS: 9. TransactionEventRequest [eventType=Updated, offline=true, triggerReason=StopAuthorized, idToken=VALID_ID_TOKEN (type VALID_ID_TOKEN_TYPE), seqNo=N+1]
+    Note over CS,CSMS: Following the specification: the idToken that ends the authorization (E07.FR.02)
+    CSMS-->>CS: 10. TransactionEventResponse
+    CS->>CSMS: 11. TransactionEventRequest [eventType=Updated, offline=true, triggerReason=ChargingStateChanged, chargingState=EVConnected, seqNo=N+2]
+    CSMS-->>CS: 12. TransactionEventResponse

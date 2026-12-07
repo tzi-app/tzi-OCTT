@@ -1,9 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
     Note over CS,CSMS: TC_E_12 - Start transaction options - ParkingBayOccupied
-    Note over CS,CSMS: Use case: E01(S1) | Requirement: E01.FR.01
+    Note over CS,CSMS: Use case: E01(S1) | Requirements: E01.FR.01
+    Note over CS,CSMS: Before: N/a
 
-    CS->>CSMS: TransactionEventRequest [eventType=Started, triggerReason=EVDetected]
-    CSMS-->>CS: TransactionEventResponse
+    CS->>CSMS: 1. TransactionEventRequest [eventType=Started, triggerReason=EVDetected, chargingState=Idle]
+    Note over CS,CSMS: Following the specification: chargingState Idle, as a Started event always has a chargingState (E01.FR.18)
+    CSMS-->>CS: 2. TransactionEventResponse

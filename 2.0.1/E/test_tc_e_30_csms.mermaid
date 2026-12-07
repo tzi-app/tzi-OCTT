@@ -1,10 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: TC_E_30 - Check Transaction status - ongoing - without message in queue
+    Note over CS,CSMS: TC_E_30 - Check Transaction status - Transaction with id ongoing - without message in queue
     Note over CS,CSMS: Use case: E14 | Requirements: E14.FR.02, E14.FR.05
-    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted, after Authorized
 
-    CSMS->>CS: GetTransactionStatusRequest [transactionId=<generated transactionId>]
-    CS-->>CSMS: GetTransactionStatusResponse [ongoingIndicator=true, messagesInQueue=false]
+    Note over CS,CSMS: The test asks the CSMS for this request (trigger API: call/GetTransactionStatus, transactionId of the Before state)
+    CSMS->>CS: 1. GetTransactionStatusRequest
+    Note over CS,CSMS: Validation: transactionId that of the Before state
+    CS-->>CSMS: 2. GetTransactionStatusResponse [ongoingIndicator=true, messagesInQueue=false]

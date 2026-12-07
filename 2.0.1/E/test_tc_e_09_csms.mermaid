@@ -1,14 +1,14 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
     Note over CS,CSMS: TC_E_09 - Start transaction options - EVConnected
-    Note over CS,CSMS: Use case: E01(S2) | Requirement: E01.FR.02
+    Note over CS,CSMS: Use case: E01(S2) | Requirements: E01.FR.02
+    Note over CS,CSMS: Before: N/a
 
-    CS->>CSMS: StatusNotificationRequest [connectorStatus=Occupied]
-    CSMS-->>CS: StatusNotificationResponse
-    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Occupied, component.name=Connector, variable.name=AvailabilityState]
-    CSMS-->>CS: NotifyEventResponse
-
-    CS->>CSMS: TransactionEventRequest [eventType=Started, triggerReason=CablePluggedIn, chargingState=EVConnected, evse.id, evse.connectorId]
-    CSMS-->>CS: TransactionEventResponse
+    CS->>CSMS: 1. StatusNotificationRequest [evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID, connectorStatus=Occupied]
+    CSMS-->>CS: 2. StatusNotificationResponse
+    CS->>CSMS: 1. NotifyEventRequest [trigger=Delta, actualValue=Occupied, component.name=Connector, variable.name=AvailabilityState]
+    CSMS-->>CS: 2. NotifyEventResponse
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Started, triggerReason=CablePluggedIn, evse.id=CONFIGURED_EVSE_ID, evse.connectorId=CONFIGURED_CONNECTOR_ID, chargingState=EVConnected]
+    CSMS-->>CS: 4. TransactionEventResponse

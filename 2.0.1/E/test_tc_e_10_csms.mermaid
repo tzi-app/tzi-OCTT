@@ -1,12 +1,15 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
     Note over CS,CSMS: TC_E_10 - Start transaction options - Authorized - Local
-    Note over CS,CSMS: Use case: E01(S3) | Requirement: E01.FR.03
+    Note over CS,CSMS: Use case: E01(S3) | Requirements: E01.FR.03
+    Note over CS,CSMS: Before: N/a
 
-    CS->>CSMS: AuthorizeRequest [idToken.idToken=<valid_idtoken>, idToken.type=<valid_type>]
-    CSMS-->>CS: AuthorizeResponse [idTokenInfo.status=Accepted]
-
-    CS->>CSMS: TransactionEventRequest [eventType=Started, triggerReason=Authorized, idToken]
-    CSMS-->>CS: TransactionEventResponse [idTokenInfo.status=Accepted]
+    CS->>CSMS: 1. AuthorizeRequest [idToken.idToken=VALID_ID_TOKEN, idToken.type=VALID_ID_TOKEN_TYPE]
+    CSMS-->>CS: 2. AuthorizeResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Started, triggerReason=Authorized, idToken=VALID_ID_TOKEN (type VALID_ID_TOKEN_TYPE), evse.id=CONFIGURED_EVSE_ID, evse.connectorId=CONFIGURED_CONNECTOR_ID, chargingState=Idle]
+    Note over CS,CSMS: Following the specification: chargingState Idle, as a Started event always has a chargingState (E01.FR.18)
+    CSMS-->>CS: 4. TransactionEventResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted

@@ -1,10 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as Charging Station Management System
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
     Note over CS,CSMS: TC_E_07 - Stop transaction options - PowerPathClosed - Local stop
-    Note over CS,CSMS: Use case: E06(S5) | Requirement: E06.FR.06
-    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted
+    Note over CS,CSMS: Use case: E06(S5) | Requirements: E06.FR.06
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted, after Authorized
 
-    CS->>CSMS: TransactionEventRequest [eventType=Ended, triggerReason=StopAuthorized, stoppedReason=Local]
-    CSMS-->>CS: TransactionEventResponse
+    CS->>CSMS: 1. TransactionEventRequest [eventType=Ended, triggerReason=StopAuthorized, idToken=VALID_ID_TOKEN (type VALID_ID_TOKEN_TYPE), chargingState=EVConnected, stoppedReason=Local]
+    Note over CS,CSMS: Following the specification: the idToken that ends the authorization (E07.FR.02), and chargingState EVConnected, as the energy transfer stops (E01.FR.18)
+    CSMS-->>CS: 2. TransactionEventResponse
