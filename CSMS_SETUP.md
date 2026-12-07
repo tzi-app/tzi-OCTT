@@ -20,6 +20,11 @@ You will:
 Steps 2–7 are changes in your CSMS. Their default values are in `pytest.ini`; if your CSMS needs different values, change
 them in step 8.
 
+Each step ends with a check: a command, and what it prints when the step is done. The checks of steps 3–7 run tests,
+so if your CSMS is not at the default addresses, set them first (step 8). [csms_setup.yaml](csms_setup.yaml) has the
+requirements of these steps as data, and [trigger_api.openapi.yaml](trigger_api.openapi.yaml) the trigger API of step
+7 as an OpenAPI document.
+
 ---
 
 ## Step 1 — Install tzi-OCTT
@@ -30,6 +35,15 @@ python3 -m venv .venv
 ```
 
 Run pytest from the repository root, because the certificate paths in `pytest.ini` are relative to it.
+
+**Check:**
+
+```bash
+.venv/bin/pytest --collect-only -q ./2.0.1 | tail -1
+```
+
+It prints `254 tests collected` and the time it took: TC_A_04 and TC_A_06 count twice. `./1.6` collects 76, with
+TC_085 twice.
 
 ## Step 2 — Set up TLS on your CSMS
 
@@ -55,6 +69,37 @@ secure WebSocket endpoint; the default is `wss://localhost:9000` (`CSMS_ADDRESS`
    - The CSMS must refuse `certs/invalid_client.pem`, which is self-signed (TC_A_08).
 3. **TLS versions.** Accept TLS 1.2 and higher only, and terminate a handshake with a lower version (TC_A_06).
 
+**Check:** the two server certificates, verified as the tests do, against `certs/ca.pem` and the host name. Give the
+host and port of `CSMS_ADDRESS`:
+
+```bash
+.venv/bin/python - localhost 9000 <<'EOF'
+import socket, ssl, sys
+host, port = sys.argv[1], int(sys.argv[2])
+for cipher in ('ECDHE-ECDSA-AES128-GCM-SHA256', 'AES128-GCM-SHA256'):
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.load_verify_locations('certs/ca.pem')
+    ctx.load_cert_chain('certs/client.pem', 'certs/client.key')
+    ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    ctx.set_ciphers(cipher)
+    try:
+        with ctx.wrap_socket(socket.create_connection((host, port)), server_hostname=host) as tls:
+            print(tls.version(), tls.cipher()[0])
+    except OSError as error:
+        print(cipher, 'failed:', error)
+EOF
+```
+
+It prints:
+
+```text
+TLSv1.2 ECDHE-ECDSA-AES128-GCM-SHA256
+TLSv1.2 AES128-GCM-SHA256
+```
+
+The first line needs the EC certificate, the second the RSA one. If the RSA certificate has an address of its own, the
+second line fails here, and passes at that address. The check of step 3 covers client certificates and TLS versions.
+
 ## Step 3 — Register the charging stations
 
 Register these six stations in your CSMS. The login of a Basic Auth station is its station ID with the password
@@ -75,6 +120,16 @@ Register these six stations in your CSMS. The login of a Basic Auth station is i
 - **The simulated station has one EVSE with one connector:** EVSE 1, connector 1, connector type `cType2`
   (`CONFIGURED_EVSE_ID`, `CONFIGURED_CONNECTOR_ID`, `CONFIGURED_CONNECTOR_TYPE`). If your CSMS needs EVSEs registered in
   advance, register this one.
+
+**Check:** the tests of logins, TLS handshakes and a boot, none of which needs the trigger API:
+
+```bash
+.venv/bin/pytest -q -p no:warnings ./2.0.1/A/test_tc_a_0{1,2,3,4,6,7,8}_csms.py ./2.0.1/B/test_tc_b_01_csms.py
+.venv/bin/pytest -q -p no:warnings ./1.6/test_tc_0{01,85,86,87,88}_csms.py
+```
+
+They print `10 passed`, then `6 passed`. TC_A_04 and TC_A_06 run once for security profile 2 and once for 3, and
+1.6 TC_085 gives two results.
 
 ## Step 4 — Add the ID tokens
 
@@ -97,6 +152,16 @@ Register these six stations in your CSMS. The login of a Basic Auth station is i
   another one, regenerate the chain with `CONTRACT_EMAID=<eMAID> ./generate_contract_certs.sh`.
 - **Some 1.6 tests create** Blocked and Expired tokens at run time through `create-token` (step 7).
 
+**Check:** tests that authorize these tokens:
+
+```bash
+.venv/bin/pytest -q -p no:warnings ./2.0.1/C/test_tc_c_{02,06,07,39,47}_csms.py
+.venv/bin/pytest -q -p no:warnings ./1.6/test_tc_0{03,23_1}_csms.py
+```
+
+They print `5 passed`, then `2 passed`. They cover every token except `100000C01` (block O uses it with the trigger
+API), the eMAID (step 6), and the two that 1.6 tests create (step 7).
+
 ## Step 5 — Configure a tariff (block I)
 
 Give `CP201_SP1` an energy-based tariff (a price per kWh), so that your CSMS can tell the cost of its transactions:
@@ -105,6 +170,14 @@ Give `CP201_SP1` an energy-based tariff (a price per kWh), so that your CSMS can
   TransactionEventResponse or with a CostUpdatedRequest. The test's transaction carries no `Transaction.Begin` meter
   value, so its first periodic reading is also its first reading.
 - **TC_I_02:** the final TransactionEventResponse includes `totalCost`.
+
+**Check:**
+
+```bash
+.venv/bin/pytest -q -p no:warnings ./2.0.1/I
+```
+
+It prints `2 passed`.
 
 ## Step 6 — Set up ISO 15118 contract certificates and OCSP
 
@@ -162,6 +235,14 @@ v2g_root_ca.pem  ->  contract_sub_ca.pem  ->  contract_leaf.pem  (CN = NLTZIC000
    certificate, and `CONFIGURED_V2G_SUB_CA_CERTS` to its sub-CA certificates that your CSMS does not send in the
    chain (comma separated; empty when it sends them all).
 
+**Check:**
+
+```bash
+.venv/bin/pytest -q -p no:warnings ./2.0.1/C/test_tc_c_5{0,1,2}_csms.py ./2.0.1/M/test_tc_m_24_csms.py
+```
+
+It prints `4 passed`.
+
 ## Step 7 — Implement the trigger API
 
 **OCTT test cases are interactive.** Many of them test a request that the CSMS sends on its own initiative, such as a
@@ -194,8 +275,15 @@ the CSMS side of those exchanges, and the tests fail.
   default is `http://localhost:5001`.
 - Answer with HTTP 200 and a JSON body. The client parses the body as JSON, but no test inspects it. tzi-csms returns
   the station's response payload.
-- The client waits up to 30 seconds. The station is connected to your CSMS when a test calls the endpoint.
+- The client waits up to 30 seconds. The station is connected to your CSMS when a test calls an endpoint that sends
+  it a request.
 - Request bodies use the OCPP message's own camelCase field names unless noted otherwise.
+- Answer once the station has answered the request, whatever it answered. If your CSMS cannot do what an endpoint
+  asks, answer with an error status (4xx or 5xx) and the reason: the test then fails at once, instead of waiting for a
+  request that does not come.
+
+[trigger_api.openapi.yaml](trigger_api.openapi.yaml) has these endpoints as an OpenAPI 3.1 document, with a JSON
+schema for each request body, and the experimental OCPP 2.1 endpoints as well.
 
 ### OCPP 2.0.1: `/api/octt/2.0.1/{stationId}/…`
 
@@ -241,6 +329,20 @@ kebab-case:
 
 The reference implementation is tzi-csms (`src/octt/`, built with `--features octt-triggers`).
 
+**Check:** first that the API answers, then a whole Manual Action in each suite:
+
+```bash
+curl -s -w ' %{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{"pending": false}' \
+  http://localhost:5001/api/octt/2.0.1/CP201_SP1/set-pending-boot
+.venv/bin/pytest -q -p no:warnings ./2.0.1/B/test_tc_b_20_csms.py
+.venv/bin/pytest -q -p no:warnings ./1.6/test_tc_0{13,23_2,23_3}_csms.py
+```
+
+The first prints your CSMS's JSON answer and then `200`, for example `{"status": "Accepted"} 200`. The tests print
+`1 passed`, then `3 passed`. `set-pending-boot` with `false` sends no OCPP message: the station's next boot is
+accepted, as it would be anyway. TC_B_20 (2.0.1) and TC_013 (1.6) reset the station through the API, and TC_023_2 and
+TC_023_3 create their tokens with `create-token`.
+
 ## Step 8 — Point tzi-OCTT at your CSMS
 
 `pytest.ini` holds every setting as a default (`D:`). A default is only used when the environment variable of the same
@@ -268,6 +370,8 @@ If the CSMS does not run on `localhost`, it still has to reach the mock services
 `localhost` ports 19080–19082. Its server certificate must also match the host name in `CSMS_ADDRESS`. All settings are
 listed in the [reference](#reference-all-settings).
 
+**Check:** in the shell where you set these variables, the checks of steps 3–7 print what they should.
+
 ## Step 9 — Run the tests
 
 ```bash
@@ -292,6 +396,9 @@ listed in the [reference](#reference-all-settings).
   CSMS allows an idToken in one transaction at a time (ConcurrentTx). In the `--log-messages` trace these messages
   are marked `(end of test)`.
 
+**Check:** a run of a whole suite ends with `254 passed` for `./2.0.1`, and `76 passed` for `./1.6`. Each failure is a
+finding about your CSMS or its setup.
+
 ## Step 10 — Reset the stations before a rerun
 
 Some tests change a station's configuration in your CSMS: its Basic Auth password (TC_A_09, TC_A_10, 1.6 TC_073) or its
@@ -299,6 +406,8 @@ security profile (TC_A_19; 1.6 TC_083, which leaves `CP16_SP2` at profile 3). Be
 original security profiles, and no pending boot. Otherwise a later test inherits the change, typically as a refused
 login. A run that was stopped halfway may also leave a transaction open in your CSMS (step 9): end it, or a later
 start with the same idToken may get ConcurrentTx.
+
+**Check:** the checks of step 3 pass again.
 
 ---
 
@@ -322,6 +431,7 @@ For any failure, run the test alone with `--log-messages` and compare the messag
 ## Reference: all settings
 
 Defaults are from `pytest.ini`. Override any of them with an environment variable of the same name.
+[csms_setup.yaml](csms_setup.yaml) lists the ones that your CSMS has to match.
 
 ### Connection
 

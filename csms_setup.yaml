@@ -1,0 +1,347 @@
+# What a CSMS needs for the tzi-OCTT tests, as data: addresses, TLS, stations, ID tokens, tariffs, ISO 15118 trust,
+# and the values the CSMS has to match. CSMS_SETUP.md describes each item in the step that `step` names, and
+# trigger_api.openapi.yaml describes the trigger API.
+#
+# Each value is the default of the setting that `settings` names for it. pytest.ini holds every default, and an
+# environment variable of the same name overrides it, so provision the values that the tests will use. Settings that
+# only shape what the tests send, or how long they wait, are in pytest.ini alone.
+#
+# OCPP 2.1 items are experimental, as the 2.1 suite is, and this file may not list all that the 2.1 tests need.
+
+addresses:
+  - name: OCPP WebSocket endpoint
+    value: wss://localhost:9000
+    settings: {value: CSMS_ADDRESS}
+    step: 8
+    notes: >-
+      Every station connects here, at <address>/<station ID>, with the subprotocol of its OCPP version: ocpp1.6,
+      ocpp2.0.1 or ocpp2.1. The server certificate is for the host name of the address.
+  - name: Address per security profile
+    value: ''
+    settings: {value: [CSMS_ADDRESS_SP1, CSMS_ADDRESS_SP2, CSMS_ADDRESS_SP3]}
+    step: 8
+    notes: >-
+      For a CSMS that serves the security profiles at different addresses. Empty means CSMS_ADDRESS. Security profile
+      1 has no TLS in OCPP, so its address can be a ws:// one.
+  - name: Address of the RSA server certificate
+    value: ''
+    settings: {value: [CSMS_ADDRESS_SP2_RSA, CSMS_ADDRESS_SP3_RSA]}
+    step: 8
+    notes: >-
+      For a CSMS that serves its RSA server certificate at an address of its own, for security profiles 2 and 3.
+      Empty means the address of the profile. Only the TLS_RSA cipher suite handshakes connect there (TC_A_04,
+      TC_A_07, 1.6 TC_086 and TC_087).
+  - name: Trigger API
+    value: http://localhost:5001
+    settings: {value: CSMS_TRIGGER_ADDRESS}
+    step: 7
+    notes: The HTTP API of trigger_api.openapi.yaml, which the CSMS provides.
+
+tls:
+  step: 2
+  versions: >-
+    TLS 1.2 and higher. The CSMS terminates a handshake with a lower version (TC_A_06).
+  server_certificates:
+    notes: >-
+      Serve both, at the same address, or the RSA one at an address of its own (addresses). Each is for localhost
+      and is issued by certs/ca.pem.
+    certificates:
+      - certificate: certs/server.pem
+        key: certs/server.key
+        key_type: ECDSA
+      - certificate: certs/server_rsa.pem
+        key: certs/server_rsa.key
+        key_type: RSA
+  tls12_cipher_suites:
+    notes: A00.FR.318, checked by TC_A_04 and TC_A_07 (2.0.1 and 2.1), and 1.6 TC_086 and TC_087.
+    suites:
+      - suite: TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+        server_certificate: ECDSA
+      - suite: TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+        server_certificate: ECDSA
+      - suite: TLS_RSA_WITH_AES_128_GCM_SHA256
+        server_certificate: RSA
+      - suite: TLS_RSA_WITH_AES_256_GCM_SHA384
+        server_certificate: RSA
+  server_verification:
+    ca_certificate: certs/ca.pem
+    settings: {ca_certificate: TLS_CA_CERT}
+    notes: >-
+      The tests verify the server certificate against this CA, and check that its CN is the host name. With
+      certificates of your own, point TLS_CA_CERT at their root.
+  client_certificates:
+    notes: Security profile 3.
+    trusted_issuer: certs/ca.pem
+    accept:
+      certificate: certs/client.pem
+      key: certs/client.key
+      subject_cn: CP_1
+      settings: {certificate: TLS_CLIENT_CERT, key: TLS_CLIENT_KEY}
+    refuse:
+      certificate: certs/invalid_client.pem
+      key: certs/invalid_client.key
+      settings: {certificate: TLS_INVALID_CLIENT_CERT, key: TLS_INVALID_CLIENT_KEY}
+      notes: Self-signed (TC_A_08).
+
+stations:
+  step: 3
+  basic_auth:
+    username: The station ID.
+    password: test1234test1234
+    settings: {password: BASIC_AUTH_CP_PASSWORD}
+    notes: For security profiles 1 and 2. A password of your own needs at least 16 characters (A00.FR.205).
+  serial_number:
+    value: CP_1
+    notes: >-
+      The CN of certs/client.pem, and of the certificates that the tests have the CSMS sign for a station
+      (A00.FR.511). A CSMS that checks a certificate's CN against the station's serial number (A00.FR.405, B01.FR.12)
+      needs it for every station that connects with security profile 3: CP202_SP3, CP16_SP3 and CP21_SP3, and
+      CP202_SP2, CP16_SP2 and CP21_SP2, which tests upgrade to profile 3.
+  security_profiles: >-
+    Accept each station only with its own security profile: block A checks that the others are refused. TC_A_19
+    (2.0.1 and 2.1) and 1.6 TC_083 upgrade a station to profile 3; in 2.0.1 and 2.1 the test tells the CSMS through
+    the trigger API (set-security-profile).
+  evse:
+    evse_id: 1
+    connector_id: 1
+    connector_type: cType2
+    number_of_evses: 1
+    settings:
+      evse_id: CONFIGURED_EVSE_ID
+      connector_id: CONFIGURED_CONNECTOR_ID
+      connector_type: CONFIGURED_CONNECTOR_TYPE
+      number_of_evses: CONFIGURED_NUMBER_OF_EVSES
+    notes: Every test station has this one EVSE. Register it if the CSMS needs EVSEs in advance.
+  list:
+    - id: CP201_SP1
+      settings: {id: CP201_SP1}
+      ocpp: '2.0.1'
+      security_profile: 1
+      authentication: basic_auth
+      used_by: 2.0.1 blocks A–P
+    - id: CP202_SP2
+      settings: {id: CP201_SP2}
+      ocpp: '2.0.1'
+      security_profile: 2
+      authentication: basic_auth
+      used_by: 2.0.1 block A
+    - id: CP202_SP3
+      settings: {id: CP201_SP3}
+      ocpp: '2.0.1'
+      security_profile: 3
+      authentication: client_certificate
+      used_by: 2.0.1 block A
+    - id: CP16_SP1
+      settings: {id: CP16_SP1}
+      ocpp: '1.6'
+      security_profile: 1
+      authentication: basic_auth
+      used_by: Most 1.6 tests
+    - id: CP16_SP2
+      settings: {id: CP16_SP2}
+      ocpp: '1.6'
+      security_profile: 2
+      authentication: basic_auth
+      used_by: 1.6 TC_083, which upgrades it to profile 3
+    - id: CP16_SP3
+      settings: {id: CP16_SP3}
+      ocpp: '1.6'
+      security_profile: 3
+      authentication: client_certificate
+      used_by: 1.6 TLS and certificate tests
+    - id: CP21_SP1
+      settings: {id: CP21_SP1}
+      ocpp: '2.1'
+      security_profile: 1
+      authentication: basic_auth
+      used_by: 2.1 blocks A–S
+    - id: CP21_SP2
+      settings: {id: CP21_SP2}
+      ocpp: '2.1'
+      security_profile: 2
+      authentication: basic_auth
+      used_by: 2.1 block A
+    - id: CP21_SP3
+      settings: {id: CP21_SP3}
+      ocpp: '2.1'
+      security_profile: 3
+      authentication: client_certificate
+      used_by: 2.1 block A
+
+id_tokens:
+  step: 4
+  notes: >-
+    status is the idTokenInfo status that the CSMS answers for the token. ISO14443 tokens are card UIDs of 4 or 7
+    bytes in hexadecimal. 1.6 TC_023_2 and TC_023_3 create the expired and the blocked token at run time, through the
+    trigger API (create-token).
+  list:
+    - id_token: AABBCC01
+      type: ISO14443
+      status: Accepted
+      group: GROUP001
+      settings: {id_token: VALID_ID_TOKEN, type: VALID_ID_TOKEN_TYPE}
+      used_by: 2.0.1 B–L, N; 1.6; 2.1
+    - id_token: 100000C01
+      type: Central
+      status: Accepted
+      group: GROUP001
+      settings: {id_token: VALID_IDTOKEN_IDTOKEN, type: VALID_IDTOKEN_TYPE}
+      used_by: 2.0.1 O
+    - id_token: 100000C39B
+      type: Central
+      status: Accepted
+      group: GROUP001
+      settings: {id_token: VALID_ID_TOKEN_2, type: VALID_ID_TOKEN_TYPE_2}
+      used_by: C, D
+    - id_token: AABBCC02
+      type: ISO14443
+      status: Invalid
+      notes: Invalid, or unknown to the CSMS.
+      settings: {id_token: INVALID_ID_TOKEN, type: INVALID_ID_TOKEN_TYPE}
+      used_by: C, E; 1.6
+    - id_token: 100000C06
+      type: Central
+      status: Blocked
+      settings: {id_token: BLOCKED_ID_TOKEN, type: BLOCKED_ID_TOKEN_TYPE}
+      used_by: C; 1.6
+    - id_token: 100000C07
+      type: Central
+      status: Expired
+      settings: {id_token: EXPIRED_ID_TOKEN, type: EXPIRED_ID_TOKEN_TYPE}
+      used_by: C; 1.6
+    - id_token: MASTERC47
+      type: Central
+      status: Accepted
+      group: GROUP001
+      master_pass: true
+      settings: {id_token: MASTERPASS_ID_TOKEN, type: MASTERPASS_ID_TOKEN_TYPE, group: MASTERPASS_GROUP_ID}
+      used_by: C
+    - id_token: GROUP001
+      type: Central
+      status: Accepted
+      notes: The group token of the tokens above.
+      settings: {id_token: GROUP_ID}
+      used_by: C, H
+    - id_token: NLTZIC00000001
+      type: eMAID
+      status: Accepted
+      notes: The CN of the contract certificate (iso15118).
+      settings: {id_token: EMAID_ID_TOKEN, type: EMAID_ID_TOKEN_TYPE}
+      used_by: C (TC_C_50 – TC_C_52)
+    - id_token: AABBCC03
+      type: ISO14443
+      status: Accepted
+      notes: >-
+        A prepaid card with credit. The AuthorizeResponse has transactionLimit.maxCost (C17.FR.03).
+      settings: {id_token: PREPAID_ID_TOKEN, type: PREPAID_ID_TOKEN_TYPE}
+      used_by: 2.1 TC_C_103
+    - id_token: AABBCC04
+      type: ISO14443
+      status: NoCredit
+      notes: A prepaid card without credit (C17.FR.02).
+      settings: {id_token: PREPAID_NO_CREDIT_ID_TOKEN, type: PREPAID_NO_CREDIT_ID_TOKEN_TYPE}
+      used_by: 2.1 TC_C_104
+
+tariffs:
+  step: 5
+  list:
+    - stations: [CP201_SP1, CP21_SP1]
+      kind: energy
+      notes: >-
+        A price per kWh. After every periodic meter value the CSMS reports the running cost, as totalCost in the
+        TransactionEventResponse or with a CostUpdatedRequest (TC_I_01). The final TransactionEventResponse has
+        totalCost (TC_I_02).
+
+iso15118:
+  step: 6
+  contract_certificates:
+    trusted_root: certs/v2g_root_ca.pem
+    chain: [certs/v2g_root_ca.pem, certs/contract_sub_ca.pem, certs/contract_leaf.pem]
+    notes: >-
+      ECDSA. The contract certificate's CN is the eMAID NLTZIC00000001 (id_tokens). Without the root, a CSMS that
+      verifies the chain answers CertChainError (C07.FR.05, C07.FR.17).
+  v2g_certificate_chain:
+    root: certs/v2g_root_ca.pem
+    sub_cas: [certs/contract_sub_ca.pem]
+    settings: {root: CONFIGURED_V2G_ROOT_CERT, sub_cas: CONFIGURED_V2G_SUB_CA_CERTS}
+    notes: >-
+      2.1 TC_A_12 and TC_A_112: the V2G certificate that the CSMS has signed for the station leads to this chain. For
+      a CSMS whose V2G certificates another PKI signs, set the root to that PKI's root, and the sub-CAs to those that
+      the CSMS does not send in the chain (comma separated; empty when it sends them all).
+  mock_services:
+    notes: >-
+      The tests start these on the localhost of the machine they run on, over plain HTTP. The CSMS has to reach them
+      there. It sends RFC 6960 OCSP requests to the responderURL that the station gives.
+    services:
+      - service: OCSP responder
+        port: 19080
+        used_by: TC_C_50, TC_M_24
+      - service: OCSP responder
+        port: 19081
+        used_by: TC_C_51
+      - service: OCSP responder
+        port: 19082
+        url: http://localhost:19082/ocsp
+        used_by: TC_C_52
+        notes: The URL that the certificates name in their AIA extension.
+      - service: CPS proxy
+        port: 19081
+        used_by: TC_M_26, TC_M_28; 2.1 TC_M_100
+        notes: >-
+          The CSMS forwards Get15118EVCertificate to it: POST JSON {stationId, chargePointId, request: {action,
+          iso15118SchemaVersion, exiRequest}}, answered with {status, exiResponse}. For ISO 15118-20 the request also
+          has maximumContractCertificateChains and prioritizedEMAIDs, and the answer remainingContracts. A CSMS that
+          reaches its certificate provisioning service differently needs an adapter for these tests.
+
+csms_values:
+  notes: Other values that the CSMS has to match.
+  list:
+    - name: CSR subject
+      values: {organization: TZI Test, country: NL, organizational_unit: OCTT}
+      settings:
+        organization: CONFIGURED_CSR_ORGANIZATION
+        country: CONFIGURED_CSR_COUNTRY
+        organizational_unit: CONFIGURED_CSR_ORGANIZATIONAL_UNIT
+      notes: >-
+        The subject of the stations' certificate signing requests. A CSMS that checks the O against the organization
+        that it knows for the station (A00.FR.509) needs this one.
+    - name: VAT numbers
+      values: {valid: NL123456789B01, invalid: NL000000000B00}
+      settings: {valid: VALID_VAT_NUMBER, invalid: INVALID_VAT_NUMBER}
+      used_by: 2.1 TC_C_108
+      notes: >-
+        The CSMS answers VatNumberValidation Accepted for the valid one and Rejected for the invalid one. A CSMS that
+        checks VAT numbers with an external service needs a valid number that the service knows.
+    - name: QR code payments
+      values: {base_url: https://qr.example.com, shared_secret: mysharedsecret}
+      settings: {base_url: QR_CODE_BASE_URL, shared_secret: QR_CODE_SHARED_SECRET}
+      used_by: 2.1 TC_C_131 – TC_C_133
+      notes: >-
+        The CSMS's QR code URL template is <base_url>/{chargingstationid}/{evse}/{totp}/{version}, and it checks the
+        TOTP with the shared secret.
+    - name: Receipts
+      used_by: 2.1 TC_C_118
+      notes: The receipt URL that the CSMS gives answers an HTTP GET with a 2xx status.
+    - name: Log server
+      used_by: 2.1 TC_N_102, TC_N_103
+      notes: >-
+        The CSMS has a log server of its own, over HTTP and HTTPS, that takes uploads with HTTP Basic Authentication
+        and answers 401 without it (trigger API, get-log).
+
+changed_by_tests:
+  step: 10
+  notes: Restore these before a rerun, or a later test inherits the change.
+  list:
+    - what: Basic Auth password
+      stations: [CP201_SP1, CP21_SP1, CP16_SP1]
+      tests: TC_A_09, TC_A_10 (2.0.1 and 2.1); 1.6 TC_073
+      restore: The password of stations.basic_auth.
+    - what: Security profile
+      stations: [CP16_SP2]
+      tests: 1.6 TC_083
+      restore: >-
+        Security profile 2. TC_A_19 (2.0.1 and 2.1) restores its station itself, through set-security-profile.
+    - what: Open transactions
+      tests: A run that was stopped halfway
+      restore: >-
+        End them. A later start with the same idToken may otherwise get ConcurrentTx.

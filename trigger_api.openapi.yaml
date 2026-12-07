@@ -1,0 +1,1060 @@
+openapi: 3.1.0
+info:
+  title: tzi-OCTT trigger API
+  version: "1.0"
+  summary: The HTTP endpoints that a CSMS provides so that the tests can make it send its own requests.
+  description: |
+    OCTT test cases are interactive. Many test a request that the CSMS sends on its own initiative, such as a reset or
+    a remote start, and the test case marks the moment a person makes the CSMS send it as a Manual Action. The tests
+    perform each Manual Action through this API. Step 7 of CSMS_SETUP.md explains it. The OCPP 2.1 endpoints are
+    experimental and may still change; part 2 of 2.1/OPEN_QUESTIONS.md has their background.
+
+    Conventions:
+
+    - Every endpoint is a `POST` with a JSON body (`Content-Type: application/json`) under `CSMS_TRIGGER_ADDRESS`.
+    - Request bodies use the field names of the OCPP messages, unless a schema here says otherwise.
+    - An endpoint that sends the station a request is called while the station is connected to the CSMS. The CSMS
+      answers once the station has answered, whatever it answered. An endpoint that sends nothing is answered at once.
+    - The answer is HTTP 200 with a JSON body. No test reads the body, but it has to be JSON: `{}` will do, and the
+      station's response payload is a good choice. The client waits up to 30 seconds.
+    - When the CSMS cannot do what an endpoint asks, it answers with an error status (4xx or 5xx) and the reason. The
+      test then fails at once, instead of waiting for a request that does not come.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:5001
+    description: The default CSMS_TRIGGER_ADDRESS
+tags:
+  - name: OCPP 2.0.1
+    description: Endpoints under /api/octt/2.0.1/{stationId}, for the stations CP201_SP1, CP202_SP2 and CP202_SP3.
+  - name: OCPP 1.6
+    description: Endpoints under /api/octt/1.6/{stationId}, for the stations CP16_SP1, CP16_SP2 and CP16_SP3.
+  - name: Shared
+    description: Endpoints without an OCPP version in their path.
+  - name: OCPP 2.1 (experimental)
+    description: Endpoints under /api/octt/2.1, for the stations CP21_SP1, CP21_SP2 and CP21_SP3.
+
+paths:
+
+  # OCPP 2.0.1
+
+  /api/octt/2.0.1/{stationId}/call/{action}:
+    post:
+      tags: [OCPP 2.0.1]
+      operationId: call201
+      summary: Send the station an OCPP 2.0.1 request
+      description: >-
+        The CSMS sends the station a CALL with this action, and the body as its payload. The body is valid against
+        2.0.1/schema/{action}Request.json.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+        - name: action
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Action201'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OcppPayload'
+            example:
+              type: OnIdle
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.0.1/{stationId}/trigger-message:
+    post:
+      tags: [OCPP 2.0.1]
+      operationId: triggerMessage201
+      summary: Send TriggerMessage
+      description: The CSMS sends a TriggerMessageRequest with this payload.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/TriggerMessage'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.0.1/{stationId}/update-basic-auth-password:
+    post:
+      tags: [OCPP 2.0.1]
+      operationId: updateBasicAuthPassword201
+      summary: Give the station a new Basic Auth password
+      description: >-
+        The CSMS generates a new Basic Auth password and sets it on the station: a SetVariablesRequest for
+        SecurityCtrlr.BasicAuthPassword (A01). Used by TC_A_09 and TC_A_10.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/Empty'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.0.1/{stationId}/get-variables:
+    post:
+      tags: [OCPP 2.0.1]
+      operationId: getVariables201
+      summary: Send GetVariablesRequests
+      description: >-
+        The CSMS sends GetVariablesRequests for these items, as many as the station's ItemsPerMessageGetVariables
+        requires, and answers once the station has answered them all.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/GetVariables'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.0.1/{stationId}/set-variables:
+    post:
+      tags: [OCPP 2.0.1]
+      operationId: setVariables201
+      summary: Send SetVariablesRequests
+      description: >-
+        The CSMS sends SetVariablesRequests for these items, as many as the station's ItemsPerMessageSetVariables
+        requires, and answers once the station has answered them all.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/SetVariables'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.0.1/{stationId}/clear-variable-monitoring:
+    post:
+      tags: [OCPP 2.0.1]
+      operationId: clearVariableMonitoring201
+      summary: Clear monitors
+      description: >-
+        The CSMS clears these monitors: it sends ClearVariableMonitoringRequests, as many as the station's
+        ItemsPerMessageClearVariableMonitoring requires (N06.FR.04), and answers once the station has answered them
+        all. TC_N_18 first has the CSMS read that limit through get-variables.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/ClearVariableMonitoring'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.0.1/{stationId}/set-items-per-message:
+    post:
+      tags: [OCPP 2.0.1]
+      operationId: setItemsPerMessage201
+      summary: Record the station's ItemsPerMessage limits
+      description: >-
+        The CSMS records how many items the station takes in one GetVariablesRequest, SetVariablesRequest or
+        GetReportRequest. No OCPP message. Used by TC_B_08.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Field names in snake_case. Any of the three.
+              properties:
+                get_variables:
+                  type: integer
+                  minimum: 1
+                set_variables:
+                  type: integer
+                  minimum: 1
+                get_report:
+                  type: integer
+                  minimum: 1
+              minProperties: 1
+              additionalProperties: false
+            example:
+              get_variables: 4
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.0.1/{stationId}/set-pending-boot:
+    post:
+      tags: [OCPP 2.0.1]
+      operationId: setPendingBoot201
+      summary: Answer the station's next BootNotification Pending or Accepted
+      description: >-
+        No OCPP message. The station may be offline when this is called. Used by TC_B_02, TC_B_30 and TC_B_31.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/SetPendingBoot'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.0.1/{stationId}/set-security-profile:
+    post:
+      tags: [OCPP 2.0.1]
+      operationId: setSecurityProfile201
+      summary: Record the station's security profile
+      description: >-
+        The CSMS records that the station now uses this security profile, as after a completed upgrade, and refuses
+        lower profiles from it. No OCPP message. TC_A_19 calls it to upgrade CP202_SP2 to profile 3, and again at its
+        end to restore profile 2.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/SetSecurityProfile'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  # OCPP 1.6
+
+  /api/octt/1.6/{stationId}/{action}:
+    post:
+      tags: [OCPP 1.6]
+      operationId: call16
+      summary: Send the station an OCPP 1.6 request
+      description: >-
+        The CSMS sends the station the request that the action names, with the body as its payload:
+        remote-start-transaction sends RemoteStartTransaction, extended-trigger-message the ExtendedTriggerMessage of
+        the 1.6 security extension.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+        - name: action
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Action16'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OcppPayload'
+            example:
+              idTag: AABBCC01
+              connectorId: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  # Shared
+
+  /api/octt/set-basic-auth-password:
+    post:
+      tags: [Shared]
+      operationId: setBasicAuthPassword
+      summary: Store a station's new Basic Auth password
+      description: >-
+        The CSMS stores this Basic Auth password for the station, for its next connections. No OCPP message. Used by
+        TC_A_09 (2.0.1 and 2.1) and 1.6 TC_073.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Field names in snake_case.
+              required: [station_id, password]
+              properties:
+                station_id:
+                  type: string
+                password:
+                  type: string
+              additionalProperties: false
+            example:
+              station_id: CP201_SP1
+              password: test1234test1234
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/create-token:
+    post:
+      tags: [Shared]
+      operationId: createToken
+      summary: Create or update an ID token with a status
+      description: >-
+        The CSMS creates the ID token, or updates it, with this status. Used by 1.6 TC_023_2 and TC_023_3.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Field names in snake_case.
+              required: [token_id, status]
+              properties:
+                token_id:
+                  type: string
+                status:
+                  type: string
+                  enum: [Blocked, Expired]
+              additionalProperties: false
+            example:
+              token_id: 100000C07
+              status: Expired
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  # OCPP 2.1 (experimental)
+
+  /api/octt/2.1/{stationId}/call/{action}:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: call21
+      summary: Send the station an OCPP 2.1 request
+      description: >-
+        The CSMS sends the station a CALL with this action, and the body as its payload. The body is valid against the
+        OCPP 2.1 schema of the request, with one exception: in call/SetChargingProfile the chargingProfile.id may be
+        left out, and the CSMS then chooses it, above MaxExternalConstraintsId (K01.FR.80).
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+        - name: action
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Action21'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OcppPayload'
+            example:
+              type: OnIdle
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/trigger-message:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: triggerMessage21
+      summary: Send TriggerMessage
+      description: The CSMS sends a TriggerMessageRequest with this payload.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/TriggerMessage'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/update-basic-auth-password:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: updateBasicAuthPassword21
+      summary: Give the station a new Basic Auth password
+      description: As in OCPP 2.0.1. Used by TC_A_09 and TC_A_10.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/Empty'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/get-variables:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: getVariables21
+      summary: Send GetVariablesRequests
+      description: As in OCPP 2.0.1.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/GetVariables'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/set-variables:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: setVariables21
+      summary: Send SetVariablesRequests
+      description: As in OCPP 2.0.1.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/SetVariables'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/clear-variable-monitoring:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: clearVariableMonitoring21
+      summary: Clear monitors
+      description: As in OCPP 2.0.1. Used by TC_N_18.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/ClearVariableMonitoring'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/set-pending-boot:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: setPendingBoot21
+      summary: Answer the station's next BootNotification Pending or Accepted
+      description: As in OCPP 2.0.1. No OCPP message.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/SetPendingBoot'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/set-security-profile:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: setSecurityProfile21
+      summary: Record the station's security profile
+      description: >-
+        As in OCPP 2.0.1. No OCPP message. TC_A_19 upgrades CP21_SP2 to profile 3, and restores it at its end.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/SetSecurityProfile'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/set-network-configuration:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: setNetworkConfiguration21
+      summary: Set a network profile through the device model
+      description: >-
+        The CSMS sets the network profile with SetVariablesRequests for the variables of the component
+        NetworkConfiguration with instance configurationSlot, and sets ApnEnabled and VpnEnabled itself (B09.FR.29,
+        B09.FR.30). Used by TC_B_105.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [configurationSlot, connectionData]
+              properties:
+                configurationSlot:
+                  type: integer
+                connectionData:
+                  type: object
+                  description: A NetworkConnectionProfileType, as in a SetNetworkProfileRequest.
+              additionalProperties: false
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/kiosk-payment-authorized:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: kioskPaymentAuthorized21
+      summary: A payment kiosk authorized a payment card for the station
+      description: >-
+        What a stand-alone payment terminal tells the CSMS (C24). The CSMS sends a RequestStartTransactionRequest with
+        the pspRef as a DirectPayment idToken (C24.FR.01), and sets the transaction limit. Used by TC_C_125 and
+        TC_C_126.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pspRef, evseId, cardLast4Digits, authorizationAmount]
+              properties:
+                pspRef:
+                  type: string
+                  description: The reference of the payment at the payment service provider.
+                evseId:
+                  type: integer
+                cardLast4Digits:
+                  type: string
+                authorizationAmount:
+                  type: number
+              additionalProperties: false
+            example:
+              pspRef: PSP-92209617-80f7-446a-8e61-cf0bb5b0b92b
+              evseId: 1
+              cardLast4Digits: '1234'
+              authorizationAmount: 50.0
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/set-transaction-limit:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: setTransactionLimit21
+      summary: Set a limit for a transaction of the station
+      description: >-
+        The CSMS records a limit for the transaction: the ongoing one of the station, or else its next one, unless
+        transactionId names one. It sends the limit once, in the first possible TransactionEventResponse (E16.FR.02).
+        No OCPP message of its own. Used by TC_E_102, TC_E_109, TC_E_110 and TC_E_111.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                maxCost:
+                  type: number
+                maxEnergy:
+                  type: number
+                  description: Wh.
+                maxTime:
+                  type: integer
+                  description: Seconds.
+                maxSoC:
+                  type: integer
+                  description: Percent.
+                transactionId:
+                  type: string
+              anyOf:
+                - required: [maxCost]
+                - required: [maxEnergy]
+                - required: [maxTime]
+                - required: [maxSoC]
+              additionalProperties: false
+            example:
+              maxEnergy: 5000
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/provide-charging-profiles:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: provideChargingProfiles21
+      summary: Turn on or off that the CSMS provides charging profiles for charging needs
+      description: >-
+        Off: the CSMS answers a NotifyEVChargingNeedsRequest of an ISO 15118-20 session with status NoChargingProfile
+        (K18.FR.04, K19.FR.04). On: it provides a charging profile (K15 - K20). No OCPP message. Used by TC_K_126.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled:
+                  type: boolean
+              additionalProperties: false
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/get-log:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: getLog21
+      summary: Send GetLog for an upload to the CSMS's own log server
+      description: >-
+        The CSMS sends a GetLogRequest whose remoteLocation is its own log server, over this scheme, with userinfo
+        for HTTP Basic Authentication. The test then uploads there: first without the credentials, which the log
+        server answers with 401, then with them. Used by TC_N_102 and TC_N_103.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [logType, scheme, requestId]
+              properties:
+                logType:
+                  type: string
+                  description: A LogEnumType value.
+                scheme:
+                  type: string
+                  enum: [http, https]
+                requestId:
+                  type: integer
+              additionalProperties: false
+            example:
+              logType: DiagnosticsLog
+              scheme: http
+              requestId: 1
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/{stationId}/update-dynamic-schedule:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: updateDynamicSchedule21
+      summary: Update a Dynamic charging profile at intervals
+      description: >-
+        From now on the CSMS sends an UpdateDynamicScheduleRequest with this scheduleUpdate for the charging profile
+        every interval seconds, until the profile is cleared (K28, Q04). It can answer at once. Used by TC_Q_109 and
+        TC_Q_117.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [chargingProfileId, interval, scheduleUpdate]
+              properties:
+                chargingProfileId:
+                  type: integer
+                interval:
+                  type: integer
+                  description: Seconds.
+                scheduleUpdate:
+                  type: object
+                  description: A ChargingScheduleUpdateType.
+              additionalProperties: false
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/qr-code-payment:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: qrCodePayment21
+      summary: An EV driver opened a QR code URL and paid
+      description: >-
+        The CSMS validates the one-time password of the URL (C25). For a valid URL it sends a
+        RequestStartTransactionRequest to the station that the URL names (C25.FR.07, C25.FR.09, C25.FR.23). It
+        answers HTTP 200 for an invalid URL too. The URL template is QR_CODE_BASE_URL followed by
+        /{chargingstationid}/{evse}/{totp}/{version}, with QR_CODE_SHARED_SECRET. Used by TC_C_131, TC_C_132 and
+        TC_C_133.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [qrUrl]
+              properties:
+                qrUrl:
+                  type: string
+              additionalProperties: false
+            example:
+              qrUrl: https://qr.example.com/CP21_SP1/1/xLPXYl2Z/1?maxenergy=20000
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+  /api/octt/2.1/driver-tariff:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: driverTariff21
+      summary: Set or remove the driver-specific tariff of an idToken
+      description: >-
+        The CSMS gives the idToken this tariff (I08), or removes it when tariff is null. The test removes it again at
+        its end. No OCPP message. Used by TC_I_109.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idToken, tariff]
+              properties:
+                idToken:
+                  type: object
+                  description: An IdTokenType.
+                  required: [idToken, type]
+                  properties:
+                    idToken:
+                      type: string
+                    type:
+                      type: string
+                tariff:
+                  description: A TariffType, or null to remove the tariff.
+                  type: [object, 'null']
+              additionalProperties: false
+            example:
+              idToken:
+                idToken: AABBCC01
+                type: ISO14443
+              tariff: null
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
+components:
+
+  parameters:
+    StationId:
+      name: stationId
+      in: path
+      required: true
+      description: The station's ID, as the station connects with it (step 3 of CSMS_SETUP.md).
+      schema:
+        type: string
+      example: CP201_SP1
+
+  schemas:
+    OcppPayload:
+      type: object
+      description: The payload of an OCPP request, with the field names of its OCPP JSON schema.
+
+    Action201:
+      type: string
+      description: The OCPP 2.0.1 actions that the tests send through call/{action}.
+      enum:
+        - CancelReservation
+        - ChangeAvailability
+        - ClearCache
+        - ClearChargingProfile
+        - ClearDisplayMessage
+        - ClearVariableMonitoring
+        - CustomerInformation
+        - DeleteCertificate
+        - GetBaseReport
+        - GetChargingProfiles
+        - GetCompositeSchedule
+        - GetDisplayMessages
+        - GetInstalledCertificateIds
+        - GetLocalListVersion
+        - GetLog
+        - GetMonitoringReport
+        - GetReport
+        - GetTransactionStatus
+        - InstallCertificate
+        - PublishFirmware
+        - RequestStartTransaction
+        - RequestStopTransaction
+        - ReserveNow
+        - Reset
+        - SendLocalList
+        - SetChargingProfile
+        - SetDisplayMessage
+        - SetMonitoringBase
+        - SetMonitoringLevel
+        - SetNetworkProfile
+        - SetVariableMonitoring
+        - SetVariables
+        - TriggerMessage
+        - UnlockConnector
+        - UnpublishFirmware
+        - UpdateFirmware
+
+    Action21:
+      type: string
+      description: >-
+        The OCPP 2.1 actions that the tests send through call/{action}: those of OCPP 2.0.1, and 13 that are new in
+        OCPP 2.1.
+      enum:
+        - CancelReservation
+        - ChangeAvailability
+        - ClearCache
+        - ClearChargingProfile
+        - ClearDisplayMessage
+        - ClearVariableMonitoring
+        - CustomerInformation
+        - DeleteCertificate
+        - GetBaseReport
+        - GetChargingProfiles
+        - GetCompositeSchedule
+        - GetDisplayMessages
+        - GetInstalledCertificateIds
+        - GetLocalListVersion
+        - GetLog
+        - GetMonitoringReport
+        - GetReport
+        - GetTransactionStatus
+        - InstallCertificate
+        - PublishFirmware
+        - RequestStartTransaction
+        - RequestStopTransaction
+        - ReserveNow
+        - Reset
+        - SendLocalList
+        - SetChargingProfile
+        - SetDisplayMessage
+        - SetMonitoringBase
+        - SetMonitoringLevel
+        - SetNetworkProfile
+        - SetVariableMonitoring
+        - SetVariables
+        - TriggerMessage
+        - UnlockConnector
+        - UnpublishFirmware
+        - UpdateFirmware
+        # New in OCPP 2.1
+        - AdjustPeriodicEventStream
+        - AFRRSignal
+        - ChangeTransactionTariff
+        - ClearDERControl
+        - ClearTariffs
+        - GetDERControl
+        - GetPeriodicEventStream
+        - GetTariffs
+        - NotifyAllowedEnergyTransfer
+        - RequestBatterySwap
+        - SetDefaultTariff
+        - SetDERControl
+        - UsePriorityCharging
+
+    Action16:
+      type: string
+      description: >-
+        The OCPP 1.6 requests that the tests have the CSMS send, in kebab-case. certificate-signed,
+        delete-certificate, extended-trigger-message, get-installed-certificate-ids, get-log, install-certificate and
+        signed-update-firmware are messages of the 1.6 security extension.
+      enum:
+        - cancel-reservation
+        - certificate-signed
+        - change-availability
+        - change-configuration
+        - clear-cache
+        - clear-charging-profile
+        - delete-certificate
+        - extended-trigger-message
+        - get-composite-schedule
+        - get-configuration
+        - get-diagnostics
+        - get-installed-certificate-ids
+        - get-local-list-version
+        - get-log
+        - install-certificate
+        - remote-start-transaction
+        - remote-stop-transaction
+        - reserve-now
+        - reset
+        - send-local-list
+        - set-charging-profile
+        - signed-update-firmware
+        - trigger-message
+        - unlock-connector
+        - update-firmware
+
+  requestBodies:
+    Empty:
+      required: false
+      description: An empty JSON object.
+      content:
+        application/json:
+          schema:
+            type: object
+            maxProperties: 0
+          example: {}
+
+    TriggerMessage:
+      required: true
+      description: A TriggerMessageRequest payload.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [requestedMessage]
+            properties:
+              requestedMessage:
+                type: string
+              evse:
+                type: object
+                description: An EVSEType.
+                required: [id]
+                properties:
+                  id:
+                    type: integer
+                  connectorId:
+                    type: integer
+              customTrigger:
+                type: string
+                description: OCPP 2.1 only.
+          example:
+            requestedMessage: SignChargingStationCertificate
+
+    GetVariables:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [getVariableData]
+            properties:
+              getVariableData:
+                type: array
+                minItems: 1
+                description: GetVariableDataType items, as in a GetVariablesRequest.
+                items:
+                  type: object
+                  required: [component, variable]
+            additionalProperties: false
+          example:
+            getVariableData:
+              - component:
+                  name: OCPPCommCtrlr
+                variable:
+                  name: OfflineThreshold
+
+    SetVariables:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [setVariableData]
+            properties:
+              setVariableData:
+                type: array
+                minItems: 1
+                description: SetVariableDataType items, as in a SetVariablesRequest.
+                items:
+                  type: object
+                  required: [attributeValue, component, variable]
+            additionalProperties: false
+          example:
+            setVariableData:
+              - component:
+                  name: OCPPCommCtrlr
+                variable:
+                  name: OfflineThreshold
+                attributeValue: '123'
+
+    ClearVariableMonitoring:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id]
+            properties:
+              id:
+                type: array
+                minItems: 1
+                description: The ids of the monitors to clear.
+                items:
+                  type: integer
+            additionalProperties: false
+          example:
+            id: [1, 2, 3, 4]
+
+    SetPendingBoot:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [pending]
+            properties:
+              pending:
+                type: boolean
+                description: true for Pending, false for Accepted.
+            additionalProperties: false
+          example:
+            pending: true
+
+    SetSecurityProfile:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            description: Field names in snake_case.
+            required: [security_profile]
+            properties:
+              security_profile:
+                type: integer
+                enum: [1, 2, 3]
+            additionalProperties: false
+          example:
+            security_profile: 3
+
+  responses:
+    Done:
+      description: >-
+        Done. For an endpoint that sends the station requests: the station has answered them, whatever it answered.
+        Any JSON body; the station's response payload is a good choice.
+      content:
+        application/json:
+          schema: {}
+          example:
+            status: Accepted
+    Failed:
+      description: >-
+        The CSMS cannot do what the endpoint asks, or did not get the station's answer. The body says why. The test
+        fails at once.
+      content:
+        application/json:
+          schema: {}
+        text/plain:
+          schema:
+            type: string

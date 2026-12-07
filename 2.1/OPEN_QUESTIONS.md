@@ -67,7 +67,8 @@ here for the trigger API and the settings.
 ## 2. Trigger API of the 2.1 tests
 
 The conventions are those of 2.0.1 (`CSMS_SETUP.md`, step 7): a `POST` with a JSON body under
-`CSMS_TRIGGER_ADDRESS`, answered with HTTP 200 and a JSON body. `2.1/trigger.py` is the client.
+`CSMS_TRIGGER_ADDRESS`, answered with HTTP 200 and a JSON body. `2.1/trigger.py` is the client, and
+`trigger_api.openapi.yaml` describes these endpoints as an OpenAPI document.
 
 ### Station endpoints: `/api/octt/2.1/{stationId}/…`
 
