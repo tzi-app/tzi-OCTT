@@ -1,21 +1,24 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_J_04_CSMS
-    Note over CS,CSMS: Clock-aligned Meter Values - Signed
-    Note over CS,CSMS: Use case: J01 | Requirement: J01.FR.21
-    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted
+    Note over CS,CSMS: TC_J_04 - Clock-aligned Meter Values - Signed
+    Note over CS,CSMS: Use case: J01 | Requirements: J01.FR.21
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted, after Authorized
 
-    Note over CS,CSMS: 1. Execute Reusable State EVDisconnected
-
-    CS->>CSMS: StatusNotificationRequest [connectorStatus=Available]
+    Note over CS,CSMS: 1. Reusable State EVDisconnected, after the Reusable States StopAuthorized and EVConnectedPostSession
+    Note over CS: Waits TRANSACTION_DURATION seconds (StopAuthorized)
+    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=StopAuthorized, idToken=VALID_ID_TOKEN (type VALID_ID_TOKEN_TYPE)]
+    CSMS-->>CS: TransactionEventResponse
+    Note over CS,CSMS: Validation: idTokenInfo.status Accepted (StopAuthorized)
+    CS->>CSMS: TransactionEventRequest [eventType=Updated, triggerReason=ChargingStateChanged, chargingState=EVConnected]
+    CSMS-->>CS: TransactionEventResponse
+    CS->>CSMS: StatusNotificationRequest [connectorStatus=Available, evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID]
     CSMS-->>CS: StatusNotificationResponse
-
-    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Available]
+    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Available, component=Connector, variable=AvailabilityState]
     CSMS-->>CS: NotifyEventResponse
-
-    CS->>CSMS: TransactionEventRequest [eventType=Ended]
-    Note right of CS: Contains MeterValue field with timestamp interval at configured Tx-ended interval<br/>sampledValue.context = Sample.Clock<br/>AND last one has Transaction.End<br/>sampledValue.signedMeterValue present<br/>triggerReason = EVCommunicationLost<br/>stoppedReason = EVDisconnected
-
+    CS->>CSMS: TransactionEventRequest [eventType=Ended, triggerReason=EVCommunicationLost, chargingState=Idle, stoppedReason=EVDisconnected, meterValue]
+    Note over CS,CSMS: meterValue: a reading at every clock-aligned moment of the transaction, TX_ENDED_METER_VALUES_INTERVAL seconds apart, with sampledValue.context Sample.Clock,
+    Note over CS,CSMS: and a last one at its end, with Transaction.End
+    Note over CS,CSMS: each sampledValue with a signedMeterValue: OCMF, signed with a key of the meter that is made for the test run
     CSMS-->>CS: TransactionEventResponse

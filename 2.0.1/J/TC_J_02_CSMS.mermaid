@@ -1,29 +1,18 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_J_02_CSMS
-    Note over CS,CSMS: Clock-aligned Meter Values - Transaction ongoing
-    Note over CS,CSMS: Use case: J01 | Requirement: J01.FR.18
-    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted
+    Note over CS,CSMS: TC_J_02 - Clock-aligned Meter Values - Transaction ongoing
+    Note over CS,CSMS: Use case: J01 | Requirements: J01.FR.18
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted for CONFIGURED_EVSE_ID, after Authorized
 
-    loop Repeated every configured clock-aligned interval for evseId=0 and idle EVSEs
-        CS->>CSMS: MeterValuesRequest
-        Note right of CS: sampledValue.context = Sample.Clock
-
-        CSMS-->>CS: MeterValuesResponse
-
-        CS->>CSMS: NotifyEventRequest
-        Note right of CS: trigger = Periodic<br/>component.name = FiscalMetering
-
-        CSMS-->>CS: NotifyEventResponse
+    loop At clock-aligned moments CLOCK_ALIGNED_METER_VALUES_INTERVAL seconds apart, until TRANSACTION_DURATION seconds have passed
+        loop For evseId 0 and every idle EVSE
+            CS->>CSMS: 1. MeterValuesRequest [evseId, timestamp=the clock-aligned moment, sampledValue.context=Sample.Clock]
+            CSMS-->>CS: 2. MeterValuesResponse
+            CS->>CSMS: 1. NotifyEventRequest [timestamp=the clock-aligned moment, trigger=Periodic, component.name=FiscalMetering, variable.name=EnergyImportRegister]
+            CSMS-->>CS: 2. NotifyEventResponse
+        end
+        CS->>CSMS: 3. TransactionEventRequest [eventType=Updated, triggerReason=MeterValueClock, timestamp=the clock-aligned moment, sampledValue.context=Sample.Clock]
+        CSMS-->>CS: 4. TransactionEventResponse
     end
-
-    loop Repeated every configured clock-aligned interval until configured transaction duration reached
-        CS->>CSMS: TransactionEventRequest
-        Note right of CS: triggerReason = MeterValueClock<br/>eventType = Updated<br/>evse.id = configured evseId<br/>sampledValue.context = Sample.Clock
-
-        CSMS-->>CS: TransactionEventResponse
-    end
-
-    Note over CS,CSMS: Test ends after configured transaction duration

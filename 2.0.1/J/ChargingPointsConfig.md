@@ -1,167 +1,77 @@
-# Charging Points Configuration - Test Set J (Meter Values)
-
-## Overview
+# Charging Points Configuration - J (Meter Values)
 
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-Test set J requires **1 charging point** configured in the CSMS using Security Profile 1 (Basic Auth over WS). These tests verify that the CSMS correctly handles clock-aligned and sampled meter values in various transaction lifecycle stages: no transaction, transaction ongoing, transaction started, transaction ended, and with signed meter data.
+The 9 tests of block J play a Charging Station against your CSMS: clock-aligned meter values (J01) and sampled meter
+values (J02), without a transaction, during one, at its start and at its end, and signed.
+[CSMS_SETUP.md](../../CSMS_SETUP.md) describes the setup of your CSMS, and
+[docs/csms_setup.yaml](../../docs/csms_setup.yaml) has it as data. This page lists what the tests of block J use of it.
+Each test's docstring lists its settings, and `TC_J_<nn>_CSMS.mermaid` next to it shows its messages.
 
----
+## Station
 
-## Charging Points
+Every test connects as one station, registered as step 3 of the setup describes:
 
-### 1. BASIC_AUTH_CP (Security Profile 1)
-
-| Property | Value |
-|---|---|
-| **Env Variable** | `BASIC_AUTH_CP` |
-| **Security Profile** | 1 |
-| **Transport** | WS (unsecured WebSocket) |
-| **Authentication** | HTTP Basic Auth (username = Charging Station ID) |
-| **Password Env Variable** | `BASIC_AUTH_CP_PASSWORD` |
-| **Connection URL** | `{CSMS_ADDRESS}/{BASIC_AUTH_CP}` |
-| **EVSEs** | EVSE 1 |
-| **Connectors** | Connector 1 on EVSE 1 |
-
-**Used in tests:** TC_J_01, TC_J_02, TC_J_03, TC_J_04, TC_J_07, TC_J_08, TC_J_09, TC_J_10, TC_J_11
-
-**CSMS requirements:**
-- Must accept valid Basic Auth credentials (username = CP ID, password = configured password)
-- Must respond to `BootNotificationRequest` with `status = Accepted`
-- Must respond to `StatusNotificationRequest`
-- Must respond to `MeterValuesRequest` with `MeterValuesResponse` (J01.FR.18)
-- Must respond to `NotifyEventRequest` with `NotifyEventResponse`
-- Must respond to `TransactionEventRequest` with `TransactionEventResponse` (J02.FR.19)
-- Must handle `AuthorizeRequest` and respond with `idTokenInfo.status = Accepted` for valid tokens
-- Must handle signed meter values in `sampledValue.signedMeterValue` (J01.FR.21, J02.FR.21)
-
----
-
-## Environment Variables
-
-### Connection Endpoints
-
-| Variable | Description | Example |
+| Setting | Default | What it is |
 |---|---|---|
-| `CSMS_ADDRESS` | WebSocket (WS) endpoint for SP1 connections | `ws://csms.example.com:8080` |
+| `CP201_SP1` | `CP201_SP1` | The station ID. Security profile 1: Basic Auth, with the station ID as username |
+| `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` | The station's Basic Auth password |
+| `CSMS_ADDRESS` | `wss://localhost:9000` | The address of the CSMS |
+| `CSMS_ADDRESS_SP1` | empty: `CSMS_ADDRESS` | The address of security profile 1. The station connects at `<address>/<station ID>` |
+| `TLS_CA_CERT` | `certs/ca.pem` | At a `wss://` address, the CA certificate that verifies the CSMS's server certificate |
 
-### Charging Point Identifiers
+- The WebSocket subprotocol is `ocpp2.0.1`.
+- The station has no client certificate: security profile 1 does not use one. At a `ws://` address it connects
+  without TLS.
 
-| Variable | Description |
-|---|---|
-| `BASIC_AUTH_CP` | Charging Station ID for SP1 (Basic Auth) |
+## EVSE and connector
 
-### Credentials
+The station has `CONFIGURED_NUMBER_OF_EVSES` EVSEs (default 1), each with connector `CONFIGURED_CONNECTOR_ID`
+(default 1). The transactions run on EVSE `CONFIGURED_EVSE_ID` (default 1).
 
-| Variable | Description |
-|---|---|
-| `BASIC_AUTH_CP_PASSWORD` | Password for Basic Auth (minimum 16 characters) |
+- TC_J_01 sends clock-aligned meter values for evseId 0, the main meter, and for every EVSE.
+- TC_J_02 sends them for evseId 0 and every idle EVSE, and those of the EVSE of the transaction in TransactionEvents.
 
-### Valid ID Tokens
+## ID tokens
 
-| Variable | Description | Used By |
-|---|---|---|
-| `VALID_ID_TOKEN` | Valid ID token value | TC_J_02, TC_J_03, TC_J_04, TC_J_08, TC_J_09, TC_J_10, TC_J_11 |
-| `VALID_ID_TOKEN_TYPE` | Type of the valid ID token (e.g., `Central`) | TC_J_02, TC_J_03, TC_J_04, TC_J_08, TC_J_09, TC_J_10, TC_J_11 |
+| Token | Type | Status at the CSMS | Group | Settings | Tests |
+|---|---|---|---|---|---|
+| `AABBCC01` | ISO14443 | Accepted | GROUP001 | `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | TC_J_02, TC_J_03, TC_J_04, TC_J_08, TC_J_09, TC_J_10, TC_J_11 |
 
-### EVSE and Connector Configuration
+These tests check that the CSMS answers the token Accepted in the Reusable State Authorized, and TC_J_03, TC_J_04,
+TC_J_10 and TC_J_11 in StopAuthorized as well.
 
-| Variable | Description | Default |
-|---|---|---|
-| `CONFIGURED_EVSE_ID` | EVSE identifier | `1` |
-| `CONFIGURED_CONNECTOR_ID` | Connector identifier | `1` |
+## Settings of the block
 
-### Timeouts and Intervals
-
-| Variable | Description | Default | Used By |
+| Setting | Default | What it is | Tests |
 |---|---|---|---|
-| `CLOCK_ALIGNED_METER_VALUES_INTERVAL` | Interval (seconds) between clock-aligned meter value reports | `1` | TC_J_01, TC_J_02 |
-| `SAMPLED_METER_VALUES_INTERVAL` | Interval (seconds) between periodic sampled meter value reports | `1` | TC_J_09 |
-| `TRANSACTION_DURATION` | Duration (seconds) of the simulated charging transaction | `5` | TC_J_02, TC_J_03, TC_J_04, TC_J_10, TC_J_11 |
-| `TX_ENDED_METER_VALUES_INTERVAL` | Interval (seconds) between meter values in the Ended TransactionEventRequest | `1` | TC_J_03, TC_J_04, TC_J_10, TC_J_11 |
+| `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | `AABBCC01`, `ISO14443` | `<Configured valid_idtoken_idtoken>`, `<Configured valid_idtoken_type>`: the idToken of the Authorized and StopAuthorized states | TC_J_02, TC_J_03, TC_J_04, TC_J_08, TC_J_09, TC_J_10, TC_J_11 |
+| `CONFIGURED_EVSE_ID` | `1` | `<Configured evseId>`: the EVSE of the transaction | All tests except TC_J_01 |
+| `CONFIGURED_CONNECTOR_ID` | `1` | `<Configured connectorId>`: the connector of the transaction | All tests except TC_J_01 |
+| `CONFIGURED_NUMBER_OF_EVSES` | `1` | The EVSEs of the station, 1 to this number | TC_J_01, TC_J_02 |
+| `CLOCK_ALIGNED_METER_VALUES_INTERVAL` | `1` | `<Configured clock-aligned Meter Values interval>`, in seconds | TC_J_01, TC_J_02 |
+| `SAMPLED_METER_VALUES_INTERVAL` | `1` | `<Configured sampled Meter Values interval>`, in seconds | TC_J_09 |
+| `TX_ENDED_METER_VALUES_INTERVAL` | `1` | `<configured clock-aligned Tx ended Meter Values interval>`, in seconds: the clock-aligned interval of the readings in the Ended event, at most `TRANSACTION_DURATION` for clock-aligned moments to fall in the transaction (TC_J_03, TC_J_04); or the interval of its sampled readings (TC_J_10, TC_J_11) | TC_J_03, TC_J_04, TC_J_10, TC_J_11 |
+| `TRANSACTION_DURATION` | `5` | `<Configured transaction duration>`, in seconds: how long TC_J_02 sends meter values, and how long StopAuthorized waits in the others | TC_J_02, TC_J_03, TC_J_04, TC_J_10, TC_J_11 |
 
----
+The general run settings, such as `CSMS_CLOSE_QUIET`, are in the
+[settings reference](../../CSMS_SETUP.md#reference-all-settings).
 
-## ID Token Configuration in CSMS
+## Signed meter values
 
-The CSMS must have the following ID token configured:
+TC_J_04 and TC_J_11 send each reading of their Ended event with a signedMeterValue: OCMF data, signed with ECDSA
+(`ECDSA-secp256r1-SHA256`) by a key of the station's meter that the test makes for the run. Each signedMeterValue
+carries the meter's public key. No setting configures the key, so your CSMS cannot know it in advance.
 
-| Token | CSMS Status | Notes |
-|---|---|---|
-| `VALID_ID_TOKEN` | **Accepted** | Must be authorized for charging on the configured EVSE |
+## Trigger API
 
----
+The tests of block J do not use the trigger API: the station sends every message itself.
 
-## Test-to-Charging-Point Matrix
+## Boots and changes at the CSMS
 
-All tests use the single **BASIC_AUTH_CP** charging point.
-
-| Test Case | Name | Requirement | Reusable State(s) | ID Tokens Used |
-|---|---|---|---|---|
-| TC_J_01 | Clock-aligned Meter Values - No transaction ongoing | J01.FR.18 | None | None |
-| TC_J_02 | Clock-aligned Meter Values - Transaction ongoing | J01.FR.18 | EnergyTransferStarted | VALID_ID_TOKEN |
-| TC_J_03 | Clock-aligned Meter Values - EventType Ended | J01.FR.18 | EnergyTransferStarted, EVDisconnected | VALID_ID_TOKEN |
-| TC_J_04 | Clock-aligned Meter Values - Signed | J01.FR.21 | EnergyTransferStarted, EVDisconnected | VALID_ID_TOKEN |
-| TC_J_07 | Sampled Meter Values - EventType Started - EVSE known | J02.FR.19 | EVConnectedPreSession | None |
-| TC_J_08 | Sampled Meter Values - Context Transaction.Begin - EVSE not known | J02.FR.19 | Authorized, EVConnectedPreSession, EnergyTransferStarted | VALID_ID_TOKEN |
-| TC_J_09 | Sampled Meter Values - EventType Updated | J02.FR.19 | EnergyTransferStarted | VALID_ID_TOKEN |
-| TC_J_10 | Sampled Meter Values - EventType Ended | J02.FR.19 | EnergyTransferStarted, EVDisconnected | VALID_ID_TOKEN |
-| TC_J_11 | Sampled Meter Values - Signed | J02.FR.21 | EnergyTransferStarted, EVDisconnected | VALID_ID_TOKEN |
-
----
-
-## Test Descriptions
-
-### TC_J_01 - Clock-aligned Meter Values - No transaction ongoing (J01.FR.18)
-
-Verifies that the CSMS responds to `MeterValuesRequest` and `NotifyEventRequest` when clock-aligned meter values are sent with no ongoing transaction. Sends 3 meter value messages for `evseId=0` and all configured EVSEs with `sampledValue.context = Sample.Clock`.
-
-**Flow:** Boot -> StatusNotification(Available) -> Loop 3x: MeterValuesRequest(Sample.Clock) + NotifyEventRequest(Periodic, FiscalMetering)
-
-### TC_J_02 - Clock-aligned Meter Values - Transaction ongoing (J01.FR.18)
-
-Verifies that the CSMS handles clock-aligned meter values during an ongoing transaction. Sends `MeterValuesRequest` for idle EVSEs and `TransactionEventRequest` with `triggerReason = MeterValueClock` for the active EVSE.
-
-**Flow:** Boot -> Authorized -> EnergyTransferStarted -> Loop: MeterValuesRequest(evseId=0, Sample.Clock) + NotifyEventRequest(Periodic, FiscalMetering) + TransactionEventRequest(Updated, MeterValueClock, Sample.Clock)
-
-### TC_J_03 - Clock-aligned Meter Values - EventType Ended (J01.FR.18)
-
-Verifies that the CSMS handles clock-aligned meter values when a transaction ends. The `TransactionEventRequest(Ended)` contains the MeterValue field with `sampledValue.context = Sample.Clock` and the last one has `Transaction.End`.
-
-**Flow:** Boot -> Authorized -> EnergyTransferStarted -> Wait(TRANSACTION_DURATION) -> EVDisconnected with MeterValue(Sample.Clock + Transaction.End)
-
-### TC_J_04 - Clock-aligned Meter Values - Signed (J01.FR.21)
-
-Same as TC_J_03 but with `sampledValue.signedMeterValue` present in all sampled values. Verifies the CSMS can handle signed clock-aligned meter values (requires `AlignedDataSignReadings = true`).
-
-**Flow:** Same as TC_J_03 with signed meter data in all sampled values.
-
-### TC_J_07 - Sampled Meter Values - EventType Started - EVSE known (J02.FR.19)
-
-Verifies that the CSMS handles sampled meter values at transaction start when the EVSE is known. The `TransactionEventRequest(Started)` contains `sampledValue.context = Transaction.Begin`.
-
-**Flow:** Boot -> StatusNotification(Occupied) -> NotifyEvent(Occupied) -> TransactionEventRequest(Started, CablePluggedIn, MeterValue=Transaction.Begin)
-
-### TC_J_08 - Sampled Meter Values - Context Transaction.Begin - EVSE not known (J02.FR.19)
-
-Verifies that the CSMS handles sampled meter values at transaction start when the EVSE is not known at authorization time. Authorization happens first, then EV connects and the `TransactionEventRequest(Updated)` contains `sampledValue.context = Transaction.Begin`.
-
-**Flow:** Boot -> Authorized(Started) -> StatusNotification(Occupied) -> NotifyEvent(Occupied) -> TransactionEventRequest(Updated, CablePluggedIn, MeterValue=Transaction.Begin) -> TransactionEventRequest(Updated, ChargingStateChanged=Charging)
-
-### TC_J_09 - Sampled Meter Values - EventType Updated (J02.FR.19)
-
-Verifies that the CSMS handles periodic sampled meter values during an ongoing transaction. Sends 3 `TransactionEventRequest` messages with `triggerReason = MeterValuePeriodic` and `sampledValue.context = Sample.Periodic`.
-
-**Flow:** Boot -> Authorized -> EnergyTransferStarted -> Loop 3x: TransactionEventRequest(Updated, MeterValuePeriodic, Sample.Periodic)
-
-### TC_J_10 - Sampled Meter Values - EventType Ended (J02.FR.19)
-
-Verifies that the CSMS handles sampled meter values when a transaction ends. The `TransactionEventRequest(Ended)` contains `sampledValue.context = Sample.Periodic` and the last one has `Transaction.End`.
-
-**Flow:** Boot -> Authorized -> EnergyTransferStarted -> Wait(TRANSACTION_DURATION) -> EVDisconnected with MeterValue(Sample.Periodic + Transaction.End)
-
-### TC_J_11 - Sampled Meter Values - Signed (J02.FR.21)
-
-Same as TC_J_10 but with `sampledValue.signedMeterValue` present in all sampled values. Verifies the CSMS can handle signed sampled meter values (requires `SampledDataSignReadings = true`).
-
-**Flow:** Same as TC_J_10 with signed meter data in all sampled values.
+- No test of block J boots the station: none of their test cases has a boot step.
+- No test changes what step 10 of the setup restores. The tests need `CP201_SP1` as step 3 registers it: restore
+  it first after TC_A_09 or TC_A_10, which change its password, or TC_A_19 with `CONFIGURED_SECURITY_PROFILE` 1,
+  which upgrades it to security profile 2.
+- TC_J_02, TC_J_07, TC_J_08 and TC_J_09 end while their transaction runs. The station ends it at the end of the test,
+  and reports its connector Available (step 9).

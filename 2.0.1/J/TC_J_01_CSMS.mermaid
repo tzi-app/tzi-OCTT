@@ -1,23 +1,16 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_J_01_CSMS
-    Note over CS,CSMS: Clock-aligned Meter Values - No transaction ongoing
-    Note over CS,CSMS: Use case: J01 | Requirement: J01.FR.18
+    Note over CS,CSMS: TC_J_01 - Clock-aligned Meter Values - No transaction ongoing
+    Note over CS,CSMS: Use case: J01 | Requirements: J01.FR.18
+    Note over CS,CSMS: Before: N/a
 
-    Note over CS,CSMS: No prerequisite / No reusable state
-
-    loop Repeated 3 times for evseId=0 and all configured EVSE
-        CS->>CSMS: MeterValuesRequest
-        Note right of CS: timestamp at configured clock-aligned interval<br/>sampledValue.context = Sample.Clock
-
-        CSMS-->>CS: MeterValuesResponse
-
-        CS->>CSMS: NotifyEventRequest
-        Note right of CS: trigger = Periodic<br/>component.name = FiscalMetering<br/>eventData.timestamp follows same interval
-
-        CSMS-->>CS: NotifyEventResponse
+    loop 3 times, at clock-aligned moments CLOCK_ALIGNED_METER_VALUES_INTERVAL seconds apart
+        loop For evseId 0 and every EVSE, 1 to CONFIGURED_NUMBER_OF_EVSES
+            CS->>CSMS: 1. MeterValuesRequest [evseId, timestamp=the clock-aligned moment, sampledValue.context=Sample.Clock]
+            CSMS-->>CS: 2. MeterValuesResponse
+            CS->>CSMS: 1. NotifyEventRequest [timestamp=the clock-aligned moment, trigger=Periodic, component.name=FiscalMetering, variable.name=EnergyImportRegister]
+            CSMS-->>CS: 2. NotifyEventResponse
+        end
     end
-
-    Note over CS,CSMS: Test ends after 3 Meter Value messages

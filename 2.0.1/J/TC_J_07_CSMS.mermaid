@@ -1,20 +1,16 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_J_07_CSMS
-    Note over CS,CSMS: Sampled Meter Values - EventType Started - EVSE known
-    Note over CS,CSMS: Use case: J02 | Requirement: J02.FR.19
+    Note over CS,CSMS: TC_J_07 - Sampled Meter Values - EventType Started - EVSE known
+    Note over CS,CSMS: Use case: J02 | Requirements: J02.FR.19
+    Note over CS,CSMS: Before: N/a
 
-    Note over CS,CSMS: 1. Execute Reusable State EVConnectedPreSession
-
-    CS->>CSMS: StatusNotificationRequest [connectorStatus=Occupied]
+    Note over CS,CSMS: 1. Reusable State EVConnectedPreSession, with the MeterValue field
+    CS->>CSMS: StatusNotificationRequest [connectorStatus=Occupied, evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID]
     CSMS-->>CS: StatusNotificationResponse
-
-    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Occupied]
+    CS->>CSMS: NotifyEventRequest [trigger=Delta, actualValue=Occupied, component=Connector, variable=AvailabilityState]
     CSMS-->>CS: NotifyEventResponse
-
-    CS->>CSMS: TransactionEventRequest
-    Note right of CS: Contains MeterValue field<br/>sampledValue.context = Transaction.Begin<br/>triggerReason = CablePluggedIn<br/>eventType = Started/Updated
-
+    CS->>CSMS: TransactionEventRequest [eventType=Started, triggerReason=CablePluggedIn, chargingState=EVConnected, evse.id=CONFIGURED_EVSE_ID, evse.connectorId=CONFIGURED_CONNECTOR_ID, meterValue]
+    Note over CS,CSMS: meterValue with sampledValue.context Transaction.Begin: the EVSE is known at the start (E01.FR.09)
     CSMS-->>CS: TransactionEventResponse

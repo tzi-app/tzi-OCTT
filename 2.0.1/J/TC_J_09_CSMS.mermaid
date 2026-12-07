@@ -1,17 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_J_09_CSMS
-    Note over CS,CSMS: Sampled Meter Values - EventType Updated
-    Note over CS,CSMS: Use case: J02 | Requirement: J02.FR.19
-    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted
+    Note over CS,CSMS: TC_J_09 - Sampled Meter Values - EventType Updated
+    Note over CS,CSMS: Use case: J02 | Requirements: J02.FR.19
+    Note over CS,CSMS: Before: Reusable State EnergyTransferStarted, after Authorized
 
-    loop Repeated 3 times every sampled interval
-        CS->>CSMS: TransactionEventRequest
-        Note right of CS: triggerReason = MeterValuePeriodic<br/>eventType = Updated<br/>evse.id = configured evseId<br/>sampledValue.context = Sample.Periodic
-
-        CSMS-->>CS: TransactionEventResponse
+    loop 3 times, every SAMPLED_METER_VALUES_INTERVAL seconds, the timestamps as far apart
+        CS->>CSMS: 1. TransactionEventRequest [eventType=Updated, triggerReason=MeterValuePeriodic, sampledValue.context=Sample.Periodic]
+        CSMS-->>CS: 2. TransactionEventResponse
     end
-
-    Note over CS,CSMS: Test ends after 3 MeterValues
