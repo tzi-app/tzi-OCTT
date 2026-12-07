@@ -1,13 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_H_22_CSMS
-    Note over CS,CSMS: Reserve a specific EVSE - Configured to Reject
+    Note over CS,CSMS: TC_H_22 - Reserve a specific EVSE - Configured to Reject
+    Note over CS,CSMS: Use case: H01 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
-    Note over CS,CSMS: Manual Action: Trigger CSMS to send ReserveNowRequest
-
+    Note over CSMS: The test asks the CSMS for this request (trigger API: call/ReserveNow, evseId CONFIGURED_EVSE_ID)
     CSMS->>CS: 1. ReserveNowRequest
-
-    CS-->>CSMS: 2. ReserveNowResponse
-    Note right of CS: status = Rejected
+    CS-->>CSMS: 2. ReserveNowResponse [status=Rejected]

@@ -1,28 +1,20 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_H_14_CSMS
-    Note over CS,CSMS: Reserve an unspecified EVSE - Amount of EVSEs equals reservations
+    Note over CS,CSMS: TC_H_14 - Reserve an unspecified EVSE - Amount of EVSEs available equals the amount of reservations
+    Note over CS,CSMS: Use case: H01(S1) | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
-    Note over CS,CSMS: Manual Action: Trigger CSMS to send ReserveNowRequest for unspecified EVSE
-
-    loop Repeat for configured number of EVSEs
+    loop CONFIGURED_NUMBER_OF_EVSES times, with reservation ids 1 to CONFIGURED_NUMBER_OF_EVSES
+        Note over CSMS: Manual Action (trigger API: call/ReserveNow, without evseId)
         CSMS->>CS: 1. ReserveNowRequest
-        Note left of CSMS: evseId = omit<br/>connectorType = omit<br/>idToken.idToken = <Configured><br/>idToken.type = <Configured>
-
-        CS-->>CSMS: 2. ReserveNowResponse
-        Note right of CS: status = Accepted
+        Note over CS,CSMS: Validation: evseId omitted, connectorType omitted, idToken.idToken VALID_ID_TOKEN, idToken.type VALID_ID_TOKEN_TYPE
+        CS-->>CSMS: 2. ReserveNowResponse [status=Accepted]
     end
-
-    Note over CS,CSMS: Note: Step 1 must execute for the amount of EVSEs configured
-
-    CS->>CSMS: 3. StatusNotificationRequest
-    Note right of CS: connectorStatus = Reserved
-
-    CS->>CSMS: 3. NotifyEventRequest
-    Note right of CS: trigger = Delta<br/>actualValue = "Reserved"<br/>component.name = "Connector"<br/>variable.name = "AvailabilityState"
-
-    CSMS-->>CS: 4. Responds accordingly
-
-    Note over CS,CSMS: Note: Step 3 executed after last ReserveNowRequest
+    loop For every EVSE, after the last ReserveNowRequest
+        CS->>CSMS: 3. StatusNotificationRequest [connectorStatus=Reserved, evseId=the EVSE, connectorId=CONFIGURED_CONNECTOR_ID]
+        CSMS-->>CS: 4. StatusNotificationResponse
+        CS->>CSMS: 3. NotifyEventRequest [trigger=Delta, actualValue=Reserved, component=Connector, variable=AvailabilityState]
+        CSMS-->>CS: 4. NotifyEventResponse
+    end

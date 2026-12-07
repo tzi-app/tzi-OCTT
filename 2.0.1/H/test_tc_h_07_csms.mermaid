@@ -1,37 +1,26 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_H_07_CSMS
-    Note over CS,CSMS: Reserve a specific EVSE - Reservation Ended / not used
+    Note over CS,CSMS: TC_H_07 - Reserve a specific EVSE - Reservation Ended / not used
+    Note over CS,CSMS: Use cases: H01(S2), H04 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
-    Note over CS,CSMS: Manual Action: Trigger CSMS to send ReserveNowRequest for a specific EVSE
-
+    Note over CSMS: Manual Action (trigger API: call/ReserveNow, expiryDateTime current time + TRANSACTION_DURATION)
     CSMS->>CS: 1. ReserveNowRequest
-    Note left of CSMS: evseId = <Configured evseId><br/>expiryDateTime = current + transactionDuration<br/>idToken.idToken = <Configured><br/>idToken.type = <Configured><br/>connectorType = omit
+    Note over CS,CSMS: Validation: evseId CONFIGURED_EVSE_ID, connectorType omitted, idToken.idToken VALID_ID_TOKEN, idToken.type VALID_ID_TOKEN_TYPE
+    Note over CS,CSMS: Step 1: expiryDateTime current time + TRANSACTION_DURATION, checked within max(10, TRANSACTION_DURATION) seconds
+    CS-->>CSMS: 2. ReserveNowResponse [status=Accepted]
+    CS->>CSMS: 3. StatusNotificationRequest [connectorStatus=Reserved, evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID]
+    CSMS-->>CS: 4. StatusNotificationResponse
+    CS->>CSMS: 3. NotifyEventRequest [trigger=Delta, actualValue=Reserved, component=Connector, variable=AvailabilityState]
+    CSMS-->>CS: 4. NotifyEventResponse
 
-    CS-->>CSMS: 2. ReserveNowResponse
-    Note right of CS: status = Accepted
+    Note over CS: Waits until the expiryDateTime of step 1 has passed
+    CS->>CSMS: 5. StatusNotificationRequest [connectorStatus=Available, evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID]
+    CSMS-->>CS: 6. StatusNotificationResponse
+    CS->>CSMS: 5. NotifyEventRequest [trigger=Delta, actualValue=Available, component=Connector, variable=AvailabilityState]
+    CSMS-->>CS: 6. NotifyEventResponse
 
-    CS->>CSMS: 3. StatusNotificationRequest
-    Note right of CS: connectorStatus = Reserved
-
-    CS->>CSMS: 3. NotifyEventRequest
-    Note right of CS: trigger = Delta<br/>actualValue = "Reserved"<br/>component.name = "Connector"<br/>variable.name = "AvailabilityState"
-
-    CSMS-->>CS: 4. Responds accordingly
-
-    Note over CS,CSMS: Note: Wait until expiryDateTime expires
-
-    CS->>CSMS: 5. StatusNotificationRequest
-    Note right of CS: connectorStatus = Available
-
-    CS->>CSMS: 5. NotifyEventRequest
-    Note right of CS: trigger = Delta<br/>actualValue = "Available"<br/>component.name = "Connector"<br/>variable.name = "AvailabilityState"
-
-    CSMS-->>CS: 6. Responds accordingly
-
-    CS->>CSMS: 7. ReservationStatusUpdateRequest
-    Note right of CS: reservationUpdateStatus = Expired<br/>reservationId = <id from step 1>
-
+    CS->>CSMS: 7. ReservationStatusUpdateRequest [reservationId=the id of step 1, reservationUpdateStatus=Expired]
     CSMS-->>CS: 8. ReservationStatusUpdateResponse

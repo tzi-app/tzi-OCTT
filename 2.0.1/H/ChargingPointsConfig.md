@@ -1,204 +1,89 @@
-# Charging Points Configuration - H (Reservation) Test Suite
-
-## Overview
+# Charging Points Configuration - H (Reservation)
 
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-All tests in the H test suite validate **CSMS** (Charging Station Management System) behavior for OCPP 2.0.1 Reservation use cases. The tests simulate a mock Charging Point that connects to the CSMS under test.
+The 9 tests of block H play a Charging Station against your CSMS: reservations of a specific EVSE, of an unspecified
+EVSE and of a connector type, their end, their cancellation and their removal (H01–H04).
+[CSMS_SETUP.md](../../CSMS_SETUP.md) describes the setup of your CSMS, and
+[docs/csms_setup.yaml](../../docs/csms_setup.yaml) has it as data. This page lists what the tests of block H use of it.
+Each test's docstring lists its settings, and the `.mermaid` file next to it shows its messages.
 
----
+## Station
 
-## Charging Point Identity & Connection
+Every test connects as one station, registered as step 3 of the setup describes:
 
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **Charging Point ID** | `BASIC_AUTH_CP` | `CP_1` | The identity used to connect to the CSMS |
-| **Password** | `BASIC_AUTH_CP_PASSWORD` | `0123456789123456` | Basic Auth password for CP_1 |
-| **CSMS Address** | `CSMS_ADDRESS` | `ws://localhost:9000` | WebSocket endpoint of the CSMS |
-| **Security Profile** | - | **1 (Basic Authentication)** | All H tests use HTTP Basic Auth over ws:// |
-| **WebSocket Subprotocol** | - | `ocpp2.0.1` | OCPP 2.0.1 protocol |
-
-### Boot Notification Parameters
-
-| Field | Value |
-|---|---|
-| `chargingStation.model` | `CP Model 1.0` |
-| `chargingStation.vendorName` | `tzi.app` |
-| `reason` | `PowerUp` |
-
----
-
-## EVSE & Connector Configuration
-
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **EVSE ID** | `CONFIGURED_EVSE_ID` | `1` | The EVSE used for specific-EVSE reservation tests |
-| **Connector ID** | `CONFIGURED_CONNECTOR_ID` | `1` | The connector within the EVSE |
-| **Number of EVSEs** | `CONFIGURED_NUMBER_OF_EVSES` | `1` | Total EVSEs in the charging station (used by H14) |
-| **Connector Type** | `CONFIGURED_CONNECTOR_TYPE` | `cType2` | Connector type for type-based reservation (used by H15) |
-
----
-
-## Authorization / IdToken Configuration
-
-Required for most reservation tests (H01, H07, H08, H14, H15, H17, H19, H20).
-
-| Parameter | Env Variable | Default Value | Description |
-|---|---|---|---|
-| **Valid IdToken** | `VALID_ID_TOKEN` | `100000C01` | A token the CSMS must accept as Authorized |
-| **Valid IdToken Type** | `VALID_ID_TOKEN_TYPE` | `Central` | Token type (Central, ISO14443, ISO15693, etc.) |
-| **Group IdToken** | `GROUP_ID` | `GROUP001` | Group idToken for group-based reservations (used by H19) |
-
-> **CSMS Requirement:** The CSMS must have idToken `100000C01` pre-configured and respond with `AuthorizationStatus: Accepted` when it receives an `AuthorizeRequest` with this token. For H19, a groupIdToken must also be configured and associated with the idToken.
-
----
-
-## Timeout & Duration Configuration
-
-| Parameter | Env Variable | Default Value | Used By |
-|---|---|---|---|
-| **CSMS Action Timeout** | `CSMS_ACTION_TIMEOUT` | `30` (seconds) | All tests |
-| **Transaction Duration** | `TRANSACTION_DURATION` | `5` (seconds) | H07 (reservation expiry duration) |
-
----
-
-## CSMS Configuration Requirements Per Test
-
-### Reserve EVSE Tests (Specific EVSE)
-
-| Test | Use Case | CSMS Must Send | evseId | connectorType | idToken | groupIdToken | CS Response |
-|---|---|---|---|---|---|---|---|
-| **TC_H_01** | H01(S2), H03 | `ReserveNowRequest` | Configured (1) | omit | Valid | omit | Accepted |
-| **TC_H_07** | H01(S2), H04 | `ReserveNowRequest` | Configured (1) | omit | Valid | omit | Accepted |
-| **TC_H_19** | H01, H03 | `ReserveNowRequest` | Configured (1) | omit | Valid | **Required** | Accepted |
-| **TC_H_20** | H01 | `ReserveNowRequest` | Configured (1) | omit | Valid | omit | Accepted |
-
-### Reserve EVSE Tests (Unspecified EVSE)
-
-| Test | Use Case | CSMS Must Send | evseId | connectorType | idToken | CS Response |
-|---|---|---|---|---|---|---|
-| **TC_H_08** | H01(S1), H03 | `ReserveNowRequest` | **omit** | omit | Valid | Accepted |
-| **TC_H_14** | H01(S1) | `ReserveNowRequest` x N | **omit** | omit | Valid | Accepted (each) |
-
-### Reserve by Connector Type
-
-| Test | Use Case | CSMS Must Send | evseId | connectorType | idToken | CS Response |
-|---|---|---|---|---|---|---|
-| **TC_H_15** | H01(S3), H03 | `ReserveNowRequest` | **omit** | **cType2** (configured) | Valid | Accepted |
-
-### Cancel Reservation Tests
-
-| Test | Use Case | CSMS Must Send | Details | CS Response |
-|---|---|---|---|---|
-| **TC_H_17** | H02 | `ReserveNowRequest` then `CancelReservationRequest` | reservationId must match the one from ReserveNowRequest | Accepted (both) |
-
-### Reservation Rejection Tests
-
-| Test | Use Case | CSMS Must Send | Details | CS Response |
-|---|---|---|---|---|
-| **TC_H_22** | H01 | `ReserveNowRequest` | CS is configured to reject reservations | **Rejected** |
-
----
-
-## Test Scenarios Summary
-
-| Test | Description | Key Behavior |
+| Setting | Default | What it is |
 |---|---|---|
-| **TC_H_01** | Reserve specific EVSE - Accepted | CSMS reserves a specific EVSE with valid idToken |
-| **TC_H_07** | Reserve specific EVSE - Reservation expired | Reservation expires after expiryDateTime; CS sends ReservationStatusUpdate (Expired) |
-| **TC_H_08** | Reserve unspecified EVSE - Accepted | CSMS reserves without specifying an EVSE |
-| **TC_H_14** | Reserve unspecified EVSE - All EVSEs reserved | CSMS sends N ReserveNowRequests (one per configured EVSE) |
-| **TC_H_15** | Reserve by connector type - Success | CSMS reserves using connectorType filter |
-| **TC_H_17** | Cancel reservation - Success | CSMS first reserves, then cancels with matching reservationId |
-| **TC_H_19** | Reserve with GroupId | CSMS reserves with a groupIdToken for group-based access |
-| **TC_H_20** | Reservation canceled on Fault | CS goes Faulted after reservation; sends ReservationStatusUpdate (Removed) |
-| **TC_H_22** | Reserve specific EVSE - Rejected | CS is configured to reject; CSMS must handle Rejected response |
+| `CP201_SP1` | `CP201_SP1` | The station ID. Security profile 1: Basic Auth, with the station ID as username |
+| `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` | The station's Basic Auth password |
+| `CSMS_ADDRESS` | `wss://localhost:9000` | The address of the CSMS |
+| `CSMS_ADDRESS_SP1` | empty: `CSMS_ADDRESS` | The address of security profile 1. The station connects at `<address>/<station ID>` |
+| `TLS_CA_CERT` | `certs/ca.pem` | At a `wss://` address, the CA certificate that verifies the CSMS's server certificate |
 
----
+- The WebSocket subprotocol is `ocpp2.0.1`.
+- The station has no client certificate: security profile 1 does not use one. At a `ws://` address it connects
+  without TLS.
 
-## Pre-Requisite States Per Test
+## EVSE and connector
 
-| Test | Boot | Available | Reserved (Before) |
+The station has `CONFIGURED_NUMBER_OF_EVSES` EVSEs (default 1), each with connector `CONFIGURED_CONNECTOR_ID`
+(default 1), of type `CONFIGURED_CONNECTOR_TYPE` (default `cType2`). The tests reserve EVSE `CONFIGURED_EVSE_ID`
+(default 1), or leave the EVSE to the station.
+
+- TC_H_08 reports the connector Reserved only when the station has one EVSE.
+- TC_H_14 asks for one reservation per EVSE, and then reports the connector of every EVSE Reserved.
+
+## ID tokens
+
+| Token | Type | Status at the CSMS | Group | Settings | Tests |
+|---|---|---|---|---|---|
+| `AABBCC01` | ISO14443 | Accepted | GROUP001 | `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | All tests of the block |
+| `GROUP001` | Central | Accepted (the group token) | – | `GROUP_ID` | TC_H_19 |
+
+Every test except TC_H_22 checks that the ReserveNowRequest has this idToken. TC_H_19 asks for a reservation with the
+groupIdToken `GROUP001`, of type Central, and checks that the request has a groupIdToken.
+
+## Settings of the block
+
+| Setting | Default | What it is | Tests |
 |---|---|---|---|
-| TC_H_01 | Yes | Yes | - |
-| TC_H_07 | Yes | Yes | - |
-| TC_H_08 | Yes | Yes | - |
-| TC_H_14 | Yes | Yes (all EVSEs) | - |
-| TC_H_15 | Yes | Yes | - |
-| TC_H_17 | Yes | Yes | - |
-| TC_H_19 | Yes | Yes | - |
-| TC_H_20 | Yes | Yes | - |
-| TC_H_22 | Yes | Yes | - |
+| `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | `AABBCC01`, `ISO14443` | `<Configured valid_idtoken_idtoken>`, `<Configured valid_idtoken_type>`: the idToken of the reservation | All tests of the block |
+| `GROUP_ID` | `GROUP001` | The groupIdToken of the reservation | TC_H_19 |
+| `CONFIGURED_EVSE_ID` | `1` | `<Configured evseId>`: the EVSE of the reservation, or whose connector the station reports | All tests except TC_H_14 |
+| `CONFIGURED_CONNECTOR_ID` | `1` | The connector of each EVSE, which the station reports | All tests except TC_H_22 |
+| `CONFIGURED_CONNECTOR_TYPE` | `cType2` | `<Configured connectorType>`: the connectorType of the reservation | TC_H_15 |
+| `CONFIGURED_NUMBER_OF_EVSES` | `1` | The number of EVSEs of the station | TC_H_08, TC_H_14 |
+| `TRANSACTION_DURATION` | `5` | `<configured transaction duration>`: how long the reservation lasts. The test checks the expiryDateTime within `max(10, TRANSACTION_DURATION)` seconds | TC_H_07 |
 
----
+The general run settings, such as `CSMS_TRIGGER_ADDRESS` and `CSMS_ACTION_TIMEOUT`, are in the
+[settings reference](../../CSMS_SETUP.md#reference-all-settings).
 
-## CSMS Capabilities Required
+## Trigger API
 
-| Capability | Required By Tests |
-|---|---|
-| Send `ReserveNowRequest` (specific EVSE) | H01, H07, H17, H19, H20 |
-| Send `ReserveNowRequest` (unspecified EVSE) | H08, H14 |
-| Send `ReserveNowRequest` (with connectorType) | H15 |
-| Send `ReserveNowRequest` (with groupIdToken) | H19 |
-| Send `ReserveNowRequest` (with expiryDateTime) | H07 |
-| Send `CancelReservationRequest` | H17 |
-| Handle `ReservationStatusUpdateRequest` (Expired) | H07 |
-| Handle `ReservationStatusUpdateRequest` (Removed) | H20 |
-| Handle `StatusNotificationRequest` | All tests |
-| Handle `NotifyEventRequest` | H01, H07, H08, H14, H15, H17, H19, H20 |
-| Handle `BootNotificationRequest` (respond Accepted) | All tests |
-| Handle `ReserveNowResponse` (Rejected) | H22 |
+The tests make your CSMS send its ReserveNowRequests and its CancelReservationRequest through the trigger API, under
+`/api/octt/2.0.1/<station ID>/` ([step 7](../../CSMS_SETUP.md#step-7--implement-the-trigger-api)). Every body has the
+idToken `VALID_ID_TOKEN`.
 
----
+| Test | Endpoint | Body | The station answers |
+|---|---|---|---|
+| TC_H_01 | `call/ReserveNow` | id 1, expiryDateTime in 300 seconds, evseId `CONFIGURED_EVSE_ID` | Accepted |
+| TC_H_07 | `call/ReserveNow` | id 1, expiryDateTime in `TRANSACTION_DURATION` seconds, evseId `CONFIGURED_EVSE_ID` | Accepted |
+| TC_H_08 | `call/ReserveNow` | id 1, expiryDateTime in 60 seconds, no evseId | Accepted |
+| TC_H_14 | `call/ReserveNow`, once per EVSE | ids 1 to `CONFIGURED_NUMBER_OF_EVSES`, expiryDateTime in 60 seconds, no evseId | Accepted |
+| TC_H_15 | `call/ReserveNow` | id 1, expiryDateTime in 60 seconds, connectorType `CONFIGURED_CONNECTOR_TYPE`, no evseId | Accepted |
+| TC_H_17 | `call/ReserveNow` | id 1, expiryDateTime in 300 seconds, evseId `CONFIGURED_EVSE_ID` | Accepted |
+| TC_H_17 | `call/CancelReservation` | reservationId: the id of the ReserveNowRequest | Accepted |
+| TC_H_19 | `call/ReserveNow` | id 1, expiryDateTime in 60 seconds, evseId `CONFIGURED_EVSE_ID`, groupIdToken `GROUP_ID` of type Central | Accepted |
+| TC_H_20 | `call/ReserveNow` | id 1, expiryDateTime in 300 seconds, evseId `CONFIGURED_EVSE_ID` | Accepted |
+| TC_H_22 | `call/ReserveNow` | id 1, expiryDateTime in 60 seconds, evseId `CONFIGURED_EVSE_ID` | Rejected: the station is configured to reject reservations |
 
-## CSMS Charging Point Setup Checklist
+## Boots and changes at the CSMS
 
-To run the full H test suite, the CSMS must have the following charging point configured:
-
-### 1. Charging Point Registration
-
-- **Charging Point ID:** `CP_1`
-- **Password:** `0123456789123456`
-- **Security Profile:** 1 (Basic Authentication over WebSocket)
-- **Protocol:** OCPP 2.0.1
-
-### 2. EVSE Configuration
-
-- **EVSE 1** with **Connector 1** (at minimum)
-- Connector type: `cType2` (for H15)
-- For H14: configure the number of EVSEs matching `CONFIGURED_NUMBER_OF_EVSES`
-
-### 3. Authorization
-
-- **IdToken:** `100000C01` with type `Central` must be authorized (status: `Accepted`)
-- **GroupIdToken:** `GROUP001` must be configured and associated (for H19)
-
-### 4. Reservation Support
-
-- CSMS must support creating reservations for specific EVSEs, unspecified EVSEs, and by connector type
-- CSMS must support canceling reservations
-- CSMS must handle reservation expiry and fault-based removal notifications from the CS
-
-### 5. Environment Variables Summary
-
-```bash
-# Connection
-export CSMS_ADDRESS="ws://localhost:9000"
-export BASIC_AUTH_CP="CP_1"
-export BASIC_AUTH_CP_PASSWORD="0123456789123456"
-
-# EVSE/Connector
-export CONFIGURED_EVSE_ID="1"
-export CONFIGURED_CONNECTOR_ID="1"
-export CONFIGURED_NUMBER_OF_EVSES="1"
-export CONFIGURED_CONNECTOR_TYPE="cType2"
-
-# Authorization
-export VALID_ID_TOKEN="100000C01"
-export VALID_ID_TOKEN_TYPE="Central"
-export GROUP_ID="GROUP001"
-
-# Timeouts
-export CSMS_ACTION_TIMEOUT="30"
-export TRANSACTION_DURATION="5"
-```
+- No test of block H boots the station: none of their test cases has a boot step.
+- No test changes what step 10 of the setup restores. The tests need `CP201_SP1` as step 3 registers it: restore
+  it first after TC_A_09 or TC_A_10, which change its password, or TC_A_19 with `CONFIGURED_SECURITY_PROFILE` 1,
+  which upgrades it to security profile 2.
+- The reservations of TC_H_01, TC_H_08, TC_H_14, TC_H_15 and TC_H_19 stay at your CSMS until their expiryDateTime:
+  their test cases do not end them. The station reports its connectors Available at the end of each test (step 9).
+  TC_H_07 reports its reservation Expired, TC_H_17 has your CSMS cancel it, and TC_H_20 reports it Removed
+  (ReservationStatusUpdateRequest).

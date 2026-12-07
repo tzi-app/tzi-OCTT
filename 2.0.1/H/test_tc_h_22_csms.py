@@ -1,114 +1,93 @@
 """
-TC_H_22 - Reserve a specific EVSE - Configured to Reject
-Use case: H01 | Requirements: N/a
-System under test: CSMS
+Test case name      Reserve a specific EVSE - Configured to Reject
+Test case Id        TC_H_22_CSMS
+Use case Id(s)      H01
+Requirement(s)
+System under test   CSMS
 
-Description:
-    The CSMS is able to reserve a specific EVSE for a specific IdToken by sending a ReserveNowRequest
-    containing an evseId.
-
-Purpose:
-    To verify if the CSMS is able to correctly read the respond from a charging station when it is
-    configured not to accept reservations.
-
-Main:
-    Manual Action: Trigger the CSMS to send a ReserveNowRequest.
-    1. The CSMS sends a ReserveNowRequest
-    2. CS responds with ReserveNowResponse (status=Rejected)
-
-Tool validations:
+Requirement Details:
     N/a
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Description         The CSMS is able to reserve a specific EVSE for a specific IdToken by sending a ReserveNowRequest
+                    containing an evseId.
+Purpose             To verify if the CSMS is able to correctly read the respond from a charging station when it is
+                    configured not to accept reservations.
+Prerequisite(s)     N/a
+
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     N/a
+
+Main (Test scenario)
+1. The CSMS sends a ReserveNowRequest
+2. The Test System responds with a ReserveNowResponse with
+   - status Rejected
+
+Tool validations
+N/a
+
+Post scenario validations:
+N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS            - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1        - the address of the station's security profile (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT             - the CA certificate that verifies the CSMS's server certificate, at a wss:// address
+                              (default certs/ca.pem)
+    CP201_SP1               - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD  - the station's Basic Auth password (default test1234test1234)
+    VALID_ID_TOKEN          - the idToken of the reservation that the test asks for (trigger API: call/ReserveNow)
+                              (default AABBCC01)
+    VALID_ID_TOKEN_TYPE     - its type (default ISO14443)
+    CONFIGURED_EVSE_ID      - the EVSE of the reservation that the test asks for (default 1)
 """
 import asyncio
-import logging
 import os
 import sys
-import time
+from datetime import timedelta
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    ReserveNowStatusEnumType,
-)
+from ocpp.v201.enums import ReserveNowStatusEnumType
 
 from tzi_charge_point import TziChargePoint
-from utils import get_basic_auth_headers, build_default_ssl_context, now_iso, connect_station, finish_manual_action
-from utils import station_url
+from utils import get_basic_auth_headers, now_iso
 from trigger import send_call
-
-logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 VALID_ID_TOKEN = os.environ['VALID_ID_TOKEN']
 VALID_ID_TOKEN_TYPE = os.environ['VALID_ID_TOKEN_TYPE']
 
 
 @pytest.mark.asyncio
-async def test_tc_h_22():
+@pytest.mark.parametrize("connection", [
+    (BASIC_AUTH_CP, get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD))
+], indirect=True)
+async def test_tc_h_22(connection):
     """Reserve a specific EVSE - Configured to Reject."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
+    assert connection.open
 
-    ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
-    # Configure CS to reject reservations
+    cp = TziChargePoint(BASIC_AUTH_CP, connection)
+    # 2. The Test System responds with a ReserveNowResponse with status Rejected (it is configured not to accept
+    #    reservations)
     cp._reserve_now_response_status = ReserveNowStatusEnumType.rejected
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # 1. The CSMS sends a ReserveNowRequest (asked for through the trigger API, for a specific EVSE)
+    # 2. The Test System responds with a ReserveNowResponse with status Rejected
+    await cp.wait_for_request(cp._received_reserve_now, send_call(BASIC_AUTH_CP, "ReserveNow", {
+        "id": 1,
+        "expiryDateTime": now_iso(timedelta(seconds=60)),
+        "idToken": {"idToken": VALID_ID_TOKEN, "type": VALID_ID_TOKEN_TYPE},
+        "evseId": EVSE_ID,
+    }))
+    assert cp._reserve_now_data is not None, "No ReserveNowRequest"
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available, evse_id=EVSE_ID)
-
-    # Step 1-2: Trigger CSMS to send ReserveNowRequest
-    async def trigger_reserve_now():
-        await asyncio.sleep(1)
-        from datetime import datetime, timezone, timedelta
-        expiry = now_iso(timedelta(seconds=60))
-        await send_call(BASIC_AUTH_CP, "ReserveNow", {
-            "id": 1,
-            "expiryDateTime": expiry,
-            "idToken": {"idToken": VALID_ID_TOKEN, "type": VALID_ID_TOKEN_TYPE},
-            "evseId": EVSE_ID,
-        })
-
-    trigger_task = asyncio.create_task(trigger_reserve_now())
-
-    await asyncio.wait_for(
-        cp._received_reserve_now.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await finish_manual_action(trigger_task)
-
-    # CS responded with Rejected (configured before start)
-    assert cp._reserve_now_data is not None
-
-    logging.info("TC_H_22 completed successfully")
     await cp.stop_when_quiet(start_task)
-    await ws.close()

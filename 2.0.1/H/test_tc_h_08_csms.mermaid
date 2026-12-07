@@ -1,24 +1,18 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_H_08_CSMS
-    Note over CS,CSMS: Reserve an unspecified EVSE - Accepted
+    Note over CS,CSMS: TC_H_08 - Reserve an unspecified EVSE - Accepted
+    Note over CS,CSMS: Use cases: H01(S1), H03 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
 
-    Note over CS,CSMS: Manual Action: Trigger CSMS to send ReserveNowRequest for unspecified EVSE
-
+    Note over CSMS: Manual Action (trigger API: call/ReserveNow, without evseId)
     CSMS->>CS: 1. ReserveNowRequest
-    Note left of CSMS: evseId = omit<br/>connectorType = omit<br/>idToken.idToken = <Configured><br/>idToken.type = <Configured>
-
-    CS-->>CSMS: 2. ReserveNowResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. StatusNotificationRequest
-    Note right of CS: connectorStatus = Reserved
-
-    CS->>CSMS: 3. NotifyEventRequest
-    Note right of CS: trigger = Delta<br/>actualValue = "Reserved"<br/>component.name = "Connector"<br/>variable.name = "AvailabilityState"
-
-    CSMS-->>CS: 4. Responds accordingly
-
-    Note over CS,CSMS: Note: Only executed if configured with one EVSE
+    Note over CS,CSMS: Validation: evseId omitted, connectorType omitted, idToken.idToken VALID_ID_TOKEN, idToken.type VALID_ID_TOKEN_TYPE
+    CS-->>CSMS: 2. ReserveNowResponse [status=Accepted]
+    opt Only with one EVSE: CONFIGURED_NUMBER_OF_EVSES is 1
+        CS->>CSMS: 3. StatusNotificationRequest [connectorStatus=Reserved, evseId=CONFIGURED_EVSE_ID, connectorId=CONFIGURED_CONNECTOR_ID]
+        CSMS-->>CS: 4. StatusNotificationResponse
+        CS->>CSMS: 3. NotifyEventRequest [trigger=Delta, actualValue=Reserved, component=Connector, variable=AvailabilityState]
+        CSMS-->>CS: 4. NotifyEventResponse
+    end
