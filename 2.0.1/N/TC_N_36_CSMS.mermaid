@@ -1,38 +1,21 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_36_CSMS
-    Note over CS,CSMS: Retrieve Log Information - Second Request
-
-    CSMS->>CS: 1. GetLogRequest
-    Note left of CSMS: logType<br/>log.remoteLocation<br/>requestId = id1
-
-    CS-->>CSMS: 2. GetLogResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. LogStatusNotificationRequest
-    Note right of CS: status = Uploading<br/>requestId = id1
-
+    Note over CS,CSMS: TC_N_36 - Retrieve Log Information - Second Request
+    Note over CS,CSMS: Use case: N01 | Requirements: N/a
+    Note over CS,CSMS: Before: Memory State: Charging Station has log information available
+    Note over CS,CSMS: Trigger API: call/GetLog, logType DiagnosticsLog, requestId 1, log.remoteLocation https://example.com/logs
+    CSMS->>CS: 1. GetLogRequest [logType, requestId, log.remoteLocation]
+    CS-->>CSMS: 2. GetLogResponse [status=Accepted, filename]
+    CS->>CSMS: 3. LogStatusNotificationRequest [status=Uploading, requestId of step 1]
     CSMS-->>CS: 4. LogStatusNotificationResponse
-
-    CSMS->>CS: 5. GetLogRequest
-    Note left of CSMS: logType<br/>log.remoteLocation<br/>requestId = id2
-
-    CS-->>CSMS: 6. GetLogResponse
-    Note right of CS: status = AcceptedCanceled
-
-    CS->>CSMS: 7. LogStatusNotificationRequest
-    Note right of CS: status = AcceptedCanceled<br/>requestId = id1
-
+    Note over CS,CSMS: Trigger API: call/GetLog, logType DiagnosticsLog, requestId 2, log.remoteLocation https://example.com/logs
+    CSMS->>CS: 5. GetLogRequest [logType, requestId, log.remoteLocation]
+    CS-->>CSMS: 6. GetLogResponse [status=AcceptedCanceled, filename]
+    CS->>CSMS: 7. LogStatusNotificationRequest [status=AcceptedCanceled, requestId of step 1]
     CSMS-->>CS: 8. LogStatusNotificationResponse
-
-    CS->>CSMS: 9. LogStatusNotificationRequest
-    Note right of CS: status = Uploading<br/>requestId = id2
-
+    CS->>CSMS: 9. LogStatusNotificationRequest [status=Uploading, requestId of step 5]
     CSMS-->>CS: 10. LogStatusNotificationResponse
-
-    CS->>CSMS: 11. LogStatusNotificationRequest
-    Note right of CS: status = Uploaded<br/>requestId = id2
-
+    CS->>CSMS: 11. LogStatusNotificationRequest [status=Uploaded, requestId of step 5]
     CSMS-->>CS: 12. LogStatusNotificationResponse

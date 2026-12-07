@@ -1,37 +1,71 @@
 """
-TC_N_01 - Get Monitoring Report - with monitoringCriteria
-Use case: N02 | Requirements: N02.FR.05, N02.FR.10
-N02.FR.05: The set of monitors reported in one or more notifyMonitoringReportRequest messages is limited to the set defined by monitoringCriteria and componentVariables.
-    Precondition: N02.FR.01 AND monitoringCriteria and componentVariables are NOT both absent.
-N02.FR.10: The Charging Station SHALL respond with a GetMonitoringReportResponse(status=EmptyResultSet).
-    Precondition: When the Charging Station receives a GetMonitoringReportRequest with a combination of criteria which results in an empty result set.
-System under test: CSMS
+Test case name      Get Monitoring Report - with monitoringCriteria
+Test case Id        TC_N_01_CSMS
+Use case Id(s)      N02
+Requirement(s)      N02.FR.05, N02.FR.10
+System under test   CSMS
 
-Description:
-    CSMS requests a report of monitors that match the component criteria.
+Requirement Details:
+    N02.FR.05: The set of monitors reported in one or more notifyMonitoringReportRequest messages is limited to the set defined by monitoringCriteria and componentVariables.
+        Precondition: N02.FR.01 AND monitoringCriteria and componentVariables are NOT both absent.
+    N02.FR.10: The Charging Station SHALL respond with a GetMonitoringReportResponse(status=EmptyResultSet).
+        Precondition: When the Charging Station receives a GetMonitoringReportRequest with a combination of criteria which results in an empty result set.
 
-Purpose:
-    To test that CSMS supports requesting a monitoring report for the component criteria and that it handles
-    an empty result set.
+Description         CSMS requests a report of monitors that match the component criteria.
+Purpose             To test that CSMS supports requesting a monitoring report for the component criteria and that it
+                    handles an empty result set.
+Prerequisite(s)     CS has implemented device model monitoring and MonitoringCtrlr.Enabled = true.
 
-Main:
-    1. CSMS sends GetMonitoringReportRequest with monitoringCriteria = DeltaMonitoring
-    2. OCTT responds with GetMonitoringReportResponse status = EmptyResultSet
-    3. CSMS sends GetMonitoringReportRequest with monitoringCriteria = ThresholdMonitoring
-    4. OCTT responds with GetMonitoringReportResponse status = Accepted
-    5. OCTT sends NotifyMonitoringReportRequest
-    6. CSMS sends NotifyMonitoringReportResponse
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          CSMS requests ClearVariableMonitoring ItemsPerMessage from CS.
+Reusable State(s):     N/a
 
-Tool validations:
-    * Step 1: monitoringCriteria = DeltaMonitoring
-    * Step 3: monitoringCriteria = ThresholdMonitoring
+Main (Test scenario)
+Manually instruct CSMS to get a report of monitors for:
+- all DeltaMonitoring
+1. CSMS sends GetMonitoringReportRequest
+2. Test System responds with:
+   GetMonitoringReportResponse with:
+   Status EmptyResultSet
+Manually instruct CSMS to get a report of monitors for:
+- all ThresholdMonitoring
+3. CSMS sends GetMonitoringReportRequest
+4. Test System responds with:
+   GetMonitoringReportResponse with:
+   Status Accepted
+5. Test System responds with:
+   NotifyMonitoringReportRequest
+6. CSMS sends NotifyMonitoringReportResponse
+Step 5 and 6 are repeated as often as needed to report all configuration variables.
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Tool validations
+* Step 1:
+Message: GetMonitoringReportRequest
+- monitoringCriteria = DeltaMonitoring
+- componentVariable is omitted.
+* Step 3:
+Message: GetMonitoringReportRequest
+- monitoringCriteria = ThresholdMonitoring
+- componentVariable is omitted.
+
+Post scenario validations:
+Check that CSMS shows the Threshold monitors.
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS            - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1        - the address of the CSMS for security profile 1, the station's profile
+                              (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT             - the CA certificate that the station verifies the CSMS's server certificate with, at a
+                              wss:// address (default certs/ca.pem)
+    CP201_SP1               - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD  - the station's Basic Auth password (default test1234test1234)
+    The Memory State is reached with the trigger API (get-variables): the CSMS reads
+    MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring] from the station, which answers 3. The Manual Actions ask
+    the CSMS (trigger API call/GetMonitoringReport) for the request of steps 1 and 3. The station reports one
+    UpperThreshold monitor, on ChargingStation Power, in step 5. The post scenario validation is a manual check.
 """
 import asyncio
 import logging
@@ -43,24 +77,34 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    GenericDeviceModelStatusEnumType,
-    MonitoringCriterionEnumType,
-)
+from ocpp.v201.enums import GenericDeviceModelStatusEnumType, MonitoringCriterionEnumType
 
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
 from utils import station_url
-from trigger import send_call
+from trigger import get_variables, send_call
 
 logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
+
+# The station's MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring], which the CSMS reads in the Memory State
+CLEAR_MONITORING_ITEMS_PER_MESSAGE = 3
+
+
+async def memory_state_items_per_message(cp):
+    """Memory State: CSMS requests ClearVariableMonitoring ItemsPerMessage from CS (a GetVariablesRequest for
+    MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring], which the station answers)."""
+    cp._get_variables_values['MonitoringCtrlr.ItemsPerMessage'] = str(CLEAR_MONITORING_ITEMS_PER_MESSAGE)
+    await cp.wait_for_request(cp._received_get_variables, get_variables(cp.id, [{
+        "component": {"name": "MonitoringCtrlr"},
+        "variable": {"name": "ItemsPerMessage", "instance": "ClearVariableMonitoring"},
+    }]))
+    requested = [(item.get('component', {}).get('name'), item.get('variable', {}).get('name'),
+                  item.get('variable', {}).get('instance')) for item in cp._get_variables_data]
+    assert ('MonitoringCtrlr', 'ItemsPerMessage', 'ClearVariableMonitoring') in requested, \
+        f"Expected the CSMS to request MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring], got {requested}"
 
 
 @pytest.mark.asyncio
@@ -80,81 +124,45 @@ async def test_tc_n_01():
     time.sleep(0.5)
 
     cp = TziChargePoint(cp_id, ws)
-
-    # First request: DeltaMonitoring -> EmptyResultSet
-    cp._get_monitoring_report_response_status = GenericDeviceModelStatusEnumType.empty_result_set
-
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    await memory_state_items_per_message(cp)
 
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
-
-    # Trigger CSMS to send GetMonitoringReportRequest (DeltaMonitoring)
-    await send_call(cp_id, "GetMonitoringReport", {
+    # Manual Action: get a report of monitors for all DeltaMonitoring.
+    # 1. CSMS sends GetMonitoringReportRequest; 2. the station responds EmptyResultSet
+    cp._get_monitoring_report_response_status = GenericDeviceModelStatusEnumType.empty_result_set
+    await cp.wait_for_request(cp._received_get_monitoring_report, send_call(cp_id, "GetMonitoringReport", {
         "requestId": 1,
         "monitoringCriteria": ["DeltaMonitoring"],
-    })
+    }))
 
-    # Step 1-2: Wait for CSMS to send GetMonitoringReportRequest (DeltaMonitoring)
-    await asyncio.wait_for(
-        cp._received_get_monitoring_report.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-
-    assert cp._get_monitoring_report_data is not None
+    # Tool validations step 1: monitoringCriteria = DeltaMonitoring, componentVariable is omitted
     criteria = cp._get_monitoring_report_data['monitoring_criteria']
-    assert criteria is not None, "monitoringCriteria must be present"
-    if isinstance(criteria, list):
-        assert MonitoringCriterionEnumType.delta_monitoring in criteria, \
-            f"Expected DeltaMonitoring in criteria, got {criteria}"
-    else:
-        assert criteria == MonitoringCriterionEnumType.delta_monitoring
+    assert criteria == [MonitoringCriterionEnumType.delta_monitoring], \
+        f"Expected monitoringCriteria [DeltaMonitoring], got {criteria}"
+    component_variable = cp._get_monitoring_report_data['component_variable']
+    assert component_variable is None, f"Expected componentVariable to be omitted, got {component_variable}"
+    logging.info("TC_N_01 steps 1-2: DeltaMonitoring -> EmptyResultSet")
 
-    # Tool validation: componentVariable is omitted
-    component_variable = cp._get_monitoring_report_data.get('component_variable')
-    assert component_variable is None, \
-        f"Expected componentVariable to be omitted (None), got {component_variable}"
-
-    logging.info("TC_N_01 step 1-2 completed: DeltaMonitoring -> EmptyResultSet")
-
-    # Reset for next request
-    cp._received_get_monitoring_report.clear()
+    # Manual Action: get a report of monitors for all ThresholdMonitoring.
+    # 3. CSMS sends GetMonitoringReportRequest; 4. the station responds Accepted
     cp._get_monitoring_report_response_status = GenericDeviceModelStatusEnumType.accepted
-
-    # Trigger CSMS to send GetMonitoringReportRequest (ThresholdMonitoring)
-    await send_call(cp_id, "GetMonitoringReport", {
+    await cp.wait_for_request(cp._received_get_monitoring_report, send_call(cp_id, "GetMonitoringReport", {
         "requestId": 2,
         "monitoringCriteria": ["ThresholdMonitoring"],
-    })
+    }))
 
-    # Step 3-4: Wait for CSMS to send GetMonitoringReportRequest (ThresholdMonitoring)
-    await asyncio.wait_for(
-        cp._received_get_monitoring_report.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-
-    assert cp._get_monitoring_report_data is not None
+    # Tool validations step 3: monitoringCriteria = ThresholdMonitoring, componentVariable is omitted
     criteria = cp._get_monitoring_report_data['monitoring_criteria']
-    assert criteria is not None, "monitoringCriteria must be present"
-    if isinstance(criteria, list):
-        assert MonitoringCriterionEnumType.threshold_monitoring in criteria, \
-            f"Expected ThresholdMonitoring in criteria, got {criteria}"
-    else:
-        assert criteria == MonitoringCriterionEnumType.threshold_monitoring
+    assert criteria == [MonitoringCriterionEnumType.threshold_monitoring], \
+        f"Expected monitoringCriteria [ThresholdMonitoring], got {criteria}"
+    component_variable = cp._get_monitoring_report_data['component_variable']
+    assert component_variable is None, f"Expected componentVariable to be omitted, got {component_variable}"
 
-    # Tool validation: componentVariable is omitted
-    component_variable = cp._get_monitoring_report_data.get('component_variable')
-    assert component_variable is None, \
-        f"Expected componentVariable to be omitted (None), got {component_variable}"
-
-    request_id = cp._get_monitoring_report_data['request_id']
-
-    # Step 5-6: CS sends NotifyMonitoringReportRequest
+    # 5. The station sends NotifyMonitoringReportRequest with the Threshold monitors, for the requestId of step 3;
+    # 6. CSMS sends NotifyMonitoringReportResponse
     await cp.send_notify_monitoring_report(
-        request_id=request_id,
+        request_id=cp._get_monitoring_report_data['request_id'],
         seq_no=0,
         monitor=[{
             'component': {'name': 'ChargingStation'},
@@ -169,6 +177,6 @@ async def test_tc_n_01():
         }],
     )
 
-    logging.info("TC_N_01 completed successfully")
+    logging.info("TC_N_01 completed")
     await cp.stop_when_quiet(start_task)
     await ws.close()

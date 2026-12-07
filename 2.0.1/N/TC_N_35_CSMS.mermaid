@@ -1,22 +1,16 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_35_CSMS
-    Note over CS,CSMS: Retrieve Log Information - Security Log - Success
-
-    CSMS->>CS: 1. GetLogRequest
-    Note left of CSMS: logType = SecurityLog<br/>log.remoteLocation<br/>requestId
-
-    CS-->>CSMS: 2. GetLogResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. LogStatusNotificationRequest
-    Note right of CS: status = Uploading<br/>requestId = same as GetLogRequest
-
+    Note over CS,CSMS: TC_N_35 - Retrieve Log Information - Security Log - Success
+    Note over CS,CSMS: Use case: N01 | Requirements: (none listed)
+    Note over CS,CSMS: Before: Memory State: Charging Station has log information available
+    Note over CS,CSMS: Trigger API: call/GetLog, logType SecurityLog, requestId 1, log.remoteLocation https://example.com/logs
+    CSMS->>CS: 1. GetLogRequest [logType=SecurityLog, requestId, log.remoteLocation]
+    Note over CS,CSMS: Validation: logType SecurityLog
+    CS-->>CSMS: 2. GetLogResponse [status=Accepted, filename]
+    CS->>CSMS: 3. LogStatusNotificationRequest [status=Uploading, requestId of step 1]
     CSMS-->>CS: 4. LogStatusNotificationResponse
-
-    CS->>CSMS: 5. LogStatusNotificationRequest
-    Note right of CS: status = Uploaded<br/>requestId = same as GetLogRequest
-
+    CS->>CSMS: 5. LogStatusNotificationRequest [status=Uploaded, requestId of step 1]
     CSMS-->>CS: 6. LogStatusNotificationResponse
+    Note over CS,CSMS: 6. The CSMS responds (the test case says Test System responds)

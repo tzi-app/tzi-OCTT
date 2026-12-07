@@ -1,181 +1,127 @@
-# Charging Points Configuration - N Test Suite (Diagnostics, Monitoring & Customer Information)
-
-## Overview
+# Charging Points Configuration - N (Diagnostics)
 
 > **Scope Notice:** This configuration is intended only for the `tzi-OCTT` OCPP 2.0.1 test suite and is not intended for production or general-purpose CSMS deployments.
 
-All tests in the N suite target **OCPP 2.0.1** and test the **CSMS** as the system under test. The simulated Charging Station connects via WebSocket using **Basic Authentication (Security Profile 1)**.
+The 30 tests of block N play a Charging Station against your CSMS: log uploads (N01), monitoring reports, bases,
+monitors, levels and their clearing (N02–N06), alert and periodic events (N07, N08), and customer information (N09,
+N10). [CSMS_SETUP.md](../../CSMS_SETUP.md) describes the setup of your CSMS, and
+[docs/csms_setup.yaml](../../docs/csms_setup.yaml) has it as data. This page lists what the tests of block N use of it.
+Each test's docstring lists its settings, and the `.mermaid` file next to it shows its messages.
 
----
+| Use case | Tests |
+|---|---|
+| N01 Retrieve Log Information | TC_N_25, TC_N_34, TC_N_35, TC_N_36 |
+| N02 Get Monitoring report | TC_N_01, TC_N_02, TC_N_03, TC_N_47, TC_N_60 |
+| N03 Set Monitoring Base | TC_N_05 |
+| N04 Set Variable Monitoring | TC_N_08, TC_N_09 |
+| N05 Set Monitoring Level | TC_N_16, TC_N_17 |
+| N06 Clear / Remove Monitoring | TC_N_18, TC_N_44 |
+| N07 Alert Event | TC_N_21, TC_N_48, TC_N_49, TC_N_50 |
+| N08 Periodic Event | TC_N_24 |
+| N09 Get Customer Information | TC_N_27, TC_N_28, TC_N_29 |
+| N10 Clear Customer Information | TC_N_30, TC_N_31, TC_N_32, TC_N_46, TC_N_62, TC_N_63 |
 
-## Charging Point: CP_1
+## Station
 
-This is the single charging point used across **all 30 test cases** (TC_N_01 through TC_N_63).
+Every test connects as one station, registered as
+[step 3 of the setup](../../CSMS_SETUP.md#step-3--register-the-charging-stations) describes:
 
-### Identity & Authentication
+| Setting | Default | What it is |
+|---|---|---|
+| `CP201_SP1` | `CP201_SP1` | The station ID. Security profile 1: Basic Auth, with the station ID as user name |
+| `BASIC_AUTH_CP_PASSWORD` | `test1234test1234` | The station's Basic Auth password |
+| `CSMS_ADDRESS` | `wss://localhost:9000` | The address of the CSMS |
+| `CSMS_ADDRESS_SP1` | empty: `CSMS_ADDRESS` | The address of security profile 1. The station connects at `<address>/<station ID>` |
+| `TLS_CA_CERT` | `certs/ca.pem` | At a `wss://` address, the CA certificate that verifies the CSMS's server certificate |
 
-| Parameter | Env Variable | Default Value | Description |
-|-----------|-------------|---------------|-------------|
-| Charging Point ID | `BASIC_AUTH_CP` | `CP_1` | Unique identifier for the charging point in the CSMS |
-| Password | `BASIC_AUTH_CP_PASSWORD` | `0123456789123456` | Basic Auth password (16 characters) |
-| Security Profile | — | **1 (Basic Auth)** | HTTP Basic Authentication over WebSocket |
-| OCPP Protocol | — | `ocpp2.0.1` | WebSocket subprotocol |
+- The WebSocket subprotocol is `ocpp2.0.1`.
+- The station has no client certificate: security profile 1 does not use one. At a `ws://` address it connects
+  without TLS.
+- No block N test uses the other stations, `CSMS_ADDRESS_SP2`, `CSMS_ADDRESS_SP3` or a client certificate.
 
-### Connection
+## EVSE and connector
 
-| Parameter | Env Variable | Default Value | Description |
-|-----------|-------------|---------------|-------------|
-| CSMS Address | `CSMS_ADDRESS` | `ws://localhost:9000` | WebSocket URL of the CSMS |
-| Connection URI | — | `{CSMS_ADDRESS}/{CP_ID}` | Full WebSocket URI (e.g. `ws://localhost:9000/CP_1`) |
+The tests name EVSE `CONFIGURED_EVSE_ID` (default 1) in the monitors that they have your CSMS set or report, and in
+the events that the station sends. TC_N_02 uses EVSE 1, as its test case does, whatever `CONFIGURED_EVSE_ID` is. No
+test reports a connector status or starts a transaction.
 
-### Hardware Configuration
+## ID tokens and customers
 
-| Parameter | Env Variable | Default Value | Used By |
-|-----------|-------------|---------------|---------|
-| EVSE ID | `CONFIGURED_EVSE_ID` | `1` | TC_N_03, TC_N_08, TC_N_09, TC_N_21, TC_N_24, TC_N_48, TC_N_49, TC_N_50, TC_N_60 |
-| Connector ID | `CONFIGURED_CONNECTOR_ID` | `1` | All tests |
+| Token | Type | Status at the CSMS | Group | Settings | Tests |
+|---|---|---|---|---|---|
+| `AABBCC01` | ISO14443 | Accepted | GROUP001 | `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | TC_N_27–TC_N_32, TC_N_46 |
 
-### Timing
+Add it as [step 4](../../CSMS_SETUP.md#step-4--add-the-id-tokens) describes. These tests have your CSMS ask the
+station for the data of the customer of this idToken, or to clear it, and check the idToken in the request. TC_N_46
+first has your CSMS install a local authorization list with it.
 
-| Parameter | Env Variable | Default Value | Description |
-|-----------|-------------|---------------|-------------|
-| CSMS Action Timeout | `CSMS_ACTION_TIMEOUT` | `30` seconds | Max time to wait for CSMS-initiated requests |
+The other two customer tests refer to the customer in another way:
 
-### Authorization & Customer Information
+- TC_N_62: by customerIdentifier `OpenChargeAlliance`, the value of its test case.
+- TC_N_63: by customerCertificate, the hash data (SHA256) of the contract certificate `certs/contract_leaf.pem`,
+  issued by `certs/contract_sub_ca.pem`. Its CN is the eMAID of
+  [step 6](../../CSMS_SETUP.md#step-6--set-up-iso-15118-contract-certificates-and-ocsp).
 
-| Parameter | Env Variable | Default Value | Used By |
-|-----------|-------------|---------------|---------|
-| ID Token | `VALID_ID_TOKEN` | `100000C01` | TC_N_27, TC_N_28, TC_N_29, TC_N_30, TC_N_31, TC_N_32, TC_N_46 |
-| ID Token Type | `VALID_ID_TOKEN_TYPE` | `Central` | TC_N_27, TC_N_28, TC_N_29, TC_N_30, TC_N_31, TC_N_32, TC_N_46 |
-| Local List Version | `LOCAL_LIST_VERSION` | `1` | TC_N_46 |
+## Settings of the block
 
----
+| Setting | Default | What it is | Tests |
+|---|---|---|---|
+| `CONFIGURED_EVSE_ID` | `1` | `<Configured evseId>`: the EVSE of the monitors and the events | TC_N_03, TC_N_08, TC_N_09, TC_N_21, TC_N_24, TC_N_50, TC_N_60 |
+| `VALID_ID_TOKEN`, `VALID_ID_TOKEN_TYPE` | `AABBCC01`, `ISO14443` | `<Configured valid_idtoken_idtoken>`, `<Configured valid_idtoken_type>`: the idToken of the customer | TC_N_27–TC_N_32, TC_N_46 |
 
-## CSMS Configuration Requirements Per Test
+The general run settings, such as `CSMS_TRIGGER_ADDRESS` and `CSMS_ACTION_TIMEOUT`, are in the
+[settings reference](../../CSMS_SETUP.md#reference-all-settings). TC_N_46 also uses `CSMS_NO_ACTION_WAIT` (default 5):
+it waits that many seconds for your CSMS to update the local authorization list by itself (N10.FR.02), before it asks
+for the update through the trigger API.
 
-The CSMS must be configured to initiate specific actions when the Charging Station connects and reaches the `Available` state.
+## Trigger API
 
-### Retrieve Log Information Tests (Use Case N01)
+The tests make your CSMS send its requests through the trigger API, under `/api/octt/2.0.1/<station ID>/`
+([step 7](../../CSMS_SETUP.md#step-7--implement-the-trigger-api)). The bodies have the field names of the OCPP
+messages.
 
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_N_25 | Diagnostics Log - Success | Send `GetLogRequest` | `logType = DiagnosticsLog`; CS responds Accepted, then sends Uploading → Uploaded status |
-| TC_N_34 | Rejected | Send `GetLogRequest` | CS will respond `Rejected` |
-| TC_N_35 | Security Log - Success | Send `GetLogRequest` | `logType = SecurityLog`; CS responds Accepted, then sends Uploading → Uploaded status |
-| TC_N_36 | Second Request | Send **2** `GetLogRequest`s | First request triggers Uploading; second sent while first in progress; CS responds `AcceptedCanceled` for first, then processes second normally |
+| Test | Endpoint | Body | The station answers |
+|---|---|---|---|
+| TC_N_01, TC_N_02, TC_N_03, TC_N_60 | `get-variables` | `MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring]` (the Memory State) | 3 |
+| TC_N_01 | `call/GetMonitoringReport` | requestId 1, monitoringCriteria DeltaMonitoring; then requestId 2, ThresholdMonitoring | EmptyResultSet; then Accepted and a NotifyMonitoringReportRequest |
+| TC_N_02 | `call/GetMonitoringReport` | requestId 1, componentVariable ChargingStation Power; then requestId 2, EVSE 1 AvailabilityState | EmptyResultSet; then Accepted and a NotifyMonitoringReportRequest |
+| TC_N_03 | `call/GetMonitoringReport` | requestId 1, DeltaMonitoring and EVSE `CONFIGURED_EVSE_ID` AvailabilityState; then requestId 2, ThresholdMonitoring and ChargingStation Power | EmptyResultSet; then Accepted and a NotifyMonitoringReportRequest |
+| TC_N_60 | `call/GetMonitoringReport` | requestId 1, ThresholdMonitoring and Power of ChargingStation and EVSE `CONFIGURED_EVSE_ID`; then requestId 2, DeltaMonitoring and AvailabilityState of both | EmptyResultSet; then Accepted and a NotifyMonitoringReportRequest |
+| TC_N_47 | `call/GetMonitoringReport` | requestId 1, without monitoringCriteria and componentVariable | Accepted and a NotifyMonitoringReportRequest |
+| TC_N_05 | `call/SetMonitoringBase` | monitoringBase All, then FactoryDefault, then HardWiredOnly | Accepted |
+| TC_N_08 | `call/SetVariableMonitoring` | one monitor: value 1, type Delta, severity 8, EVSE `CONFIGURED_EVSE_ID` AvailabilityState | Accepted, with the id it gives the monitor |
+| TC_N_09 | `call/SetVariableMonitoring` | the monitor of TC_N_08, and the same on ChargingStation AvailabilityState | Accepted for both, with their ids |
+| TC_N_16, TC_N_17 | `call/SetMonitoringLevel` | severity 4 | Accepted (TC_N_16), Rejected (TC_N_17) |
+| TC_N_18 | `get-variables` | `MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring]` (step 1) | 3 |
+| TC_N_18 | `clear-variable-monitoring` | ids 1, 2, 3 and 4, one more than the limit | NotFound for each id |
+| TC_N_44 | `call/ClearVariableMonitoring` | id [1] | Rejected |
+| TC_N_25 | `call/GetLog` | logType DiagnosticsLog, requestId 1, log.remoteLocation `https://example.com/logs` | Accepted, then LogStatusNotifications Uploading and Uploaded |
+| TC_N_34 | `call/GetLog` | as TC_N_25 | Rejected |
+| TC_N_35 | `call/GetLog` | as TC_N_25, with logType SecurityLog | Accepted, then LogStatusNotifications Uploading and Uploaded |
+| TC_N_36 | `call/GetLog` | as TC_N_25; then the same with requestId 2, during the upload | Accepted and Uploading; then AcceptedCanceled, and the LogStatusNotifications AcceptedCanceled (first request), Uploading and Uploaded (second) |
+| TC_N_27, TC_N_28, TC_N_29 | `call/CustomerInformation` | requestId 1, report true, clear false, idToken `VALID_ID_TOKEN` | Accepted and a NotifyCustomerInformationRequest: with data (TC_N_27), with none (TC_N_28); Rejected (TC_N_29) |
+| TC_N_30, TC_N_31 | `call/CustomerInformation` | requestId 1, report true, clear true, idToken `VALID_ID_TOKEN` | Accepted and a NotifyCustomerInformationRequest: with the cleared data (TC_N_30), with none (TC_N_31) |
+| TC_N_32 | `call/CustomerInformation` | requestId 1, report false, clear true, idToken `VALID_ID_TOKEN` | Accepted and a NotifyCustomerInformationRequest that the data was cleared |
+| TC_N_46 | `call/SendLocalList` | updateType Full, a new versionNumber, `VALID_ID_TOKEN` with idTokenInfo status Accepted (the Memory State) | Accepted |
+| TC_N_46 | `call/CustomerInformation` | requestId 1, report true, clear true, idToken `VALID_ID_TOKEN` | Accepted and a NotifyCustomerInformationRequest with the cleared data |
+| TC_N_46 | `call/SendLocalList` | only if your CSMS has not sent it by itself: updateType Differential, the versionNumber of the Memory State + 1, `VALID_ID_TOKEN` without idTokenInfo | Accepted |
+| TC_N_62 | `call/CustomerInformation` | requestId 1, report true, clear true, customerIdentifier `OpenChargeAlliance` | Accepted and a NotifyCustomerInformationRequest with the cleared data |
+| TC_N_63 | `call/CustomerInformation` | requestId 1, report true, clear true, customerCertificate: the hash data of `certs/contract_leaf.pem` | Accepted and a NotifyCustomerInformationRequest with the cleared data |
 
-### Get Monitoring Report Tests (Use Case N02)
+- `clear-variable-monitoring` leaves the split to your CSMS: TC_N_18 checks that no ClearVariableMonitoringRequest
+  has more than 3 ids (N06.FR.04), and that the requests together have each id once.
+- The versionNumber of the Memory State of TC_N_46 is higher than any that the tests asked for before, also in an
+  earlier run: the seconds since 1970, as in the block D tests.
+- TC_N_21, TC_N_24, TC_N_48, TC_N_49 and TC_N_50 call no endpoint. The station sends NotifyEventRequests, which your
+  CSMS answers with an empty NotifyEventResponse (N07.FR.03, N08.FR.02).
 
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_N_01 | With monitoringCriteria | Send **2** `GetMonitoringReportRequest`s | 1st: `monitoringCriteria=DeltaMonitoring` (→ EmptyResultSet); 2nd: `monitoringCriteria=ThresholdMonitoring` (→ Accepted + report) |
-| TC_N_02 | With component/variable | Send **2** `GetMonitoringReportRequest`s | 1st: `componentVariable[0]` = ChargingStation/Power (→ EmptyResultSet); 2nd: `componentVariable[0]` = EVSE(evse.id=1)/AvailabilityState (→ Accepted + report) |
-| TC_N_03 | With criteria + component/variable | Send **2** `GetMonitoringReportRequest`s | 1st: `DeltaMonitoring` + EVSE/AvailabilityState (→ EmptyResultSet); 2nd: `ThresholdMonitoring` + ChargingStation/Power (→ Accepted + report) |
-| TC_N_47 | Report all | Send `GetMonitoringReportRequest` | Both `monitoringCriteria` and `componentVariable` **omitted** (→ Accepted + report) |
-| TC_N_60 | With criteria + list of components/variables | Send **2** `GetMonitoringReportRequest`s | 1st: `DeltaMonitoring` + [ChargingStation/AvailabilityState, EVSE/AvailabilityState] (→ EmptyResultSet); 2nd: `ThresholdMonitoring` + same list (→ Accepted + report) |
+## Boots and changes at the CSMS
 
-### Set Monitoring Base Tests (Use Case N03)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_N_05 | Success | Send **3** `SetMonitoringBaseRequest`s | `monitoringBase` = `All`, then `FactoryDefault`, then `HardWiredOnly` (all → Accepted) |
-
-### Set Variable Monitoring Tests (Use Case N04)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_N_08 | One element | Send `SetVariableMonitoringRequest` | `setMonitoringData[0]`: value=1, type=Delta, severity=8, component=EVSE(evse.id=configured), variable=AvailabilityState |
-| TC_N_09 | Multiple elements | Send `SetVariableMonitoringRequest` | `setMonitoringData[0]`: EVSE/AvailabilityState (Delta); `setMonitoringData[1]`: ChargingStation/AvailabilityState (Delta) |
-
-### Set Monitoring Level Tests (Use Case N05)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_N_16 | Success | Send `SetMonitoringLevelRequest` | `severity = 4` (→ Accepted) |
-| TC_N_17 | Out of range | Send `SetMonitoringLevelRequest` | `severity = 4`; CS will respond `Rejected` |
-
-### Clear Monitoring Tests (Use Case N06)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_N_18 | Too many elements | Send `GetVariablesRequest` then **2+** `ClearVariableMonitoringRequest`s | CSMS must first query `MonitoringCtrlr.ItemsPerMessage` (CS reports 3), then split clearing across multiple requests not exceeding that limit |
-| TC_N_44 | Rejected | Send `ClearVariableMonitoringRequest` | CS will respond with `clearMonitoringResult[0].status = Rejected` |
-
-### Alert Event Tests (Use Case N07)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_N_21 | HardWiredMonitor | Respond to `NotifyEventRequest` | CS sends event with `eventNotificationType=HardWiredMonitor`; CSMS responds with empty `NotifyEventResponse` |
-| TC_N_48 | Write-only variable | Respond to `NotifyEventRequest` | CS sends event with `actualValue=""` (empty); CSMS responds `NotifyEventResponse` |
-| TC_N_49 | Cleared after reboot | Respond to `NotifyEventRequest` | CS sends event with `cleared=true`; CSMS responds `NotifyEventResponse` |
-| TC_N_50 | Periodic Triggered | Respond to `NotifyEventRequest` | CS sends event with `trigger=Periodic`; CSMS responds `NotifyEventResponse` |
-
-### Periodic Event Tests (Use Case N08)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_N_24 | Periodic event | Respond to **3** `NotifyEventRequest`s | CS sends periodic `NotifyEventRequest` 3 times; CSMS responds each time |
-
-### Get Customer Information Tests (Use Case N09)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_N_27 | Accepted + data | Send `CustomerInformationRequest` | `report=true`, `idToken.idToken=<configured>`, `idToken.type=<configured>` (→ Accepted + NotifyCustomerInformation with data) |
-| TC_N_28 | Accepted + no data | Send `CustomerInformationRequest` | `report=true`, `idToken` as above (→ Accepted + NotifyCustomerInformation with empty data) |
-| TC_N_29 | Not Accepted | Send `CustomerInformationRequest` | `report=true`, `idToken` as above; CS will respond `Rejected` |
-
-### Clear Customer Information Tests (Use Case N10)
-
-| Test | Name | CSMS Action Required | Special Requirements |
-|------|------|---------------------|----------------------|
-| TC_N_30 | Clear + report + data | Send `CustomerInformationRequest` | `report=true`, `clear=true`, `idToken` as configured (→ Accepted + NotifyCustomerInformation with data) |
-| TC_N_31 | Clear + report + no data | Send `CustomerInformationRequest` | `report=true`, `clear=true`, `idToken` as configured (→ Accepted + NotifyCustomerInformation with empty data) |
-| TC_N_32 | Clear + no report | Send `CustomerInformationRequest` | `report=false`, `clear=true`, `idToken` as configured (→ Accepted + NotifyCustomerInformation) |
-| TC_N_46 | Update Local Auth List | Send `CustomerInformationRequest` then `SendLocalListRequest` | `report=true`, `clear=true`, `idToken` as configured; then `updateType=Differential`, `versionNumber=<configured>+1`, list entry with configured idToken and no `idTokenInfo` |
-| TC_N_62 | Clear + report - customerIdentifier | Send `CustomerInformationRequest` | `report=true`, `clear=true`, `customerIdentifier="OpenChargeAlliance"` (→ Accepted + NotifyCustomerInformation) |
-| TC_N_63 | Clear + report - customerCertificate | Send `CustomerInformationRequest` | `report=true`, `clear=true`, `customerCertificate=<hash data>` (→ Accepted + NotifyCustomerInformation) |
-
----
-
-## CSMS Charging Point Setup Summary
-
-To run the full N test suite, configure the following in your CSMS:
-
-1. **Register Charging Point**
-   - ID: `CP_1`
-   - Security Profile: 1 (Basic Authentication)
-   - Password: `0123456789123456`
-
-2. **Hardware Topology**
-   - 1 EVSE (ID: `1`)
-   - 1 Connector per EVSE (ID: `1`)
-
-3. **Authorization**
-   - Register idToken `100000C01` (type: `Central`) as valid — required for TC_N_27, TC_N_28, TC_N_29, TC_N_30, TC_N_31, TC_N_32, TC_N_46
-   - Register customer identifier `OpenChargeAlliance` — required for TC_N_62
-   - Configure a customer certificate with hash data — required for TC_N_63
-
-4. **Local Authorization List**
-   - Configure a local authorization list with version `1` containing idToken `100000C01` — required for TC_N_46
-
-5. **Monitoring**
-   - CSMS must be able to trigger `GetMonitoringReportRequest` with various combinations of `monitoringCriteria` and `componentVariable`
-   - CSMS must be able to trigger `SetMonitoringBaseRequest` with `monitoringBase` = All, FactoryDefault, HardWiredOnly
-   - CSMS must be able to trigger `SetVariableMonitoringRequest` with one or more `setMonitoringData` elements targeting EVSE/AvailabilityState and ChargingStation/AvailabilityState
-   - CSMS must be able to trigger `SetMonitoringLevelRequest` with `severity = 4`
-   - CSMS must be able to trigger `ClearVariableMonitoringRequest` — and must respect `ItemsPerMessageClearVariableMonitoring` limit (TC_N_18)
-   - CSMS must handle `NotifyEventRequest` (HardWiredMonitor, Periodic, cleared events) and respond with `NotifyEventResponse`
-
-6. **Log Retrieval**
-   - CSMS must be able to trigger `GetLogRequest` with `logType` = DiagnosticsLog and SecurityLog
-   - CSMS must handle `LogStatusNotification` messages (Uploading, Uploaded, AcceptedCanceled)
-   - For TC_N_36: CSMS must be able to send a **second** `GetLogRequest` while the first is in progress
-
-7. **Customer Information**
-   - CSMS must be able to trigger `CustomerInformationRequest` with `report=true/false`, `clear=true/false`
-   - CSMS must support customer references by `idToken`, `customerIdentifier`, and `customerCertificate`
-   - CSMS must handle `NotifyCustomerInformation` responses
-   - For TC_N_46: CSMS must send `SendLocalListRequest` (Differential update) after clearing customer information
-
-8. **Boot Notification Handling**
-   - CSMS must respond with `status=Accepted` to `BootNotificationRequest`
+- No test of block N boots the station: none of their test cases has a boot step.
+- No test changes what [step 10](../../CSMS_SETUP.md#step-10--reset-the-stations-before-a-rerun) restores. The tests
+  need `CP201_SP1` as step 3 registers it: restore it first after TC_A_09 or TC_A_10, which change its password, or
+  TC_A_19 with `CONFIGURED_SECURITY_PROFILE` 1, which upgrades it to security profile 2.
+- The CustomerInformationRequests with clear true ask the station to clear the customer's data. The tests after them
+  still need `AABBCC01` at your CSMS as step 4 adds it.
+- TC_N_46 has your CSMS install a local authorization list on the station and then remove `VALID_ID_TOKEN` from it
+  (a Differential update without idTokenInfo, D01.FR.17).

@@ -1,27 +1,25 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_02_CSMS
-    Note over CS,CSMS: Get Monitoring Report - with component/variable
-
-    Note over CS,CSMS: Request 1: ChargingStation/Power -> EmptyResultSet
-
-    CSMS->>CS: 1. GetMonitoringReportRequest
-    Note left of CSMS: componentVariable[0].component.name = "ChargingStation"<br/>componentVariable[0].variable.name = "Power"
-
-    CS-->>CSMS: 2. GetMonitoringReportResponse
-    Note right of CS: status = EmptyResultSet
-
-    Note over CS,CSMS: Request 2: EVSE#1/AvailabilityState -> Accepted
-
-    CSMS->>CS: 3. GetMonitoringReportRequest
-    Note left of CSMS: componentVariable[1].component.name = "EVSE"<br/>componentVariable[1].component.evse.id = 1<br/>componentVariable[1].variable.name = "AvailabilityState"
-
-    CS-->>CSMS: 4. GetMonitoringReportResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 5. NotifyMonitoringReportRequest
-    Note right of CS: monitor data for<br/>EVSE#1 AvailabilityState
-
+    Note over CS,CSMS: TC_N_02 - Get Monitoring Report - with component/variable
+    Note over CS,CSMS: Use case: N02 | Requirements: N02.FR.05, N02.FR.10
+    Note over CS,CSMS: Before: Memory State: CSMS requests ClearVariableMonitoring ItemsPerMessage from CS
+    Note over CS,CSMS: Memory State (trigger API: get-variables, MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring])
+    CSMS->>CS: GetVariablesRequest [component.name=MonitoringCtrlr, variable.name=ItemsPerMessage, variable.instance=ClearVariableMonitoring]
+    CS-->>CSMS: GetVariablesResponse [attributeStatus=Accepted, attributeValue=3]
+    Note over CS,CSMS: Check: the CSMS has requested MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring]
+    Note over CS,CSMS: Manual Action: get a report of monitors for the variable Power of ChargingStation (trigger API: call/GetMonitoringReport)
+    CSMS->>CS: 1. GetMonitoringReportRequest [componentVariable: ChargingStation, Power]
+    Note over CS,CSMS: Validation: one componentVariable: component.name ChargingStation, variable.name Power, no component or variable instance
+    Note over CS,CSMS: Validation: monitoringCriteria omitted
+    CS-->>CSMS: 2. GetMonitoringReportResponse [status=EmptyResultSet]
+    Note over CS,CSMS: Manual Action: get a report of monitors for the variable AvailabilityState of EVSE 1 (trigger API: call/GetMonitoringReport)
+    CSMS->>CS: 3. GetMonitoringReportRequest [componentVariable: EVSE 1, AvailabilityState]
+    Note over CS,CSMS: Validation: one componentVariable (the test case's componentVariable[1]): component.name EVSE, component.evse.id 1
+    Note over CS,CSMS: Validation: variable.name AvailabilityState, no component or variable instance, monitoringCriteria omitted
+    CS-->>CSMS: 4. GetMonitoringReportResponse [status=Accepted]
+    CS->>CSMS: 5. NotifyMonitoringReportRequest [requestId of step 3, seqNo=0, tbc=false, monitor: EVSE 1, AvailabilityState]
+    Note over CS,CSMS: 5. The monitor: id 1, type Delta, value 1 (N04.FR.17), severity 5, transaction false
     CSMS-->>CS: 6. NotifyMonitoringReportResponse
+    Note over CS,CSMS: Post scenario validation (a manual check): the CSMS shows the monitor for AvailabilityState of EVSE 1

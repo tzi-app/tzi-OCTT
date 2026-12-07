@@ -1,12 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_21_CSMS
-    Note over CS,CSMS: Alert Event - HardWiredMonitor
-
-    CS->>CSMS: 1. NotifyEventRequest
-    Note right of CS: trigger = Alerting<br/>eventNotificationType = HardWiredMonitor<br/>component.name = EVSE<br/>variable.name = AvailabilityState
-
+    Note over CS,CSMS: TC_N_21 - Alert Event - HardWiredMonitor
+    Note over CS,CSMS: Use case: N07 | Requirements: N07.FR.03
+    Note over CS,CSMS: Before: N/a
+    CS->>CSMS: 1. NotifyEventRequest [seqNo=0, eventNotificationType=HardWiredMonitor, trigger=Delta]
+    Note over CS,CSMS: 1. eventData: actualValue Available, component EVSE with evse.id CONFIGURED_EVSE_ID, variable AvailabilityState, variableMonitoringId 1
     CSMS-->>CS: 2. NotifyEventResponse
-    Note left of CSMS: (empty body)
+    Note over CS,CSMS: Validation: NotifyEventResponse with empty body

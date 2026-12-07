@@ -1,17 +1,15 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_47_CSMS
-    Note over CS,CSMS: Get Monitoring report - Report all
-
-    CSMS->>CS: 1. GetMonitoringReportRequest
-    Note left of CSMS: monitoringCriteria = omitted<br/>componentVariable = omitted
-
-    CS-->>CSMS: 2. GetMonitoringReportResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. NotifyMonitoringReportRequest
-    Note right of CS: monitor data for<br/>all monitors
-
+    Note over CS,CSMS: TC_N_47 - Get Monitoring report - Report all
+    Note over CS,CSMS: Use case: N02 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Trigger API: call/GetMonitoringReport, requestId 1, without monitoringCriteria and componentVariable
+    CSMS->>CS: 1. GetMonitoringReportRequest [requestId]
+    Note over CS,CSMS: Validation: monitoringCriteria omitted and componentVariable omitted
+    CS-->>CSMS: 2. GetMonitoringReportResponse [status=Accepted]
+    CS->>CSMS: 3. NotifyMonitoringReportRequest [requestId of step 1, seqNo=0, tbc=false, monitor: ChargingStation, Power]
+    Note over CS,CSMS: 3. The monitor: id 1, type UpperThreshold, value 100, severity 5, transaction false
     CSMS-->>CS: 4. NotifyMonitoringReportResponse
+    Note over CS,CSMS: tbc is false, so steps 3 and 4 are not repeated

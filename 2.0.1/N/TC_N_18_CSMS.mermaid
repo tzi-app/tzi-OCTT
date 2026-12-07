@@ -1,26 +1,18 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_18_CSMS
-    Note over CS,CSMS: Clear Monitoring - Too many elements
-
-    CSMS->>CS: 1. GetVariablesRequest
-    Note left of CSMS: Component.name = MonitoringCtrlr<br/>Variable.name = ItemsPerMessage<br/>Variable.instance = ClearVariableMonitoring
-
-    CS-->>CSMS: 2. GetVariablesResponse
-    Note right of CS: attributeValue = 3
-
-    CSMS->>CS: 3. ClearVariableMonitoringRequest
-    Note left of CSMS: id list (<=ItemsPerMessage)
-
-    CS-->>CSMS: 4. ClearVariableMonitoringResponse
-    Note right of CS: clearMonitoringResult for each id
-
-    Note over CS,CSMS: Repeat steps 3-4 if more ids to clear
-
-    CSMS->>CS: 5. ClearVariableMonitoringRequest
-    Note left of CSMS: id list (<=ItemsPerMessage)
-
-    CS-->>CSMS: 6. ClearVariableMonitoringResponse
-    Note right of CS: clearMonitoringResult for each id
+    Note over CS,CSMS: TC_N_18 - Clear Monitoring - Too many elements
+    Note over CS,CSMS: Use case: N06 | Requirements: N06.FR.04
+    Note over CS,CSMS: Before: Configuration State: the test reads ItemsPerMessageClearVariableMonitoring, then has the CSMS clear one monitor more
+    Note over CS,CSMS: 1. Manual Action: instruct the CSMS to send a GetVariablesRequest (trigger API: get-variables)
+    CSMS->>CS: 1. GetVariablesRequest [component.name=MonitoringCtrlr, variable.name=ItemsPerMessage, variable.instance=ClearVariableMonitoring]
+    CS-->>CSMS: 2. GetVariablesResponse [attributeStatus=Accepted, attributeValue=3]
+    Note over CS,CSMS: 3. Manual Action: instruct the CSMS to clear the monitors 1, 2, 3 and 4, one more than ItemsPerMessage (trigger API: clear-variable-monitoring)
+    loop 3-4. Two or more ClearVariableMonitoringRequests, as the CSMS splits the ids
+        CSMS->>CS: 3. ClearVariableMonitoringRequest [id: some of the ids]
+        CS-->>CSMS: 4. ClearVariableMonitoringResponse [clearMonitoringResult: status=NotFound for each id]
+    end
+    Note over CS,CSMS: The trigger API call returns after the last answer
+    Note over CS,CSMS: Validation: two or more ClearVariableMonitoringRequests, none with more than 3 ids (N06.FR.04)
+    Note over CS,CSMS: Check: together the requests have each of the ids 1 to 4 once

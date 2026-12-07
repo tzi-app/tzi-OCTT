@@ -1,30 +1,20 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_05_CSMS
-    Note over CS,CSMS: Set Monitoring Base - success
-
-    Note over CS,CSMS: Step 1-2: monitoringBase = All
-
-    CSMS->>CS: 1. SetMonitoringBaseRequest
-    Note left of CSMS: monitoringBase = All
-
-    CS-->>CSMS: 2. SetMonitoringBaseResponse
-    Note right of CS: status = Accepted
-
-    Note over CS,CSMS: Step 3-4: monitoringBase = FactoryDefault
-
-    CSMS->>CS: 3. SetMonitoringBaseRequest
-    Note left of CSMS: monitoringBase = FactoryDefault
-
-    CS-->>CSMS: 4. SetMonitoringBaseResponse
-    Note right of CS: status = Accepted
-
-    Note over CS,CSMS: Step 5-6: monitoringBase = HardWiredOnly
-
-    CSMS->>CS: 5. SetMonitoringBaseRequest
-    Note left of CSMS: monitoringBase = HardWiredOnly
-
-    CS-->>CSMS: 6. SetMonitoringBaseResponse
-    Note right of CS: status = Accepted
+    Note over CS,CSMS: TC_N_05 - Set Monitoring Base - success
+    Note over CS,CSMS: Use case: N03 | Requirements: N03.FR.03, N03.FR.04, N03.FR.05
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: The CSMS sends the requests of steps 3 and 5 (the test case says Test System sends)
+    Note over CS,CSMS: Manual Action: instruct the CSMS to set a monitoring base of All (trigger API: call/SetMonitoringBase)
+    CSMS->>CS: 1. SetMonitoringBaseRequest [monitoringBase=All]
+    Note over CS,CSMS: Validation: monitoringBase All
+    CS-->>CSMS: 2. SetMonitoringBaseResponse [status=Accepted]
+    Note over CS,CSMS: Manual Action: instruct the CSMS to set a monitoring base of FactoryDefault (trigger API: call/SetMonitoringBase)
+    CSMS->>CS: 3. SetMonitoringBaseRequest [monitoringBase=FactoryDefault]
+    Note over CS,CSMS: Validation: monitoringBase FactoryDefault
+    CS-->>CSMS: 4. SetMonitoringBaseResponse [status=Accepted]
+    Note over CS,CSMS: Manual Action: instruct the CSMS to set a monitoring base of HardWiredOnly (trigger API: call/SetMonitoringBase)
+    CSMS->>CS: 5. SetMonitoringBaseRequest [monitoringBase=HardWiredOnly]
+    Note over CS,CSMS: Validation (the test case's Step 6): monitoringBase HardWiredOnly
+    CS-->>CSMS: 6. SetMonitoringBaseResponse [status=Accepted]

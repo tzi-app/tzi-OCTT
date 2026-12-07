@@ -1,30 +1,51 @@
 """
-TC_N_48 - Alert Event - Variable monitoring on write only
-Use case: N07 | Requirements: N/a
-System under test: CSMS
+Test case name      Alert Event - Variable monitoring on write only
+Test case Id        TC_N_48_CSMS
+Use case Id(s)      N07
+Requirement(s)      N/a
+System under test   CSMS
 
-Description:
-    Charging Station sends NotifyEventRequest with eventData.actualValue
-    empty (write-only variable).
+Requirement Details:
+    N/a
 
-Purpose:
-    To test that CSMS returns a NotifyEventResponse when it receives
-    a NotifyEventRequest with eventData.actualValue set to an empty string.
+Description         NotifyEventRequest reports every Component/Variable for which a VariableMonitoring setting was
+                    triggered. Only the VariableMonitoring settings that are responsible for triggering an event are
+                    included.
+Purpose             To verify if the CSMS is able to read a request from a trigger from a variablemonitor which is
+                    write only as described at the OCPP specification.
+Prerequisite(s)     n/a
 
-Main:
-    1. OCTT sends NotifyEventRequest with eventData.actualValue empty
-    2. CSMS responds NotifyEventResponse
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State:        N/a
 
-Tool validations:
-    * N/a
+Main (Test scenario)
+1. The Test System sends a NotifyEventRequest with
+   eventData.actualValue empty
+2. The CSMS responds with a NotifyEventResponse .
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_EVSE_ID        - EVSE id (default 1)
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Tool validations
+N/a
+
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS            - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1        - the address of the CSMS for security profile 1, the station's profile
+                              (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT             - the CA certificate that the station verifies the CSMS's server certificate with, at a
+                              wss:// address (default certs/ca.pem)
+    CP201_SP1               - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD  - the station's Basic Auth password (default test1234test1234)
+    The event of step 1 is one of a hard-wired Delta monitor (WRITE_ONLY_MONITOR_ID = 1) on a write-only variable,
+    SecurityCtrlr.BasicAuthPassword (mutability WriteOnly, the one write-only variable of the OCPP 2.0.1 device model):
+    trigger Delta (N07.FR.19: the variable is a string), actualValue empty (N07.FR.10), and the component, variable and
+    variableMonitoringId that caused the event (N07.FR.06). It is the first (only) NotifyEventRequest for the event,
+    with seqNo 0 (N07.FR.07).
 """
 import asyncio
 import logging
@@ -36,12 +57,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    EventTriggerEnumType,
-    EventNotificationEnumType,
-)
+from ocpp.v201.enums import EventTriggerEnumType, EventNotificationEnumType
 
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, now_iso, build_default_ssl_context, connect_station
@@ -51,9 +67,9 @@ logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
+
+# The id of the station's hard-wired Delta monitor on SecurityCtrlr.BasicAuthPassword
+WRITE_ONLY_MONITOR_ID = 1
 
 
 @pytest.mark.asyncio
@@ -75,25 +91,19 @@ async def test_tc_n_48():
     cp = TziChargePoint(cp_id, ws)
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
-
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
-
-    # Steps 1-2: Send NotifyEventRequest with actualValue empty (write-only variable)
-    event_data = [{
-        'event_id': 1,
+    # 1. The station sends NotifyEventRequest with eventData.actualValue empty: its monitor on the write-only
+    # BasicAuthPassword was triggered (N07.FR.10); 2. the CSMS responds with NotifyEventResponse
+    await cp.send_notify_event([{
+        'event_id': cp.next_event_id(),
         'timestamp': now_iso(),
-        'trigger': EventTriggerEnumType.alerting,
+        'trigger': EventTriggerEnumType.delta,
         'actual_value': '',
         'event_notification_type': EventNotificationEnumType.hard_wired_monitor,
-        'component': {'name': 'EVSE', 'evse': {'id': EVSE_ID}},
-        'variable': {'name': 'AvailabilityState'},
-    }]
-    response = await cp.send_notify_event(event_data)
-    assert response is not None
+        'component': {'name': 'SecurityCtrlr'},
+        'variable': {'name': 'BasicAuthPassword'},
+        'variable_monitoring_id': WRITE_ONLY_MONITOR_ID,
+    }])
 
-    logging.info("TC_N_48 completed successfully")
+    logging.info("TC_N_48 completed")
     await cp.stop_when_quiet(start_task)
     await ws.close()

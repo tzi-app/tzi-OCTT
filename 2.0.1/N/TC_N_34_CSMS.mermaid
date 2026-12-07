@@ -1,12 +1,10 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_34_CSMS
-    Note over CS,CSMS: Retrieve Log Information - Rejected
-
-    CSMS->>CS: 1. GetLogRequest
-    Note left of CSMS: logType<br/>log.remoteLocation<br/>requestId
-
-    CS-->>CSMS: 2. GetLogResponse
-    Note right of CS: status = Rejected
+    Note over CS,CSMS: TC_N_34 - Retrieve Log Information - Rejected
+    Note over CS,CSMS: Use case: N01 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Trigger API: call/GetLog, logType DiagnosticsLog, requestId 1, log.remoteLocation https://example.com/logs
+    CSMS->>CS: 1. GetLogRequest [logType, requestId, log.remoteLocation]
+    CS-->>CSMS: 2. GetLogResponse [status=Rejected]

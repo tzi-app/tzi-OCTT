@@ -1,12 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_29_CSMS
-    Note over CS,CSMS: Get Customer Information - Not Accepted
-
-    CSMS->>CS: 1. CustomerInformationRequest
-    Note left of CSMS: report = true<br/>idToken.idToken = valid<br/>idToken.type = valid
-
-    CS-->>CSMS: 2. CustomerInformationResponse
-    Note right of CS: status = Rejected
+    Note over CS,CSMS: TC_N_29 - Get Customer Information - Not Accepted
+    Note over CS,CSMS: Use case: N09 | Requirements: N09.FR.01, N09.FR.04
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Trigger API: call/CustomerInformation, requestId 1, report true, clear false, idToken VALID_ID_TOKEN of type VALID_ID_TOKEN_TYPE
+    CSMS->>CS: 1. CustomerInformationRequest [report=true, clear=false, idToken]
+    Note over CS,CSMS: Validation: report true, idToken.idToken VALID_ID_TOKEN, idToken.type VALID_ID_TOKEN_TYPE
+    Note over CS,CSMS: Following the specification: customerCertificate and customerIdentifier omitted (N09.FR.04, N09.FR.09)
+    CS-->>CSMS: 2. CustomerInformationResponse [status=Rejected]

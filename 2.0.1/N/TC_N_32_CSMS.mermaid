@@ -1,17 +1,14 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_32_CSMS
-    Note over CS,CSMS: Clear Customer Information - Clear and no report
-
-    CSMS->>CS: 1. CustomerInformationRequest
-    Note left of CSMS: report = false<br/>clear = true<br/>idToken.idToken = valid<br/>idToken.type = valid
-
-    CS-->>CSMS: 2. CustomerInformationResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. NotifyCustomerInformationRequest
-    Note right of CS: data = "" (clear only, no report)<br/>seqNo = 0
-
+    Note over CS,CSMS: TC_N_32 - Clear Customer Information - Clear and no report
+    Note over CS,CSMS: Use case: N10 | Requirements: N10.FR.08
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Trigger API: call/CustomerInformation, requestId 1, report false, clear true, idToken VALID_ID_TOKEN of type VALID_ID_TOKEN_TYPE
+    CSMS->>CS: 1. CustomerInformationRequest [report=false, clear=true, idToken]
+    Note over CS,CSMS: Validation: report false, clear true, idToken.idToken VALID_ID_TOKEN, idToken.type VALID_ID_TOKEN_TYPE
+    Note over CS,CSMS: Following the specification: customerCertificate and customerIdentifier omitted (N10.FR.08, N09.FR.09)
+    CS-->>CSMS: 2. CustomerInformationResponse [status=Accepted]
+    CS->>CSMS: 3. NotifyCustomerInformationRequest [requestId of step 1, seqNo=0, tbc=false, data: that the data was cleared (N10.FR.06)]
     CSMS-->>CS: 4. NotifyCustomerInformationResponse

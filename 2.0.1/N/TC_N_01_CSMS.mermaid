@@ -1,27 +1,23 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_01_CSMS
-    Note over CS,CSMS: Get Monitoring Report - with monitoringCriteria
-
-    Note over CS,CSMS: Request 1: DeltaMonitoring → EmptyResultSet
-
-    CSMS->>CS: 1. GetMonitoringReportRequest
-    Note left of CSMS: monitoringCriteria = DeltaMonitoring
-
-    CS-->>CSMS: 2. GetMonitoringReportResponse
-    Note right of CS: status = EmptyResultSet
-
-    Note over CS,CSMS: Request 2: ThresholdMonitoring → Accepted
-
-    CSMS->>CS: 3. GetMonitoringReportRequest
-    Note left of CSMS: monitoringCriteria = ThresholdMonitoring
-
-    CS-->>CSMS: 4. GetMonitoringReportResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 5. NotifyMonitoringReportRequest
-    Note right of CS: monitor data for<br/>Threshold monitors
-
+    Note over CS,CSMS: TC_N_01 - Get Monitoring Report - with monitoringCriteria
+    Note over CS,CSMS: Use case: N02 | Requirements: N02.FR.05, N02.FR.10
+    Note over CS,CSMS: Before: Memory State: CSMS requests ClearVariableMonitoring ItemsPerMessage from CS
+    Note over CS,CSMS: Memory State (trigger API: get-variables, MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring])
+    CSMS->>CS: GetVariablesRequest [component.name=MonitoringCtrlr, variable.name=ItemsPerMessage, variable.instance=ClearVariableMonitoring]
+    CS-->>CSMS: GetVariablesResponse [attributeStatus=Accepted, attributeValue=3]
+    Note over CS,CSMS: Check: the CSMS has requested MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring]
+    Note over CS,CSMS: Manual Action: get a report of monitors for all DeltaMonitoring (trigger API: call/GetMonitoringReport)
+    CSMS->>CS: 1. GetMonitoringReportRequest [monitoringCriteria=DeltaMonitoring]
+    Note over CS,CSMS: Validation: monitoringCriteria DeltaMonitoring, componentVariable omitted
+    CS-->>CSMS: 2. GetMonitoringReportResponse [status=EmptyResultSet]
+    Note over CS,CSMS: Manual Action: get a report of monitors for all ThresholdMonitoring (trigger API: call/GetMonitoringReport)
+    CSMS->>CS: 3. GetMonitoringReportRequest [monitoringCriteria=ThresholdMonitoring]
+    Note over CS,CSMS: Validation: monitoringCriteria ThresholdMonitoring, componentVariable omitted
+    CS-->>CSMS: 4. GetMonitoringReportResponse [status=Accepted]
+    CS->>CSMS: 5. NotifyMonitoringReportRequest [requestId of step 3, seqNo=0, tbc=false, monitor: ChargingStation, Power]
+    Note over CS,CSMS: 5. The monitor: id 1, type UpperThreshold, value 100, severity 5, transaction false
     CSMS-->>CS: 6. NotifyMonitoringReportResponse
+    Note over CS,CSMS: Post scenario validation (a manual check): the CSMS shows the Threshold monitors

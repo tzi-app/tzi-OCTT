@@ -1,23 +1,26 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_46_CSMS
-    Note over CS,CSMS: Clear Customer Information - Update Local Authorization List
-
-    CSMS->>CS: 1. CustomerInformationRequest
-    Note left of CSMS: report = true<br/>clear = true<br/>idToken.idToken = configured<br/>idToken.type = configured
-
-    CS-->>CSMS: 2. CustomerInformationResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 3. NotifyCustomerInformationRequest
-    Note right of CS: data = customer info<br/>seqNo = 0
-
+    Note over CS,CSMS: TC_N_46 - Clear Customer Information - Update Local Authorization List
+    Note over CS,CSMS: Use case: N10 | Requirements: N10.FR.02, N10.FR.08, D01.FR.01, D01.FR.06, D01.FR.18
+    Note over CS,CSMS: Before: Memory State: A local authorization list with VALID_ID_TOKEN is configured
+    Note over CS,CSMS: Memory State (trigger API: call/SendLocalList, updateType Full, a new versionNumber, VALID_ID_TOKEN with idTokenInfo.status Accepted)
+    CSMS->>CS: SendLocalListRequest [updateType=Full, versionNumber, localAuthorizationList with VALID_ID_TOKEN]
+    CS-->>CSMS: SendLocalListResponse [status=Accepted]
+    Note over CS,CSMS: Check: the list has VALID_ID_TOKEN. Its versionNumber is the configured local list version
+    Note over CS,CSMS: Manual Action: report and clear the token VALID_ID_TOKEN of type VALID_ID_TOKEN_TYPE (trigger API: call/CustomerInformation)
+    CSMS->>CS: 1. CustomerInformationRequest [report=true, clear=true, idToken]
+    Note over CS,CSMS: Validation: report true, clear true, idToken.idToken VALID_ID_TOKEN, idToken.type VALID_ID_TOKEN_TYPE
+    Note over CS,CSMS: Following the specification: customerCertificate and customerIdentifier omitted (N10.FR.08, N09.FR.09)
+    CS-->>CSMS: 2. CustomerInformationResponse [status=Accepted]
+    CS->>CSMS: 3. NotifyCustomerInformationRequest [requestId of step 1, seqNo=0, tbc=false, data: the customer's data]
     CSMS-->>CS: 4. NotifyCustomerInformationResponse
-
-    CSMS->>CS: 5. SendLocalListRequest
-    Note left of CSMS: updateType = Differential<br/>versionNumber = configured+1<br/>localAuthorizationList[0].idToken
-
-    CS-->>CSMS: 6. SendLocalListResponse
-    Note right of CS: status = Accepted
+    opt If the CSMS sends no SendLocalListRequest by itself within CSMS_NO_ACTION_WAIT seconds (N10.FR.02)
+        Note over CS,CSMS: Manual Action (trigger API: call/SendLocalList, updateType Differential, versionNumber the configured local list version + 1, VALID_ID_TOKEN without idTokenInfo)
+    end
+    CSMS->>CS: 5. SendLocalListRequest [updateType=Differential, versionNumber, localAuthorizationList]
+    Note over CS,CSMS: Validation: updateType Differential, versionNumber the configured local list version + 1
+    Note over CS,CSMS: Validation: localAuthorizationList[0].idToken VALID_ID_TOKEN of type VALID_ID_TOKEN_TYPE, its idTokenInfo omitted
+    CS-->>CSMS: 6. SendLocalListResponse [status=Accepted]
+    Note over CS,CSMS: Post scenario validation: all messages have been received

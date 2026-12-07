@@ -1,43 +1,64 @@
 """
-TC_N_18 - Clear Monitoring - Too many elements
-Use case: N06 | Requirements: N06.FR.04
-N06.FR.04: The CSMS SHALL NOT put more id elements in a ClearVariableMonitoringRequest than reported by the Charging Station via: ItemsPerMessageClearVariableMonitoring and BytesPerMessageClearVariableMonitoring.
-System under test: CSMS
+Test case name      Clear Monitoring - Too many elements
+Test case Id        TC_N_18_CSMS
+Use case Id(s)      N06
+Requirement(s)      N06.FR.04
+System under test   CSMS
 
-Description:
-    CSMS is requested to clear more monitors than allowed in one request.
+Requirement Details:
+    N06.FR.04: The CSMS SHALL NOT put more id elements in a ClearVariableMonitoringRequest than reported by the Charging Station via: ItemsPerMessageClearVariableMonitoring and BytesPerMessageClearVariableMonitoring.
 
-Purpose:
-    To test that CSMS does not exceed the ItemsPerMessageClearVariableMonitoring amount of
-    monitors in one request.
+Description         CSMS is requested to clear more monitors than allowed in one request.
+Purpose             To test that CSMS does not exceed the ItemsPerMessageClearVariableMonitoring amount of monitors in
+                    one request.
+Prerequisite(s)     CS has implemented device model monitoring and MonitoringCtrlr.Enabled = true.
 
-Main:
-    1. CSMS sends GetVariablesRequest with Component.name = MonitoringCtrlr,
-       Variable.name = ItemsPerMessage, Variable.instance = ClearVariableMonitoring
-    2. OCTT responds GetVariablesResponse
-    3. CSMS sends ClearVariableMonitoringRequest with a list of ids
-       (should NOT exceed ItemsPerMessage)
-    4. OCTT responds ClearVariableMonitoringResponse for each
+Before (Preparations)
+Configuration State:   This test requests the value of ItemsPerMessageClearVariableMonitoring and then instructs the
+                       CSMS to clear (at least) one more monitor than allowed by this value. This value is 'read-only',
+                       so it cannot be manipulated in the test. As a consequence, if the Charging Station supports more
+                       monitor ids in the list, than can be set by the CSMS, then this cannot be tested.
+Memory State:          N/a
+Reusable State(s):     N/a
 
-Tool validations:
-    * Two or more ClearVariableMonitoringRequest, so ItemsPerMessageClearVariableMonitoring
-      ids is never exceeded.
-    * OCTT responds with ClearVariableMonitoringResponse for each request.
+Main (Test scenario)
+1. Instruct CSMS to send GetVariablesRequest with:
+   Component.name MonitoringCtrlr
+   Variable.name ItemsPerMessage
+   Variable.instance ClearVariableMonitoring.
+2. The Test System responds with:
+   GetVariablesResponse
+3. Instruct CSMS to clear more monitors than allowed in ItemsPerMessage.
+   ClearVariableMonitoringRequest with a list of ids
+   Note: these monitor ids do not have to exist.
+4. The Test System responds with:
+   ClearVariableMonitoringResponse
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
+Tool validations
+* Step 1:
+Message: Two or more ClearVariableMonitoringRequest, so that the maximum number of
+ItemsPerMessageClearVariableMonitoring ids is never exceeded.
+Test System will reply with a ClearVariableMonitoringResponse for each ClearVariableMonitoringRequest, but the content
+of the responses is irrelevant for the test.
 
-Implementation notes:
-    - Steps 1-2: the CSMS is instructed through the trigger API's get-variables, so it reads the limit as a
-      variable of the station. The station reports ItemsPerMessage = 3.
-    - Step 3: one instruction through the trigger API's clear-variable-monitoring, for one more monitor id
-      than the limit (the official test case: "these monitor ids do not have to exist"). The CSMS decides
-      how to split them. The call returns once the CSMS has sent every request and received the answers.
-    - Step 4: the station answers each request with a ClearVariableMonitoringResponse, one result per id.
+Post scenario validations:
+N/A
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS            - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1        - the address of the CSMS for security profile 1, the station's profile
+                              (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT             - the CA certificate that the station verifies the CSMS's server certificate with, at a
+                              wss:// address (default certs/ca.pem)
+    CP201_SP1               - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD  - the station's Basic Auth password (default test1234test1234)
+    Step 1 is the trigger API's get-variables: the CSMS reads the limit from the station, which reports
+    ItemsPerMessage = 3. Step 3 is one call of the trigger API's clear-variable-monitoring, for 4 monitor ids, one more
+    than the limit: the CSMS decides how to split them, and the call returns once it has sent every request and received
+    the answers. Together the requests have each of the 4 ids once. The station has no monitors with these ids, so it
+    answers NotFound for each (N06.FR.02).
 """
 import asyncio
 import logging
@@ -49,10 +70,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-)
+from ocpp.v201.enums import ClearMonitoringStatusEnumType
 
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
@@ -63,8 +81,9 @@ logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
+
+# The station's MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring]
+CLEAR_MONITORING_ITEMS_PER_MESSAGE = 3
 
 
 @pytest.mark.asyncio
@@ -84,46 +103,39 @@ async def test_tc_n_18():
     time.sleep(0.5)
 
     cp = TziChargePoint(cp_id, ws)
-
-    # The station's MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring]
-    items_per_message = 3
-    cp._get_variables_values['MonitoringCtrlr.ItemsPerMessage'] = str(items_per_message)
-
+    cp._get_variables_values['MonitoringCtrlr.ItemsPerMessage'] = str(CLEAR_MONITORING_ITEMS_PER_MESSAGE)
+    # Step 4: the ids do not exist at the station, which answers NotFound for each (N06.FR.02); the content of the
+    # answers is irrelevant for the test
+    cp._clear_variable_monitoring_response_status = ClearMonitoringStatusEnumType.not_found
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
-
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
-
-    # Step 1-2: Instruct the CSMS to send a GetVariablesRequest for
-    # MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring]; the station answers with the limit
-    await get_variables(cp_id, [{
+    # 1. Instruct CSMS to send GetVariablesRequest for MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring];
+    # 2. the station responds with the limit
+    await cp.wait_for_request(cp._received_get_variables, get_variables(cp_id, [{
         "component": {"name": "MonitoringCtrlr"},
         "variable": {"name": "ItemsPerMessage", "instance": "ClearVariableMonitoring"},
-    }])
-    await asyncio.wait_for(
-        cp._received_get_variables.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    assert cp._get_variables_data is not None
-    logging.info(f"TC_N_18 step 1-2: GetVariablesRequest received: {cp._get_variables_data}")
+    }]))
+    logging.info(f"TC_N_18 steps 1-2: GetVariablesRequest {cp._get_variables_data}")
 
-    # Step 3: Instruct the CSMS to clear one more monitor than ItemsPerMessage allows.
-    # Step 4: the station answers every ClearVariableMonitoringRequest; the call returns after the last answer.
-    monitor_ids = list(range(1, items_per_message + 2))
+    # 3. Instruct CSMS to clear more monitors than allowed in ItemsPerMessage; 4. the station answers every
+    # ClearVariableMonitoringRequest. The call returns after the last answer.
+    monitor_ids = list(range(1, CLEAR_MONITORING_ITEMS_PER_MESSAGE + 2))
     await clear_variable_monitoring(cp_id, monitor_ids)
 
-    # Tool validation: two or more ClearVariableMonitoringRequests, none with more than ItemsPerMessage ids
+    # Tool validation: two or more ClearVariableMonitoringRequests, none with more than ItemsPerMessage ids. Together
+    # they clear the monitors of step 3: each of its ids, once.
     requests = cp._clear_variable_monitoring_requests
-    logging.info(f"TC_N_18 step 3-4: {len(requests)} ClearVariableMonitoringRequest(s) for {monitor_ids}: "
-                 f"{requests} (limit={items_per_message})")
+    logging.info(f"TC_N_18 steps 3-4: {len(requests)} ClearVariableMonitoringRequest(s) for {monitor_ids}: "
+                 f"{requests} (limit {CLEAR_MONITORING_ITEMS_PER_MESSAGE})")
     assert len(requests) >= 2, \
         f"Expected two or more ClearVariableMonitoringRequests for {len(monitor_ids)} ids, got {len(requests)}"
     for ids in requests:
-        assert len(ids) <= items_per_message, \
-            f"ClearVariableMonitoringRequest has {len(ids)} ids, exceeds ItemsPerMessage={items_per_message}"
+        assert len(ids) <= CLEAR_MONITORING_ITEMS_PER_MESSAGE, \
+            f"A ClearVariableMonitoringRequest has {len(ids)} ids, more than ItemsPerMessageClearVariableMonitoring " \
+            f"{CLEAR_MONITORING_ITEMS_PER_MESSAGE} (N06.FR.04)"
+    cleared_ids = sorted(monitor_id for ids in requests for monitor_id in ids)
+    assert cleared_ids == sorted(monitor_ids), \
+        f"The ClearVariableMonitoringRequests together must have each of the ids {monitor_ids} once, got {cleared_ids}"
 
     await cp.stop_when_quiet(start_task)
     await ws.close()

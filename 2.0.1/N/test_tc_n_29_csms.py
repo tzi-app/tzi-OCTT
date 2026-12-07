@@ -1,36 +1,61 @@
 """
-TC_N_29 - Get Customer Information - Not Accepted
-Use case: N09 | Requirements: N09.FR.01, N09.FR.04
-N09.FR.01: The report flag in the CustomerInformationRequest SHALL be set to true.
-    Precondition: When the CSMS wants to retrieve CustomerInformation from the Charging Station.
-N09.FR.04: The CSMS SHALL include a reference to a customer by including either an idToken, customerCertificate or customerIdentifier in the CustomerInformationRequest.
-System under test: CSMS
+Test case name      Get Customer Information - Not Accepted
+Test case Id        TC_N_29_CSMS
+Use case Id(s)      N09
+Requirement(s)      N09.FR.01, N09.FR.04
+System under test   CSMS
 
-Description:
-    The CSMS sends a message to the Charging Station to retrieve IdToken customer information.
-    The Charging Station rejects the request.
+Requirement Details:
+    N09.FR.01: The report flag in the CustomerInformationRequest SHALL be set to true.
+        Precondition: When the CSMS wants to retrieve CustomerInformation from the Charging Station.
+    N09.FR.04: The CSMS SHALL include a reference to a customer by including either an idToken, customerCertificate or customerIdentifier in the CustomerInformationRequest.
 
-Purpose:
-    To verify if the CSMS is able to handle a CustomerInformationResponse with status = Rejected.
+Description         The CSMS sends a message to the Charging Station to retrieve IdToken customer information, but the
+                    Charging Station rejects the request.
+Purpose             To verify if the CSMS sends the request correctly as described at the OCPP specification, and can
+                    handle the Charging Station rejecting the request.
+Prerequisite(s)     n/a
 
-Main:
-    1. CSMS sends CustomerInformationRequest with report=true,
-       idToken.idToken=<valid>, idToken.type=<valid>
-    2. OCTT responds CustomerInformationResponse with status = Rejected
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State:        N/a
 
-Tool validations:
-    * Step 1: report = true,
-              idToken.idToken = <Configured valid_idtoken_idtoken>,
-              idToken.type = <Configured valid_idtoken_type>
+Main (Test scenario)
+1. The CSMS sends a CustomerInformationRequest
+2. The Test System responds with a
+   CustomerInformationResponse
+   with status Rejected
 
-Configuration:
-    CSMS_ADDRESS              - WebSocket URL of the CSMS
-    BASIC_AUTH_CP             - Charge Point identifier
-    BASIC_AUTH_CP_PASSWORD    - Charge Point password
-    CONFIGURED_CONNECTOR_ID   - Connector id (default 1)
-    CSMS_ACTION_TIMEOUT       - Seconds to wait for CSMS action (default 30)
-    VALID_ID_TOKEN            - Valid idToken value (default 100000C01)
-    VALID_ID_TOKEN_TYPE       - Valid idToken type (default Central)
+Tool validations
+* Step 1:
+Message CustomerInformationRequest
+- report true
+- idToken.idToken <Configured valid_idtoken_idtoken>
+- idToken.type <Configured valid_idtoken_type>
+
+Post scenario validations:
+- N/a
+
+--- Not part of the official test case ---
+
+Following the specification: the CustomerInformationRequest of step 1 refers to the customer with the idToken only:
+customerCertificate and customerIdentifier are omitted (N09.FR.04: either an idToken, customerCertificate or
+customerIdentifier; N09.FR.09: "Only one value for either idToken, customerCertificate or customerIdentifier may be
+provided").
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS            - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1        - the address of the CSMS for security profile 1, the station's profile
+                              (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT             - the CA certificate that the station verifies the CSMS's server certificate with, at a
+                              wss:// address (default certs/ca.pem)
+    CP201_SP1               - the station's identity (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD  - the station's Basic Auth password (default test1234test1234)
+    VALID_ID_TOKEN          - <Configured valid_idtoken_idtoken>: the idToken of the customer, which step 1 checks
+                              (default AABBCC01)
+    VALID_ID_TOKEN_TYPE     - <Configured valid_idtoken_type>, which step 1 checks (default ISO14443)
+    Step 1 asks the CSMS (trigger API call/CustomerInformation) for a report of the customer of the idToken.
 """
 import asyncio
 import logging
@@ -42,11 +67,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType,
-    ConnectorStatusEnumType,
-    CustomerInformationStatusEnumType,
-)
+from ocpp.v201.enums import CustomerInformationStatusEnumType
 
 from tzi_charge_point import TziChargePoint
 from utils import get_basic_auth_headers, build_default_ssl_context, connect_station
@@ -57,8 +78,6 @@ logging.basicConfig(level=logging.INFO)
 
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
 VALID_ID_TOKEN = os.environ['VALID_ID_TOKEN']
 VALID_ID_TOKEN_TYPE = os.environ['VALID_ID_TOKEN_TYPE']
 
@@ -80,49 +99,31 @@ async def test_tc_n_29():
     time.sleep(0.5)
 
     cp = TziChargePoint(cp_id, ws)
-
-    # Configure handler to respond with Rejected BEFORE starting
+    # 2. The station responds with CustomerInformationResponse status Rejected
     cp._customer_information_response_status = CustomerInformationStatusEnumType.rejected
-
     start_task = asyncio.create_task(cp.start())
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
-
-    await cp.send_status_notification(CONNECTOR_ID, ConnectorStatusEnumType.available)
-
-    # Trigger CSMS to send CustomerInformationRequest
-    await send_call(cp_id, "CustomerInformation", {
+    # 1. The CSMS sends a CustomerInformationRequest
+    await cp.wait_for_request(cp._received_customer_information, send_call(cp_id, "CustomerInformation", {
         "requestId": 1,
         "report": True,
         "clear": False,
         "idToken": {"idToken": VALID_ID_TOKEN, "type": VALID_ID_TOKEN_TYPE},
-    })
+    }))
 
-    # Step 1-2: Wait for CSMS to send CustomerInformationRequest
-    await asyncio.wait_for(
-        cp._received_customer_information.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-
+    # Tool validations step 1: report true, the idToken
     data = cp._customer_information_data
-    assert data is not None, "CustomerInformationRequest data must be present"
-
-    # Validate report=true
-    assert data['report'] is True, f"Expected report=True, got {data['report']}"
-
-    # Validate idToken
-    id_token = data['id_token']
-    assert id_token is not None, "idToken must be present"
+    assert data['report'] is True, f"Expected report true, got {data['report']}"
+    id_token = data['id_token'] or {}
     assert id_token.get('id_token') == VALID_ID_TOKEN, \
-        f"Expected idToken.idToken={VALID_ID_TOKEN}, got {id_token.get('id_token')}"
+        f"Expected idToken.idToken {VALID_ID_TOKEN}, got {id_token.get('id_token')}"
     assert id_token.get('type') == VALID_ID_TOKEN_TYPE, \
-        f"Expected idToken.type={VALID_ID_TOKEN_TYPE}, got {id_token.get('type')}"
+        f"Expected idToken.type {VALID_ID_TOKEN_TYPE}, got {id_token.get('type')}"
+    # The idToken is the only reference to the customer (N09.FR.04)
+    assert data['customer_certificate'] is None and data['customer_identifier'] is None, \
+        f"Expected the idToken as the only reference to the customer, got customerCertificate " \
+        f"{data['customer_certificate']} and customerIdentifier {data['customer_identifier']} too (N09.FR.04)"
 
-    logging.info("TC_N_29 completed successfully: CustomerInformationResponse Rejected")
-
-    # No NotifyCustomerInformation is sent (CS rejected the request)
-
+    logging.info("TC_N_29 completed: CustomerInformationRequest answered Rejected")
     await cp.stop_when_quiet(start_task)
     await ws.close()

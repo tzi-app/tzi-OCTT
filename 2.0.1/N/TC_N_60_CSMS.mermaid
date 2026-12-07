@@ -1,27 +1,26 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_60_CSMS
-    Note over CS,CSMS: Get Monitoring Report - with component criteria and list of components/variables
-
-    Note over CS,CSMS: Request 1: DeltaMonitoring + CS&EVSE/AvailabilityState -> EmptyResultSet
-
-    CSMS->>CS: 1. GetMonitoringReportRequest
-    Note left of CSMS: monitoringCriteria = DeltaMonitoring<br/>componentVariable[0].component.name = "ChargingStation"<br/>componentVariable[0].variable.name = "AvailabilityState"<br/>componentVariable[1].component.name = "EVSE"<br/>componentVariable[1].component.evse.id = configured<br/>componentVariable[1].variable.name = "AvailabilityState"
-
-    CS-->>CSMS: 2. GetMonitoringReportResponse
-    Note right of CS: status = EmptyResultSet
-
-    Note over CS,CSMS: Request 2: ThresholdMonitoring + CS&EVSE/AvailabilityState -> Accepted
-
-    CSMS->>CS: 3. GetMonitoringReportRequest
-    Note left of CSMS: monitoringCriteria = ThresholdMonitoring<br/>componentVariable[0].component.name = "ChargingStation"<br/>componentVariable[0].variable.name = "AvailabilityState"<br/>componentVariable[1].component.name = "EVSE"<br/>componentVariable[1].component.evse.id = configured<br/>componentVariable[1].variable.name = "AvailabilityState"
-
-    CS-->>CSMS: 4. GetMonitoringReportResponse
-    Note right of CS: status = Accepted
-
-    CS->>CSMS: 5. NotifyMonitoringReportRequest
-    Note right of CS: monitor data for<br/>ChargingStation & EVSE AvailabilityState<br/>Threshold monitors
-
+    Note over CS,CSMS: TC_N_60 - Get Monitoring Report - with component criteria and list of components/variables
+    Note over CS,CSMS: Use case: N02 | Requirements: N02.FR.05, N02.FR.10
+    Note over CS,CSMS: Before: Memory State: CSMS requests ClearVariableMonitoring ItemsPerMessage from CS
+    Note over CS,CSMS: Memory State (trigger API: get-variables, MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring])
+    CSMS->>CS: GetVariablesRequest [component.name=MonitoringCtrlr, variable.name=ItemsPerMessage, variable.instance=ClearVariableMonitoring]
+    CS-->>CSMS: GetVariablesResponse [attributeStatus=Accepted, attributeValue=3]
+    Note over CS,CSMS: Check: the CSMS has requested MonitoringCtrlr.ItemsPerMessage[ClearVariableMonitoring]
+    Note over CS,CSMS: Following the specification: steps 1 and 3 ask for what the Manual Actions name (the tool validations swap them)
+    Note over CS,CSMS: Manual Action: get a report of monitors for all ThresholdMonitoring and Power of ChargingStation and EVSE 1 (trigger API: call/GetMonitoringReport)
+    CSMS->>CS: 1. GetMonitoringReportRequest [monitoringCriteria=ThresholdMonitoring, componentVariable: ChargingStation Power, EVSE CONFIGURED_EVSE_ID Power]
+    Note over CS,CSMS: Validation: monitoringCriteria ThresholdMonitoring, two componentVariable elements, variable.name Power in both
+    Note over CS,CSMS: Validation: componentVariable[0] component.name ChargingStation, componentVariable[1] component.name EVSE, component.evse.id CONFIGURED_EVSE_ID
+    CS-->>CSMS: 2. GetMonitoringReportResponse [status=EmptyResultSet]
+    Note over CS,CSMS: Manual Action: get a report of monitors for all DeltaMonitoring and AvailabilityState of ChargingStation and EVSE 1 (trigger API: call/GetMonitoringReport)
+    CSMS->>CS: 3. GetMonitoringReportRequest [monitoringCriteria=DeltaMonitoring, componentVariable: ChargingStation AvailabilityState, EVSE CONFIGURED_EVSE_ID AvailabilityState]
+    Note over CS,CSMS: Validation: monitoringCriteria DeltaMonitoring, two componentVariable elements, variable.name AvailabilityState in both
+    Note over CS,CSMS: Validation: componentVariable[0] component.name ChargingStation, componentVariable[1] component.name EVSE, component.evse.id CONFIGURED_EVSE_ID
+    CS-->>CSMS: 4. GetMonitoringReportResponse [status=Accepted]
+    CS->>CSMS: 5. NotifyMonitoringReportRequest [requestId of step 3, seqNo=0, tbc=false, monitor: ChargingStation AvailabilityState, EVSE CONFIGURED_EVSE_ID AvailabilityState]
+    Note over CS,CSMS: 5. The monitors: ids 1 and 2, type Delta, value 1 (N04.FR.17), severity 5, transaction false
     CSMS-->>CS: 6. NotifyMonitoringReportResponse
+    Note over CS,CSMS: Post scenario validation (a manual check): the CSMS shows the Delta monitors for AvailabilityState of ChargingStation and EVSE 1

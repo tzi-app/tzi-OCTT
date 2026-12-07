@@ -1,12 +1,10 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_44_CSMS
-    Note over CS,CSMS: Clear Monitoring - Rejected
-
-    CSMS->>CS: 1. ClearVariableMonitoringRequest
-    Note left of CSMS: id list
-
-    CS-->>CSMS: 2. ClearVariableMonitoringResponse
-    Note right of CS: clearMonitoringResult[0].status = Rejected
+    Note over CS,CSMS: TC_N_44 - Clear Monitoring - Rejected
+    Note over CS,CSMS: Use case: N06 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Trigger API: call/ClearVariableMonitoring, id [1]
+    CSMS->>CS: 1. ClearVariableMonitoringRequest [id]
+    CS-->>CSMS: 2. ClearVariableMonitoringResponse [clearMonitoringResult: status=Rejected for each id]

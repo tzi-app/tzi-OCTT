@@ -1,12 +1,12 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_08_CSMS
-    Note over CS,CSMS: Set Variable Monitoring - One SetMonitoringData element
-
-    CSMS->>CS: 1. SetVariableMonitoringRequest
-    Note left of CSMS: setMonitoringData[0].value = 1<br/>setMonitoringData[0].type = Delta<br/>setMonitoringData[0].severity = 8<br/>setMonitoringData[0].component.name = EVSE<br/>setMonitoringData[0].component.evse.id = <configured><br/>setMonitoringData[0].variable.name = AvailabilityState
-
-    CS-->>CSMS: 2. SetVariableMonitoringResponse
-    Note right of CS: setMonitoringResult[0].status = Accepted
+    Note over CS,CSMS: TC_N_08 - Set Variable Monitoring - One SetMonitoringData element
+    Note over CS,CSMS: Use case: N04 | Requirements: N04.FR.01, N04.FR.02, N04.FR.17
+    Note over CS,CSMS: Before: Configuration State: the test activates a Delta monitor on AvailabilityState of EVSE CONFIGURED_EVSE_ID, with none active before
+    Note over CS,CSMS: 1. Manual Action: install a monitor on EVSE CONFIGURED_EVSE_ID, AvailabilityState, Delta, severity 8 (trigger API: call/SetVariableMonitoring)
+    CSMS->>CS: 1. SetVariableMonitoringRequest [setMonitoringData: one element]
+    Note over CS,CSMS: Validation: one setMonitoringData element: value 1, type Delta, severity 8
+    Note over CS,CSMS: Validation: component.name EVSE, component.evse.id CONFIGURED_EVSE_ID, variable.name AvailabilityState
+    CS-->>CSMS: 2. SetVariableMonitoringResponse [setMonitoringResult: status=Accepted, with the id the station gives the monitor]

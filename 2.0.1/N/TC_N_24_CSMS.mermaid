@@ -1,26 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_N_24_CSMS
-    Note over CS,CSMS: Set Variable Monitoring - Periodic event
-
-    Note over CS,CSMS: Repeat n times (3 iterations)
-
-    CS->>CSMS: 1. NotifyEventRequest
-    Note right of CS: trigger = Periodic<br/>eventNotificationType = HardWiredMonitor<br/>component.name = EVSE<br/>variable.name = AvailabilityState
-
-    CSMS-->>CS: 2. NotifyEventResponse
-    Note left of CSMS: (empty body)
-
-    CS->>CSMS: 3. NotifyEventRequest
-    Note right of CS: trigger = Periodic
-
-    CSMS-->>CS: 4. NotifyEventResponse
-    Note left of CSMS: (empty body)
-
-    CS->>CSMS: 5. NotifyEventRequest
-    Note right of CS: trigger = Periodic
-
-    CSMS-->>CS: 6. NotifyEventResponse
-    Note left of CSMS: (empty body)
+    Note over CS,CSMS: TC_N_24 - Set Variable Monitoring - Periodic event
+    Note over CS,CSMS: Use case: N08 | Requirements: N08.FR.02
+    Note over CS,CSMS: Before: N/a
+    loop Steps 1 and 2, 3 times
+        CS->>CSMS: 1. NotifyEventRequest [seqNo=0, eventNotificationType=HardWiredMonitor, trigger=Periodic]
+        Note over CS,CSMS: 1. eventData: actualValue Available, component EVSE with evse.id CONFIGURED_EVSE_ID, variable AvailabilityState, variableMonitoringId 1
+        CSMS-->>CS: 2. NotifyEventResponse
+        Note over CS,CSMS: Validation: NotifyEventResponse with empty body
+    end
