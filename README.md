@@ -469,6 +469,15 @@ Contributions are welcome via pull requests.
 
 [tzi.app](https://www.tzi.app)
 
+## Acknowledgments
+
+tzi-OCTT implements the OCPP standards of the [Open Charge Alliance](https://openchargealliance.org/) and the test
+cases of its OCTT. The test case descriptions and requirement texts in the test docstrings are quoted from the OCPP
+documents, Copyright © 2010 – 2025 Open Charge Alliance, made available under the
+[Creative Commons Attribution-NoDerivatives 4.0 International Public License](https://creativecommons.org/licenses/by-nd/4.0/).
+Those quotes stay under OCA's license; the MIT license in [LICENSE](LICENSE) covers the rest. tzi-OCTT is not
+affiliated with or endorsed by the Open Charge Alliance.
+
 ## License
 
-[MIT](https://choosealicense.com/licenses/mit/)
+[MIT](LICENSE)
