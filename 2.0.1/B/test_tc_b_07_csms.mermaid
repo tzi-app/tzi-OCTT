@@ -1,13 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_07_CSMS
-    Note over CS,CSMS: Get Variables - multiple values
-
-    Note over CSMS: Manual Action: Request CSMS to get data for<br/>OCPPCommCtrlr.OfflineThreshold<br/>AuthCtrlr.AuthorizeRemoteStart
-
-    CSMS->>CS: 1. GetVariablesRequest
-    Note left of CSMS: getVariableData[0]:<br/>variable.name = "OfflineThreshold"<br/>component.name = "OCPPCommCtrlr"<br/>getVariableData[1]:<br/>variable.name = "AuthorizeRemoteStart"<br/>component.name = "AuthCtrlr"
-
-    CS-->>CSMS: 2. GetVariablesResponse
+    Note over CS,CSMS: TC_B_07 - Get Variables - multiple values
+    Note over CS,CSMS: Use case: B06 | Requirements: B06.FR.01, B06.FR.02, B06.FR.03
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: 1. Manual Action (trigger API: get-variables, OCPPCommCtrlr.OfflineThreshold and AuthCtrlr.AuthorizeRemoteStart)
+    CSMS->>CS: 1. GetVariablesRequest [getVariableData: OCPPCommCtrlr.OfflineThreshold, AuthCtrlr.AuthorizeRemoteStart]
+    Note over CS,CSMS: Validation: getVariableData for both variables, in arbitrary order
+    Note over CS,CSMS: Validation: each with attributeType absent or Actual, Target, MinSet or MaxSet
+    CS-->>CSMS: 2. GetVariablesResponse [attributeStatus=Accepted, OfflineThreshold=60, AuthorizeRemoteStart=false]
+    Note over CS,CSMS: Post scenario validation (manual): the CSMS has read OfflineThreshold 60 and AuthorizeRemoteStart false

@@ -1,27 +1,31 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_22_CSMS
-    Note over CS,CSMS: Reset CS - With Ongoing Transaction - Immediate
-    Note over CS,CSMS: Reusable State: EnergyTransferStarted
-
-    Note over CSMS: Manual Action: Request CSMS to reboot CS<br/>with status Immediate
-
-    CSMS->>CS: 1. ResetRequest (type: Immediate)
-    CS-->>CSMS: 2. ResetResponse (status: Accepted)
-
-    CS->>CSMS: 3. TransactionEventRequest
-    Note right of CS: eventType: Ended<br/>triggerReason: ResetCommand<br/>chargingState: EVConnected<br/>stoppedReason: ImmediateReset<br/>idToken: omitted
-
+    Note over CS,CSMS: TC_B_22 - Reset Charging Station - With Ongoing Transaction - Immediate
+    Note over CS,CSMS: Use case: B12 | Requirements: N/a
+    Note over CS,CSMS: Before: Reusable State(s): State is EnergyTransferStarted (State is not Authorized: Authorized first)
+    Note over CS,CSMS: Manual Action (trigger API: call/Reset, type Immediate)
+    CSMS->>CS: 1. ResetRequest [type=Immediate, no evseId]
+    Note over CS,CSMS: Validation: type Immediate, evseId omitted
+    CS-->>CSMS: 2. ResetResponse [status=Accepted]
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Ended, triggerReason=ResetCommand, chargingState=EVConnected, stoppedReason=ImmediateReset]
+    Note over CS,CSMS: 3. The TransactionEventRequest has no idToken
     CSMS-->>CS: 4. TransactionEventResponse
-
-    Note over CS: CS reboots immediately
-
-    CS->>CSMS: 5. BootNotificationRequest (reason: RemoteReset)
-    CSMS-->>CS: 6. BootNotificationResponse (status: Accepted)
-
-    CS->>CSMS: 7. StatusNotificationRequest + NotifyEventRequest
-    Note right of CS: Configured connector: Occupied<br/>Other connectors: Available
-
-    CSMS-->>CS: 8. Responses
+    Note over CS,CSMS: The station reboots: it closes its connection and connects again
+    CS->>CSMS: 5. BootNotificationRequest [reason=RemoteReset, chargingStation.model=CP Model 1.0, chargingStation.vendorName=tzi.app]
+    CSMS-->>CS: 6. BootNotificationResponse
+    Note over CS,CSMS: Validation: status Accepted
+    loop 7. each EVSE 1 to CONFIGURED_NUMBER_OF_EVSES, connector CONFIGURED_CONNECTOR_ID
+        alt CONFIGURED_EVSE_ID: the EV is still plugged in
+            CS->>CSMS: 7. StatusNotificationRequest [connectorStatus=Occupied]
+            CSMS-->>CS: 8. StatusNotificationResponse
+            CS->>CSMS: 7. NotifyEventRequest [trigger=Delta, actualValue=Occupied, component.name=Connector, variable.name=AvailabilityState]
+            CSMS-->>CS: 8. NotifyEventResponse
+        else Other connector(s)
+            CS->>CSMS: 7. StatusNotificationRequest [connectorStatus=Available]
+            CSMS-->>CS: 8. StatusNotificationResponse
+            CS->>CSMS: 7. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+            CSMS-->>CS: 8. NotifyEventResponse
+        end
+    end

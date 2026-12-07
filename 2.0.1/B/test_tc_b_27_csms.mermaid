@@ -1,19 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_27_CSMS
-    Note over CS,CSMS: Reset EVSE - With Ongoing Transaction - Immediate
-    Note over CS,CSMS: Reusable State: EnergyTransferStarted
-
-    Note over CSMS: Manual Action: Request CSMS to reboot<br/>charging EVSE with status Immediate
-
-    CSMS->>CS: 1. ResetRequest
-    Note left of CSMS: type: Immediate<br/>evseID: <Configured evseId>
-
-    CS-->>CSMS: 2. ResetResponse (status: Accepted)
-
-    CS->>CSMS: 3. TransactionEventRequest
-    Note right of CS: eventType: Ended<br/>triggerReason: ResetCommand<br/>chargingState: EVConnected<br/>stoppedReason: ImmediateReset
-
+    Note over CS,CSMS: TC_B_27 - Reset EVSE - With Ongoing Transaction - Immediate
+    Note over CS,CSMS: Use case: B12 | Requirements: N/a
+    Note over CS,CSMS: Before: Reusable State(s): State is EnergyTransferStarted (State is not Authorized: Authorized first)
+    Note over CS,CSMS: Manual Action (trigger API: call/Reset, type Immediate, evseId CONFIGURED_EVSE_ID)
+    CSMS->>CS: 1. ResetRequest [type=Immediate, evseId=CONFIGURED_EVSE_ID]
+    Note over CS,CSMS: Validation: type Immediate, evseId CONFIGURED_EVSE_ID
+    CS-->>CSMS: 2. ResetResponse [status=Accepted]
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Ended, triggerReason=ResetCommand, chargingState=EVConnected, stoppedReason=ImmediateReset]
     CSMS-->>CS: 4. TransactionEventResponse

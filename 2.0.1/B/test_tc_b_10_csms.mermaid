@@ -1,13 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_10_CSMS
-    Note over CS,CSMS: Set Variables - multiple values
-
-    Note over CSMS: Manual Action: Request CSMS to set data for<br/>OCPPCommCtrlr.OfflineThreshold<br/>AuthCtrlr.AuthorizeRemoteStart
-
-    CSMS->>CS: 1. SetVariablesRequest
-    Note left of CSMS: setVariableData[1]:<br/>variable.name = "OfflineThreshold"<br/>component.name = "OCPPCommCtrlr"<br/>attributeValue = "123"<br/>setVariableData[2]:<br/>variable.name = "AuthorizeRemoteStart"<br/>component.name = "AuthCtrlr"<br/>attributeValue = "false"
-
-    CS-->>CSMS: 2. SetVariablesResponse
+    Note over CS,CSMS: TC_B_10 - Set Variables - multiple values
+    Note over CS,CSMS: Use case: B05 | Requirements: B05.FR.01, B05.FR.02, B05.FR.03
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: 1. Manual Action (trigger API: set-variables, OfflineThreshold = 123, AuthorizeRemoteStart = false)
+    CSMS->>CS: 1. SetVariablesRequest [setVariableData: OCPPCommCtrlr.OfflineThreshold=123, AuthCtrlr.AuthorizeRemoteStart=false]
+    Note over CS,CSMS: Validation: these two setVariableData, in arbitrary order, with attributeValue 123 and false
+    Note over CS,CSMS: Validation: each with attributeType absent or Actual
+    CS-->>CSMS: 2. SetVariablesResponse [attributeStatus=Accepted for both]
+    Note over CS,CSMS: Post scenario validation (manual): the CSMS has set OfflineThreshold to 123 and AuthorizeRemoteStart to false

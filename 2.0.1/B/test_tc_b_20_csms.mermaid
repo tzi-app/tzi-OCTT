@@ -1,24 +1,21 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_20_CSMS
-    Note over CS,CSMS: Reset CS - Without ongoing transaction - OnIdle
-
-    Note over CSMS: Manual Action: Request CSMS to reboot CS<br/>with type OnIdle
-
-    CSMS->>CS: 1. ResetRequest (type: OnIdle)
-
-    CS-->>CSMS: 2. ResetResponse (status: Accepted)
-
-    Note over CS: CS reboots
-
-    CS->>CSMS: 3. BootNotificationRequest
-
+    Note over CS,CSMS: TC_B_20 - Reset Charging Station - Without ongoing transaction - OnIdle
+    Note over CS,CSMS: Use case: B11 | Requirements: B11.FR.04
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action (trigger API: call/Reset, type OnIdle)
+    CSMS->>CS: 1. ResetRequest [type=OnIdle, no evseId]
+    Note over CS,CSMS: Validation: type OnIdle (that of the Manual Action), evseId omitted
+    CS-->>CSMS: 2. ResetResponse [status=Accepted]
+    Note over CS,CSMS: The station reboots: it closes its connection and connects again
+    CS->>CSMS: 3. BootNotificationRequest [reason=RemoteReset, chargingStation.model=CP Model 1.0, chargingStation.vendorName=tzi.app]
     CSMS-->>CS: 4. BootNotificationResponse
-    Note over CSMS: Validation: status must be Accepted
-
-    CS->>CSMS: 5. StatusNotificationRequest + NotifyEventRequest
-    Note right of CS: connectorStatus: Available
-
-    CSMS-->>CS: 6. Responses
+    Note over CS,CSMS: Validation: status Accepted
+    loop 5. each EVSE 1 to CONFIGURED_NUMBER_OF_EVSES, connector CONFIGURED_CONNECTOR_ID
+        CS->>CSMS: 5. StatusNotificationRequest [connectorStatus=Available]
+        CSMS-->>CS: 6. StatusNotificationResponse
+        CS->>CSMS: 5. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+        CSMS-->>CS: 6. NotifyEventResponse
+    end

@@ -1,17 +1,21 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_08_CSMS
-    Note over CS,CSMS: Get Variables - limit to maximum number of values
-    Note over CS,CSMS: Config: DeviceDataCtrlr.ItemsPerMessage.GetVariables = 4
-
-    Note over CSMS: Manual Action: Request CSMS for 5 variables:<br/>DeviceDataCtrlr.ItemsPerMessage[GetReport]<br/>DeviceDataCtrlr.ItemsPerMessage[GetVariables]<br/>DeviceDataCtrlr.BytesPerMessage[GetReport]<br/>DeviceDataCtrlr.BytesPerMessage[GetVariables]<br/>AuthCtrlr.AuthorizeRemoteStart
-
-    CSMS->>CS: 1a. GetVariablesRequest (max 4 variables)
-    CS-->>CSMS: 2a. GetVariablesResponse (4 items)
-
-    CSMS->>CS: 1b. GetVariablesRequest (remaining 1 variable)
-    CS-->>CSMS: 2b. GetVariablesResponse (1 item)
-
-    Note over CS: Validation: Each request must have<br/>at most MaxItemsPerMessageGetVariables items
+    Note over CS,CSMS: TC_B_08 - Get Variables - limit to maximum number of values
+    Note over CS,CSMS: Use case: B06 | Requirements: B06.FR.05
+    Note over CS,CSMS: Before: Configuration State: Configure (using getVariablesRequest) DeviceDataCtrlr.ItemsPerMessage.GetVariables at value 4
+    Note over CS,CSMS: Configuration State (trigger API: get-variables, DeviceDataCtrlr.ItemsPerMessage[GetVariables])
+    CSMS->>CS: GetVariablesRequest [getVariableData: DeviceDataCtrlr.ItemsPerMessage, instance=GetVariables]
+    CS-->>CSMS: GetVariablesResponse [attributeStatus=Accepted, attributeValue=4]
+    Note over CS,CSMS: Check: the CSMS has read DeviceDataCtrlr.ItemsPerMessage[GetVariables]
+    Note over CS,CSMS: 1. Manual Action (trigger API: get-variables, the 5 variables of step 1)
+    CSMS->>CS: 1. GetVariablesRequest [4 of the 5 variables]
+    CS-->>CSMS: 2. GetVariablesResponse [4 GetVariableResults]
+    CSMS->>CS: 1. GetVariablesRequest [the other variable]
+    CS-->>CSMS: 2. GetVariablesResponse [1 GetVariableResult]
+    Note over CS,CSMS: The two requests may come in either order
+    Note over CS,CSMS: The station answers ItemsPerMessage 4, BytesPerMessage 4096 and AuthorizeRemoteStart false
+    Note over CS,CSMS: Validation: requests for 4 and for 1 variable, together DeviceDataCtrlr ItemsPerMessage and BytesPerMessage
+    Note over CS,CSMS: Validation: each with instance GetReport and GetVariables, and AuthCtrlr AuthorizeRemoteStart
+    Note over CS,CSMS: Post scenario validation: no GetVariablesRequest has more than 4 variables (B06.FR.05)

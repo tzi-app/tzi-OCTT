@@ -1,30 +1,25 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_21_CSMS
-    Note over CS,CSMS: Reset CS - With Ongoing Transaction - OnIdle
-    Note over CS,CSMS: Reusable State: EnergyTransferStarted
-
-    Note over CSMS: Manual Action: Request CSMS to reboot CS<br/>with status OnIdle
-
-    CSMS->>CS: 1. ResetRequest (type: OnIdle)
-    CS-->>CSMS: 2. ResetResponse (status: Scheduled)
-
-    CS->>CSMS: 3. TransactionEventRequest
-    Note right of CS: eventType: Updated<br/>triggerReason: StopAuthorized<br/>chargingState: EVConnected
-
+    Note over CS,CSMS: TC_B_21 - Reset Charging Station - With Ongoing Transaction - OnIdle
+    Note over CS,CSMS: Use case: B12 | Requirements: B12.FR.01, B12.FR.03, E07.FR.03
+    Note over CS,CSMS: Before: Reusable State(s): State is EnergyTransferStarted (State is not Authorized: Authorized first)
+    Note over CS,CSMS: Manual Action (trigger API: call/Reset, type OnIdle)
+    CSMS->>CS: 1. ResetRequest [type=OnIdle, no evseId]
+    Note over CS,CSMS: Validation: type OnIdle, evseId omitted
+    CS-->>CSMS: 2. ResetResponse [status=Scheduled]
+    CS->>CSMS: 3. TransactionEventRequest [eventType=Updated, triggerReason=StopAuthorized, chargingState=EVConnected, idToken=VALID_ID_TOKEN]
     CSMS-->>CS: 4. TransactionEventResponse
-
-    CS->>CSMS: 5. TransactionEventRequest
-    Note right of CS: eventType: Ended<br/>triggerReason: EVCommunicationLost<br/>chargingState: Idle<br/>stoppedReason: EVDisconnected
-
+    CS->>CSMS: 5. TransactionEventRequest [eventType=Ended, triggerReason=EVCommunicationLost, chargingState=Idle, stoppedReason=EVDisconnected]
     CSMS-->>CS: 6. TransactionEventResponse
-
-    Note over CS: CS reboots after transaction ends
-
-    CS->>CSMS: 7. BootNotificationRequest (reason: ScheduledReset)
-    CSMS-->>CS: 8. BootNotificationResponse (status: Accepted)
-
-    CS->>CSMS: 9. StatusNotificationRequest + NotifyEventRequest
-    CSMS-->>CS: 10. Responses
+    Note over CS,CSMS: The transaction has ended: the station carries out the scheduled reset, it closes its connection and connects again
+    CS->>CSMS: 7. BootNotificationRequest [reason=ScheduledReset, chargingStation.model=CP Model 1.0, chargingStation.vendorName=tzi.app]
+    CSMS-->>CS: 8. BootNotificationResponse
+    Note over CS,CSMS: Validation: status Accepted
+    loop 9. each EVSE 1 to CONFIGURED_NUMBER_OF_EVSES, connector CONFIGURED_CONNECTOR_ID
+        CS->>CSMS: 9. StatusNotificationRequest [connectorStatus=Available]
+        CSMS-->>CS: 10. StatusNotificationResponse
+        CS->>CSMS: 9. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+        CSMS-->>CS: 10. NotifyEventResponse
+    end

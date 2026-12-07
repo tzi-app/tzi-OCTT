@@ -3,6 +3,7 @@ Test case name      Reset Charging Station - With Ongoing Transaction - OnIdle
 Test case Id        TC_B_21_CSMS
 Use case Id(s)      B12
 Requirement(s)      B12.FR.01, B12.FR.03, E07.FR.03
+System under test   CSMS
 
 Requirement Details:
     B12.FR.01: The Charging Station SHALL respond with a ResetResponse(Scheduled)
@@ -10,190 +11,196 @@ Requirement Details:
     B12.FR.03: The transaction of the Charging Station SHALL be terminated normally, before the reboot, e.g. as in E06 - Stop Transaction.
         Precondition: B12.FR.01 AND If no evseId is supplied
     E07.FR.03: (not found in OCPP 2.0.1 Part 2)
-System under test   CSMS
 
-Description         This test case covers how the CSMS can remotely request the Charging Station to reset itself
-                    by sending a ResetRequest during a transaction. When ResetRequest "OnIdle" is sent the charging
+Description         This test case covers how the CSMS can remotely request the Charging Station to reset itself by
+                    sending a ResetRequest during a transaction. When ResetRequest "OnIdle" is send the charging
                     stations schedules a reboot after all transactions are stopped.
-Purpose             To verify if the CSMS is able to perform the reset mechanism as described at the OCPP specification.
 
+                    This could for example be necessary if the Charging Station is not functioning correctly.
+Purpose             To verify if the CSMS is able to perform the reset mechanism as described at the OCPP specification.
 Prerequisite(s)     n/a
 
-Before (Reusable State): EnergyTransferStarted
+Before (Preparations)
+Configuration State:   N/a
+Memory State:          N/a
+Reusable State(s):     State is EnergyTransferStarted
 
-Test Scenario
+Main (Test scenario)
 Manual Action: Request the CSMS to reboot the Charging Station with status OnIdle
-1. The CSMS sends a ResetRequest (type: OnIdle)
-2. The OCTT responds with a ResetResponse with status Scheduled
-3. The OCTT sends a TransactionEventRequest (Updated, StopAuthorized)
-4. The CSMS responds with a TransactionEventResponse
-5. The OCTT sends a TransactionEventRequest (Ended, EVCommunicationLost)
-6. The CSMS responds with a TransactionEventResponse
-7. The OCTT sends a BootNotificationRequest with reason ScheduledReset
-8. The CSMS responds with a BootNotificationResponse (status: Accepted)
-9. The OCTT notifies the CSMS about the current state of all connectors.
+1. The CSMS sends a ResetRequest
+   with status OnIdle
+2. The Test System responds with a ResetResponse
+   with status Scheduled
+3. The Test System sends a TransactionEventRequest.
+   - eventType Updated
+   - triggerReason StopAuthorized
+   - transactionInfo.chargingState EVConnected
+   - idToken.idToken <Configured valid_idtoken_idtoken>
+   - idToken.type <Configured valid_idtoken_type>
+4. The CSMS responds with a TransactionEventResponse.
+5. The Test System sends a TransactionEventRequest.
+   - eventType Ended
+   - triggerReason EVCommunicationLost
+   - transactionInfo.chargingState Idle
+   - transactionInfo.stoppedReason EVDisconnected
+6. The CSMS responds with a TransactionEventResponse.
+7. The Test System sends a BootNotificationRequest
+   with reason ScheduledReset
+8. The CSMS responds with a BootNotificationResponse
+9. The Test System notifies the CSMS about the current state of all connectors.
+   Message: StatusNotificationRequest
+   - connectorStatus Available
+   Message: NotifyEventRequest
+   - trigger Delta
+   - actualValue "Available"
+   - component.name "Connector"
+   - variable.name "AvailabilityState"
 10. The CSMS responds accordingly.
 
 Tool validations
 * Step 1:
-    Message: ResetRequest
+    Message ResetRequest
     - type OnIdle
     - evseId must be omitted
 * Step 8:
-    Message: BootNotificationResponse
+    Message BootNotificationResponse
     - status Accepted
 
 Post scenario validations:
-    - N/a
+- N/a
+
+--- Not part of the official test case ---
+
+Configuration (tzi-OCTT settings)
+    CSMS_ADDRESS                - the address of the CSMS (default wss://localhost:9000)
+    CSMS_ADDRESS_SP1            - the address of the CSMS for security profile 1, the station's profile
+                                  (default empty: CSMS_ADDRESS)
+    TLS_CA_CERT                 - the CA certificate that the station verifies the CSMS's server certificate with, at a
+                                  wss:// address (default certs/ca.pem)
+    CP201_SP1                   - the station's identity. The station reboots by closing its connection and connecting
+                                  again (default CP201_SP1)
+    BASIC_AUTH_CP_PASSWORD      - the station's Basic Auth password (default test1234test1234)
+    VALID_ID_TOKEN              - <Configured valid_idtoken_idtoken>, of the Authorized state and of step 3
+                                  (default AABBCC01)
+    VALID_ID_TOKEN_TYPE         - <Configured valid_idtoken_type> (default ISO14443)
+    CONFIGURED_EVSE_ID          - <Configured evseId>, the EVSE of the transaction (default 1)
+    CONFIGURED_CONNECTOR_ID     - <Configured connectorId>, its connector, and the connector of each EVSE that step 9
+                                  reports (default 1)
+    CONFIGURED_NUMBER_OF_EVSES  - the EVSEs whose connector step 9 reports: 1 to this number (default 1)
 """
 
 import asyncio
-import pytest
+import logging
 import os
 import time
-import logging
 
-from ocpp.v201.enums import (
-    RegistrationStatusEnumType, ConnectorStatusEnumType, ResetStatusEnumType
-)
+import pytest
 from ocpp.v201.call import TransactionEvent
+from ocpp.v201.enums import (
+    ChargingStateEnumType,
+    ConnectorStatusEnumType,
+    ReasonEnumType,
+    RegistrationStatusEnumType,
+    ResetStatusEnumType,
+    TransactionEventEnumType,
+    TriggerReasonEnumType,
+)
 
-from tzi_charge_point import TziChargePoint
+from reusable_states.authorized import authorized
+from reusable_states.energy_transfer_started import energy_transfer_started
+from tzi_charge_point import CONFIGURED_CONNECTOR_ID, CONFIGURED_EVSE_ID, TziChargePoint
 from trigger import reset
-from utils import get_basic_auth_headers, generate_transaction_id, now_iso, build_default_ssl_context, connect_station
-from utils import station_url
+from utils import build_default_ssl_context, connect_station, get_basic_auth_headers, now_iso, station_url
 
 logging.basicConfig(level=logging.INFO)
 
-CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 BASIC_AUTH_CP = os.environ['CP201_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
-CSMS_ACTION_TIMEOUT = int(os.environ['CSMS_ACTION_TIMEOUT'])
-CONFIGURED_EVSE_ID = int(os.environ['CONFIGURED_EVSE_ID'])
-CONFIGURED_CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
 VALID_ID_TOKEN = os.environ['VALID_ID_TOKEN']
 VALID_ID_TOKEN_TYPE = os.environ['VALID_ID_TOKEN_TYPE']
 
 
+async def connect(uri, headers, ssl_ctx):
+    ws = await connect_station(uri=uri, subprotocols=['ocpp2.0.1'], extra_headers=headers, ssl=ssl_ctx)
+    time.sleep(0.5)
+    return ws
+
+
 @pytest.mark.asyncio
 async def test_tc_b_21():
-    """Reset CS - With Ongoing Transaction - OnIdle: scheduled reset after transaction ends."""
-    cp_id = BASIC_AUTH_CP
-    uri = station_url(cp_id)
-    headers = get_basic_auth_headers(cp_id, BASIC_AUTH_CP_PASSWORD)
+    """Reset Charging Station - With Ongoing Transaction - OnIdle: the reboot follows the end of the transaction."""
+    uri = station_url(BASIC_AUTH_CP)
+    headers = get_basic_auth_headers(BASIC_AUTH_CP, BASIC_AUTH_CP_PASSWORD)
     ssl_ctx = build_default_ssl_context() if uri.startswith('wss://') else None
+    ws = await connect(uri, headers, ssl_ctx)
 
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
+    cp = TziChargePoint(BASIC_AUTH_CP, ws)
+    start_task = asyncio.create_task(cp.start())
 
-    cp = TziChargePoint(cp_id, ws)
+    # Before: State is EnergyTransferStarted (State is not Authorized: Authorized first)
+    transaction_id = await authorized(cp, VALID_ID_TOKEN, VALID_ID_TOKEN_TYPE)
+    await energy_transfer_started(cp, transaction_id)
+
+    # Manual Action: Request the CSMS to reboot the Charging Station with status OnIdle
+    # 1. The CSMS sends a ResetRequest with status OnIdle
+    # 2. The Test System responds with a ResetResponse with status Scheduled
     cp._reset_response_status = ResetStatusEnumType.scheduled
-    start_task = asyncio.create_task(cp.start())
+    await cp.wait_for_request(cp._received_reset, reset(BASIC_AUTH_CP, "OnIdle"))
+    # Tool validations step 1: type OnIdle, evseId must be omitted
+    reset_request = cp._reset_data
+    assert reset_request['type'] == 'OnIdle', f"Expected ResetRequest.type OnIdle, got {reset_request['type']}"
+    assert reset_request['evse_id'] is None, f"Expected ResetRequest.evseId omitted, got {reset_request['evse_id']}"
 
-    # Boot and establish session
-    boot_response = await cp.send_boot_notification()
-    assert boot_response.status == RegistrationStatusEnumType.accepted
-
-    await cp.send_status_notification(1, ConnectorStatusEnumType.available)
-
-    # Simulate EnergyTransferStarted state - start a transaction
-    transaction_id = generate_transaction_id()
-
-    # Send TransactionEvent Started
-    started_event = TransactionEvent(
-        event_type='Started',
+    # 3. The Test System sends a TransactionEventRequest: eventType Updated, triggerReason StopAuthorized,
+    #    transactionInfo.chargingState EVConnected, idToken <Configured valid_idtoken_idtoken> / <Configured
+    #    valid_idtoken_type>
+    # 4. The CSMS responds with a TransactionEventResponse.
+    response = await cp.send_transaction_event_request(TransactionEvent(
+        event_type=TransactionEventEnumType.updated,
         timestamp=now_iso(),
-        trigger_reason='CablePluggedIn',
-        seq_no=0,
-        transaction_info={
-            'transaction_id': transaction_id,
-            'charging_state': 'EVConnected',
-        },
+        trigger_reason=TriggerReasonEnumType.stop_authorized,
+        seq_no=cp.next_seq_no(),
+        transaction_info={'transaction_id': transaction_id, 'charging_state': ChargingStateEnumType.ev_connected},
+        id_token={'id_token': VALID_ID_TOKEN, 'type': VALID_ID_TOKEN_TYPE},
         evse={'id': CONFIGURED_EVSE_ID, 'connector_id': CONFIGURED_CONNECTOR_ID},
-        id_token={'id_token': VALID_ID_TOKEN, 'type': VALID_ID_TOKEN_TYPE},
-    )
-    await cp.send_transaction_event_request(started_event)
+    ))
+    assert response is not None, "No TransactionEventResponse"
 
-    # Trigger CSMS to send ResetRequest with type OnIdle
-    trigger_task = asyncio.create_task(reset(BASIC_AUTH_CP, "OnIdle"))
-
-    await asyncio.wait_for(
-        cp._received_reset.wait(),
-        timeout=CSMS_ACTION_TIMEOUT,
-    )
-    await trigger_task
-
-    assert cp._reset_data is not None
-    assert cp._reset_data['type'] == 'OnIdle', \
-        f"Expected OnIdle reset type, got: {cp._reset_data['type']}"
-    # Tool validation: evseId must be omitted for Charging Station reset
-    assert cp._reset_data['evse_id'] is None, \
-        f"Expected evseId to be omitted, got: {cp._reset_data['evse_id']}"
-
-    # Step 3-4: Send TransactionEventRequest (Updated, StopAuthorized)
-    updated_event = TransactionEvent(
-        event_type='Updated',
+    # 5. The Test System sends a TransactionEventRequest: eventType Ended, triggerReason EVCommunicationLost,
+    #    transactionInfo.chargingState Idle, transactionInfo.stoppedReason EVDisconnected
+    # 6. The CSMS responds with a TransactionEventResponse.
+    response = await cp.send_transaction_event_request(TransactionEvent(
+        event_type=TransactionEventEnumType.ended,
         timestamp=now_iso(),
-        trigger_reason='StopAuthorized',
-        seq_no=1,
-        transaction_info={
-            'transaction_id': transaction_id,
-            'charging_state': 'EVConnected',
-        },
-        id_token={'id_token': VALID_ID_TOKEN, 'type': VALID_ID_TOKEN_TYPE},
-    )
-    await cp.send_transaction_event_request(updated_event)
+        trigger_reason=TriggerReasonEnumType.ev_communication_lost,
+        seq_no=cp.next_seq_no(),
+        transaction_info={'transaction_id': transaction_id, 'charging_state': ChargingStateEnumType.idle,
+                          'stopped_reason': ReasonEnumType.ev_disconnected},
+        evse={'id': CONFIGURED_EVSE_ID, 'connector_id': CONFIGURED_CONNECTOR_ID},
+    ))
+    assert response is not None, "No TransactionEventResponse"
 
-    # Step 5-6: Send TransactionEventRequest (Ended, EVCommunicationLost)
-    ended_event = TransactionEvent(
-        event_type='Ended',
-        timestamp=now_iso(),
-        trigger_reason='EVCommunicationLost',
-        seq_no=2,
-        transaction_info={
-            'transaction_id': transaction_id,
-            'charging_state': 'Idle',
-            'stopped_reason': 'EVDisconnected',
-        },
-    )
-    await cp.send_transaction_event_request(ended_event)
-
-    # Close connection to simulate reset
-    start_task.cancel()
+    # The transactions have ended: the station carries out the scheduled reset. It closes its connection and connects
+    # again.
+    await cp.stop_when_quiet(start_task)
     await ws.close()
-
-    # Step 7-8: Reconnect with ScheduledReset reason
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp2.0.1'],
-        extra_headers=headers,
-        ssl=ssl_ctx,
-    )
-    time.sleep(0.5)
-
-    cp = TziChargePoint(cp_id, ws)
+    ws = await connect(uri, headers, ssl_ctx)
+    cp = TziChargePoint(BASIC_AUTH_CP, ws)
     start_task = asyncio.create_task(cp.start())
 
-    boot_response = await cp.send_boot_notification_with_reason('ScheduledReset')
+    # 7. The Test System sends a BootNotificationRequest with reason ScheduledReset
+    # 8. The CSMS responds with a BootNotificationResponse
+    boot_response = await cp.send_boot_notification(reason='ScheduledReset')
     assert boot_response is not None
-    assert boot_response.status == RegistrationStatusEnumType.accepted
+    # Tool validations step 8: status Accepted
+    assert boot_response.status == RegistrationStatusEnumType.accepted, \
+        f"Expected BootNotificationResponse.status Accepted, got {boot_response.status}"
 
-    # Step 9-10: Notify CSMS about connector states
-    await cp.send_status_notification(1, ConnectorStatusEnumType.available)
-    await cp.send_notify_event([{
-        'event_id': 1,
-        'timestamp': '2024-01-01T00:00:00Z',
-        'trigger': 'Delta',
-        'actual_value': 'Available',
-        'event_notification_type': 'HardWiredNotification',
-        'component': {'name': 'Connector'},
-        'variable': {'name': 'AvailabilityState'},
-    }])
+    # 9. The Test System notifies the CSMS about the current state of all connectors: StatusNotificationRequest with
+    #    connectorStatus Available, NotifyEventRequest with trigger Delta, actualValue "Available", component.name
+    #    "Connector", variable.name "AvailabilityState"
+    # 10. The CSMS responds accordingly.
+    await cp.send_all_connectors_status(ConnectorStatusEnumType.available)
 
     await cp.stop_when_quiet(start_task)
     await ws.close()

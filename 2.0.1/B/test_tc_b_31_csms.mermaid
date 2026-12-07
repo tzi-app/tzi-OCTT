@@ -1,29 +1,25 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_31_CSMS
-    Note over CS,CSMS: Cold Boot CS - Pending/Rejected - TriggerMessage
-    Note over CS,CSMS: Prerequisite: CSMS responds Pending or Rejected to BootNotification
-
-    CS->>CSMS: 1. BootNotificationRequest
-    Note right of CS: reason: PowerUp
-
+    Note over CS,CSMS: TC_B_31 - Cold Boot Charging Station - Pending/Rejected - TriggerMessage
+    Note over CS,CSMS: Use case: B02, F06 | Requirements: N/a
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Prerequisite: the CSMS first responds Pending (trigger API: set-pending-boot, pending true)
+    CS->>CSMS: 1. BootNotificationRequest [reason=PowerUp, chargingStation.model=CP Model 1.0, chargingStation.vendorName=tzi.app]
     CSMS-->>CS: 2. BootNotificationResponse
-    Note over CSMS: Validation: status Pending OR Rejected
-
-    CSMS->>CS: 3. TriggerMessageRequest
-    Note left of CSMS: requestedMessage: BootNotification
-
-    CS-->>CSMS: 4. TriggerMessageResponse (status: Accepted)
-
-    CS->>CSMS: 5. BootNotificationRequest
-    Note right of CS: reason: Triggered
-
+    Note over CS,CSMS: Validation: status Pending or Rejected
+    Note over CS,CSMS: The CSMS is to accept the next boot (trigger API: set-pending-boot, pending false)
+    Note over CS,CSMS: Trigger API: call/TriggerMessage, requestedMessage BootNotification
+    CSMS->>CS: 3. TriggerMessageRequest [requestedMessage=BootNotification]
+    Note over CS,CSMS: Validation: requestedMessage BootNotification
+    CS-->>CSMS: 4. TriggerMessageResponse [status=Accepted]
+    CS->>CSMS: 5. BootNotificationRequest [reason=Triggered, chargingStation.model=CP Model 1.0, chargingStation.vendorName=tzi.app]
     CSMS-->>CS: 6. BootNotificationResponse
-    Note over CSMS: Validation: status must be Accepted
-
-    CS->>CSMS: 7. StatusNotificationRequest + NotifyEventRequest
-    Note right of CS: connectorStatus: Available
-
-    CSMS-->>CS: 8. Responses
+    Note over CS,CSMS: Validation: status Accepted
+    loop 7. each EVSE 1 to CONFIGURED_NUMBER_OF_EVSES, connector CONFIGURED_CONNECTOR_ID
+        CS->>CSMS: 7. StatusNotificationRequest [connectorStatus=Available]
+        CSMS-->>CS: 8. StatusNotificationResponse
+        CS->>CSMS: 7. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+        CSMS-->>CS: 8. NotifyEventResponse
+    end

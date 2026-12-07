@@ -1,13 +1,13 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_06_CSMS
-    Note over CS,CSMS: Get Variables - single value
-
-    Note over CSMS: Manual Action: Request CSMS to get data for<br/>OCPPCommCtrlr.OfflineThreshold
-
-    CSMS->>CS: 1. GetVariablesRequest
-    Note left of CSMS: getVariableData[0]:<br/>variable.name = "OfflineThreshold"<br/>component.name = "OCPPCommCtrlr"<br/>attributeType absent or Actual
-
-    CS-->>CSMS: 2. GetVariablesResponse
+    Note over CS,CSMS: TC_B_06 - Get Variables - single value
+    Note over CS,CSMS: Use case: B06 | Requirements: B06.FR.01, B06.FR.02, B06.FR.03, B06.FR.04, B06.FR.10, B06.FR.11
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: 1. Manual Action (trigger API: get-variables, OCPPCommCtrlr.OfflineThreshold)
+    CSMS->>CS: 1. GetVariablesRequest [getVariableData: component.name=OCPPCommCtrlr, variable.name=OfflineThreshold]
+    Note over CS,CSMS: Validation: getVariableData[0] variable.name OfflineThreshold, component.name OCPPCommCtrlr
+    Note over CS,CSMS: Validation: attributeType absent or Actual, Target, MinSet or MaxSet
+    CS-->>CSMS: 2. GetVariablesResponse [attributeStatus=Accepted, attributeValue=60, attributeType=that of the request or Actual]
+    Note over CS,CSMS: Post scenario validation (manual): the CSMS has read OfflineThreshold 60

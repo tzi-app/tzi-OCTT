@@ -1,21 +1,18 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_30_CSMS
-    Note over CS,CSMS: Cold Boot CS - Pending/Rejected - SecurityError
-    Note over CS,CSMS: Prerequisite: CSMS responds Pending or Rejected to BootNotification
-
-    CS->>CSMS: 1. BootNotificationRequest
-    Note right of CS: reason: PowerUp<br/>chargingStation.model: <Configured model><br/>chargingStation.vendorName: <Configured vendorName>
-
+    Note over CS,CSMS: TC_B_30 - Cold Boot Charging Station - Pending/Rejected - SecurityError
+    Note over CS,CSMS: Use case: B02/B03 | Requirements: B02.FR.09, B03.FR.07
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Prerequisite: the CSMS first responds Pending (trigger API: set-pending-boot, pending true)
+    CS->>CSMS: 1. BootNotificationRequest [reason=PowerUp, chargingStation.model=CP Model 1.0, chargingStation.vendorName=tzi.app]
     CSMS-->>CS: 2. BootNotificationResponse
-    Note over CSMS: Validation: status must be Pending OR Rejected
-
-    CS->>CSMS: 3. StatusNotificationRequest (Unauthorized)
-    Note right of CS: connectorStatus: Available
-
-    CS->>CSMS: 3. NotifyEventRequest (Unauthorized)
-    Note right of CS: trigger: Delta<br/>actualValue: "Available"<br/>component.name: "Connector"<br/>variable.name: "AvailabilityState"
-
-    CSMS--xCS: 4. CALLERROR: SecurityError
+    Note over CS,CSMS: Validation: status Pending or Rejected
+    loop 3. each EVSE 1 to CONFIGURED_NUMBER_OF_EVSES, connector CONFIGURED_CONNECTOR_ID
+        CS->>CSMS: 3. StatusNotificationRequest [connectorStatus=Available]
+        CSMS--xCS: 4. CALLERROR [errorCode=SecurityError]
+        CS->>CSMS: 3. NotifyEventRequest [trigger=Delta, actualValue=Available, component.name=Connector, variable.name=AvailabilityState]
+        CSMS--xCS: 4. CALLERROR [errorCode=SecurityError]
+    end
+    Note over CS,CSMS: Validation: the CSMS answers each of these requests with CALLERROR SecurityError

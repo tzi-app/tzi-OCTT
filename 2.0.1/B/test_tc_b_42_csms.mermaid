@@ -1,13 +1,14 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_42_CSMS
-    Note over CS,CSMS: Set new NetworkConnectionProfile - Accepted
-
-    Note over CSMS: Manual Action: Request CSMS to set a new<br/>network connection profile
-
-    CSMS->>CS: 1. SetNetworkProfileRequest
-    Note left of CSMS: configurationSlot: <Configured><br/>connectionData.messageTimeout: <Configured><br/>connectionData.ocppCsmsUrl: <Configured><br/>connectionData.ocppInterface: <Configured><br/>connectionData.ocppTransport: JSON<br/>connectionData.ocppVersion: OCPP20<br/>connectionData.securityProfile: <Configured>
-
-    CS-->>CSMS: 2. SetNetworkProfileResponse (status: Accepted)
+    Note over CS,CSMS: TC_B_42 - Set new NetworkConnectionProfile - Accepted
+    Note over CS,CSMS: Use case: B09 | Requirements: B09.FR.01
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Trigger API: call/SetNetworkProfile, with the configured profile
+    CSMS->>CS: 1. SetNetworkProfileRequest [configurationSlot, connectionData]
+    Note over CS,CSMS: Validation: configurationSlot CONFIGURED_CONFIGURATION_SLOT, connectionData.messageTimeout CONFIGURED_MESSAGE_TIMEOUT
+    Note over CS,CSMS: Validation: connectionData.ocppCsmsUrl the address of the CSMS for CONFIGURED_SECURITY_PROFILE
+    Note over CS,CSMS: Validation: connectionData.ocppInterface CONFIGURED_OCPP_INTERFACE, ocppTransport JSON, ocppVersion OCPP20
+    Note over CS,CSMS: Validation: connectionData.securityProfile CONFIGURED_SECURITY_PROFILE
+    CS-->>CSMS: 2. SetNetworkProfileResponse [status=Accepted]

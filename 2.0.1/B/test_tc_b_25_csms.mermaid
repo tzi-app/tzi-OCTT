@@ -1,13 +1,11 @@
 sequenceDiagram
-    participant CS as Charging Station (OCTT)
-    participant CSMS as CSMS (System Under Test)
+    participant CS as Charging Station (Test System)
+    participant CSMS as CSMS (System under test)
 
-    Note over CS,CSMS: Test Case: TC_B_25_CSMS
-    Note over CS,CSMS: Reset EVSE - Without ongoing transaction
-
-    Note over CSMS: Manual Action: Request CSMS to reboot EVSE<br/>with status OnIdle
-
-    CSMS->>CS: 1. ResetRequest
-    Note left of CSMS: type: OnIdle<br/>evseID: <Configured evseId>
-
-    CS-->>CSMS: 2. ResetResponse (status: Accepted)
+    Note over CS,CSMS: TC_B_25 - Reset EVSE - Without ongoing transaction
+    Note over CS,CSMS: Use case: B11 | Requirements: B11.FR.04
+    Note over CS,CSMS: Before: N/a
+    Note over CS,CSMS: Manual Action (trigger API: call/Reset, type OnIdle, evseId CONFIGURED_EVSE_ID)
+    CSMS->>CS: 1. ResetRequest [type=OnIdle, evseId=CONFIGURED_EVSE_ID]
+    Note over CS,CSMS: Validation: type OnIdle, evseId CONFIGURED_EVSE_ID
+    CS-->>CSMS: 2. ResetResponse [status=Accepted]
