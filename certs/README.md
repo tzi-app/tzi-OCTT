@@ -75,6 +75,7 @@ B01.FR.12), take this into account.
 | `ca.srl` | OpenSSL serial file | Serial counter used by OpenSSL when issuing certificates with `-CAcreateserial`. |
 | `server.pem` / `.key` | Server certificate (ECDSA P-256) | CSMS server certificate for `localhost` (SAN `localhost`, `127.0.0.1`), for the ECDHE_ECDSA cipher suites. |
 | `server_rsa.pem` / `.key` | Server certificate (RSA 2048) | The same for the TLS_RSA cipher suites, which TC_A_04, TC_A_07 and 1.6 TC_086, TC_087 check. |
+| `server_local.pem` / `.key`, `server_local_rsa.pem` / `.key` | Server certificates (ECDSA P-256, RSA 2048) | The pair above with `host.docker.internal` added to the SAN, for a local tzi-csms that the tests reach at `localhost` and the charge points of tzi-evse-swarm, in Docker, at `host.docker.internal`. Issued once by `ca.pem` with a random serial, valid until 2027-12-11; `generate_certs.sh` does not make them, and a new CA needs them issued again. |
 | `client.pem` / `.key` | Client certificate (ECDSA P-256) | The station's certificate (CN=CP_1) for security profile 3. |
 | `invalid_client.pem` / `.key` | Client certificate (self-signed, ECDSA P-256) | Not issued by `ca.pem`. The CSMS must refuse it (TC_A_08). |
 | `v2g_root_ca.pem` / `.key` | Root CA (ECDSA P-256) | Root of the Test System's (V2G) certificate chain. The CSMS is configured to trust it. `mock_ocsp_responder.py` signs answers about the sub-CA with its key. |
