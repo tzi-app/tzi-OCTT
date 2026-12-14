@@ -38,15 +38,19 @@ Tool Validations
         - The hexadecimal representation of the password has a maximum of 40 characters.
         - The length of the password must be between 16 and 20 bytes.
 
-        NOTE: The docstring is ambiguous on whether the CP uses the hex string itself or the
-        decoded bytes as the HTTP Basic Auth password. Per OCPP 1.6 convention, the hex string
-        (AuthorizationKey value) is used directly as the password in the Authorization header.
-
     * Step 2:
         (Message: ChangeConfiguration.conf)
         status is Accepted
 
 Expected result(s) / behaviour: n/a
+
+Implementation notes:
+    - Step 3: the Charge Point connects with the password that the AuthorizationKey value represents, the bytes of
+      its hexadecimal digits, as the validation of step 1 has it ("the hex encoded representation of the basic
+      authentication password the Charge Point needs to use when connecting"). The Security Whitepaper stores the
+      password in the AuthorizationKey, "Hexadecimal represented" (A00.FR.205).
+    - The test sets the configured password again at the Central System at its end, whatever its result (trigger API
+      set-basic-auth-password), so that the tests after it can connect.
 """
 
 import asyncio
@@ -72,41 +76,44 @@ async def test_tc_073(connection):
     cp = TziChargePoint16(BASIC_AUTH_CP, connection)
     start_task = asyncio.create_task(cp.start())
 
-    # Step 1-2: Wait for CSMS to send ChangeConfiguration.req
-    trigger_task = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'change-configuration', {
-        'key': 'AuthorizationKey',
-        'value': 'AABBCCDDEEFF00112233445566778899AABBCCDD',
-    }))
-    await asyncio.wait_for(cp._received_change_configuration.wait(), timeout=ACTION_TIMEOUT)
+    try:
+        # Step 1-2: Wait for CSMS to send ChangeConfiguration.req
+        trigger_task = asyncio.create_task(trigger_v16(BASIC_AUTH_CP, 'change-configuration', {
+            'key': 'AuthorizationKey',
+            'value': 'AABBCCDDEEFF00112233445566778899AABBCCDD',
+        }))
+        await asyncio.wait_for(cp._received_change_configuration.wait(), timeout=ACTION_TIMEOUT)
 
-    # Verify the key is AuthorizationKey
-    assert cp._change_configuration_key == 'AuthorizationKey'
+        # Verify the key is AuthorizationKey
+        assert cp._change_configuration_key == 'AuthorizationKey'
 
-    # Capture and validate the new password value (hex-encoded, 16-20 bytes → 32-40 hex chars)
-    new_password = cp._change_configuration_value
-    assert new_password is not None
-    assert len(new_password) <= 40, f"Hex password too long: {len(new_password)} chars (max 40)"
-    bytes.fromhex(new_password)  # raises ValueError if not valid hex
-    byte_length = len(new_password) // 2
-    assert 16 <= byte_length <= 20, f"Password length {byte_length} bytes, expected 16-20"
+        # Capture and validate the new password value (hex-encoded, 16-20 bytes → 32-40 hex chars)
+        authorization_key = cp._change_configuration_value
+        assert authorization_key is not None
+        assert len(authorization_key) <= 40, f"Hex password too long: {len(authorization_key)} chars (max 40)"
+        new_password = bytes.fromhex(authorization_key)  # raises ValueError if not valid hex
+        assert 16 <= len(new_password) <= 20, f"Password length {len(new_password)} bytes, expected 16-20"
 
-    # Wait for the CSMS to receive the CALLRESULT and update the stored password
-    await asyncio.wait_for(trigger_task, timeout=ACTION_TIMEOUT)
+        # Wait for the CSMS to receive the CALLRESULT and update the stored password
+        await asyncio.wait_for(trigger_task, timeout=ACTION_TIMEOUT)
 
-    start_task.cancel()
-    await connection.close()
+        start_task.cancel()
+        await connection.close()
 
-    # Step 3: CP disconnects and reconnects with the new password, at the address of its first connection and
-    # over TLS when that address is a wss:// one
-    uri = station_url(BASIC_AUTH_CP)
-    ws = await connect_station(
-        uri=uri,
-        subprotocols=['ocpp1.6'],
-        extra_headers=get_basic_auth_headers(BASIC_AUTH_CP, new_password),
-        ssl=build_default_ssl_context() if uri.startswith('wss://') else None,
-    )
-    assert ws.open
-    await ws.close()
-
-    # Restore original password so other tests are not affected
-    await set_basic_auth_password(BASIC_AUTH_CP, TEST_USER_PASSWORD)
+        # Step 3: CP disconnects and reconnects with the new password, the one the AuthorizationKey represents, at
+        # the address of its first connection and over TLS when that address is a wss:// one
+        uri = station_url(BASIC_AUTH_CP)
+        ws = await connect_station(
+            uri=uri,
+            subprotocols=['ocpp1.6'],
+            extra_headers=get_basic_auth_headers(BASIC_AUTH_CP, new_password),
+            ssl=build_default_ssl_context() if uri.startswith('wss://') else None,
+        )
+        assert ws.open
+        await ws.close()
+    finally:
+        # The configured password again, whatever happened, so that the tests after this one can connect. The
+        # station is offline first: a Central System may send a password to a connected station.
+        start_task.cancel()
+        await connection.close()
+        await set_basic_auth_password(BASIC_AUTH_CP, TEST_USER_PASSWORD)

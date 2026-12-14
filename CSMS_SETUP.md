@@ -464,7 +464,7 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 | `CSMS_TRIGGER_ADDRESS` | `http://localhost:5001` | All tests that use the trigger API (step 7) |
 | `CSMS_ACTION_TIMEOUT` | `30` | Seconds to wait for a CSMS-initiated action: A–I, K–O; 1.6 |
 | `CSMS_CONNECT_ATTEMPTS` | `4` | How often a station tries to connect when the CSMS refuses the WebSocket handshake (OCPP-J 5.4): all tests, except those that check a refusal, which try once |
-| `CSMS_CONNECT_BACKOFF` | `0.5` | Seconds before the second attempt, plus a random part; twice as long before every next one. A connection that a test expects your CSMS to refuse comes at least this long after the station's previous connection closed, so that your CSMS does not refuse it only because it still holds that connection |
+| `CSMS_CONNECT_BACKOFF` | `0.5` | Seconds before the second attempt, plus a random part; twice as long before every next one. A connection that a test expects your CSMS to refuse comes at least this long after the station's previous connection closed, so that your CSMS does not refuse it only because it still holds that connection. So does a password that a test stores for an offline station (`set-basic-auth-password`) |
 | `CSMS_CLOSE_QUIET` | `0.5` | At the end of a test, the station goes on answering the CSMS until it has answered every request and nothing has come in or gone out for this many seconds, so that a request the CSMS sends right after the last message is still answered |
 | `CSMS_CLOSE_MAX_WAIT` | `5` | The longest the station goes on answering at the end of a test |
 

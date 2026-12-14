@@ -49,7 +49,10 @@ def _resolve_path(path_value):
     return str((_UTILS_DIR / path).resolve())
 
 def get_basic_auth_headers(username, password):
-    auth_string = base64.b64encode(f"{username}:{password}".encode()).decode()
+    """The Authorization header of HTTP Basic Authentication. The password is a string, or bytes (OCPP 1.6: the
+    password that an AuthorizationKey represents, which can be any bytes)."""
+    secret = password if isinstance(password, bytes) else password.encode()
+    auth_string = base64.b64encode(username.encode() + b':' + secret).decode()
     headers = {
         "Authorization": f"Basic {auth_string}"
     }
@@ -906,6 +909,16 @@ def cipher_suite_endpoint(security_profile, cipher):
     return endpoint.hostname, endpoint.port or 443
 
 
+async def wait_for_csms_release(station_id):
+    """Waits until CSMS_CONNECT_BACKOFF seconds after the station's last connection to the CSMS closed, as a Charging
+    Station reconnects after a back-off (OCPP 2.0.1 Part 4, 5.4); at once when it closed longer ago, or never. The
+    CSMS has then let go of that connection: it no longer takes the station for connected."""
+    backoff = float(os.environ.get('CSMS_CONNECT_BACKOFF', '0.5'))
+    closed = _last_closed.get(station_id)
+    if closed is not None and time.monotonic() - closed < backoff:
+        await asyncio.sleep(backoff - (time.monotonic() - closed))
+
+
 async def connect_station(uri, attempts=None, **kwargs):
     """Opens a test station's WebSocket connection to the CSMS: websockets.connect(uri, **kwargs), with a
     StationConnection unless kwargs name another protocol class (create_protocol).
@@ -924,9 +937,7 @@ async def connect_station(uri, attempts=None, **kwargs):
     backoff = float(os.environ.get('CSMS_CONNECT_BACKOFF', '0.5'))
     kwargs.setdefault('create_protocol', StationConnection)
     if attempts == 1:
-        closed = _last_closed.get(urlparse(uri).path.rstrip('/').rsplit('/', 1)[-1])
-        if closed is not None and time.monotonic() - closed < backoff:
-            await asyncio.sleep(backoff - (time.monotonic() - closed))
+        await wait_for_csms_release(urlparse(uri).path.rstrip('/').rsplit('/', 1)[-1])
     for attempt in range(1, attempts + 1):
         try:
             connection = await websockets.connect(uri, **kwargs)

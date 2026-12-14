@@ -9,6 +9,8 @@ import json
 import os
 import urllib.request
 
+from utils import wait_for_csms_release
+
 CSMS_ADDRESS = os.environ['CSMS_ADDRESS']
 
 
@@ -53,7 +55,11 @@ async def trigger_v16(station_id, action, body=None):
 
 
 async def set_basic_auth_password(station_id, password):
-    """Set the BasicAuth password for a station in the CSMS."""
+    """Stores the station's Basic Auth password at the CSMS, for its next connections: no OCPP message. The
+    tests call it while the station is offline. It waits until the CSMS has let go of the station's last
+    connection (utils.wait_for_csms_release), so that the CSMS does not send the password to a station that it
+    still takes for connected."""
+    await wait_for_csms_release(station_id)
     url = f"{CSMS_API_URL}/api/octt/set-basic-auth-password"
     data = json.dumps({"station_id": station_id, "password": password}).encode()
     req = urllib.request.Request(
