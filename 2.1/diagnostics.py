@@ -15,6 +15,8 @@ from utils import build_default_ssl_context
 LOG_LOCATION = os.environ['CONFIGURED_LOG_LOCATION']
 
 _LOG_FILE = b'2026-01-01T00:00:00Z TZI OCTT mock Charging Station: diagnostics log\n' * 8
+# The name of that log file: the filename of the GetLogResponse, under which upload_log uploads it
+LOG_FILENAME = 'tzi-octt-diagnostics.log'
 
 
 async def request_log(cp, log_type, status='Accepted', request_id=1):
@@ -51,18 +53,25 @@ def validate_upload_location(location, scheme):
         f"GetLogRequest.log.remoteLocation has a query component that ends in '/': {location}"
 
 
-async def upload_log(location, with_userinfo=True):
+async def upload_log(location, with_userinfo=True, filename=LOG_FILENAME):
     """Upload the log file of the Test System to a location using HTTP POST. Returns the HTTP
     status code of the answer.
+
+    As a Charging Station uploads a log by POST: with a Content-Type and a Content-Disposition
+    with the filename (N01.FR.19), to the location with the filename appended when it ends with a
+    slash (N01.FR.21). The filename is the one of the GetLogResponse.
 
     with_userinfo: use the userinfo of the location for HTTP Basic Authentication. False: the
     location without its userinfo.
     """
     url = urlsplit(location)
     host = url.hostname if url.port is None else f"{url.hostname}:{url.port}"
+    path = url.path + filename if location.endswith('/') else url.path
     request = urllib.request.Request(
-        urlunsplit((url.scheme, host, url.path, url.query, '')), data=_LOG_FILE,
-        headers={'Content-Type': 'text/plain'}, method='POST')
+        urlunsplit((url.scheme, host, path, url.query, '')), data=_LOG_FILE,
+        headers={'Content-Type': 'application/octet-stream',
+                 'Content-Disposition': f'form-data; name="uploadedfile"; filename="{filename}"'},
+        method='POST')
     if with_userinfo and url.username:
         credentials = f"{url.username}:{url.password or ''}".encode()
         request.add_header('Authorization', 'Basic ' + base64.b64encode(credentials).decode())
