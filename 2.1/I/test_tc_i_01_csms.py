@@ -73,6 +73,10 @@ Transcription note (not printed in the document): the tool validation for the Co
 under "Step 7", although the CSMS sends that message in step 9; it is kept as printed. In the scenario table,
 step 10 (Charging Station column) is printed in the same row as step 9 (CSMS column); the two are listed here
 in numerical order.
+Following the specification, as the 2.0.1 test does: step 3 is sent with eventType Started, not Updated. It is the
+first TransactionEventRequest of the transaction, and "The first TransactionEvent of a transaction SHALL contain:
+"Started"" (TransactionEventRequest, eventType); the authorization starts the transaction (E01.FR.03). The
+reusable state EVConnectedPreSession of step 5 then sends Updated.
 """
 
 import asyncio
@@ -119,11 +123,11 @@ async def test_tc_i_01(connection):
     #    - triggerReason Authorized
     #    - idToken.idToken <Configured valid_idtoken_idtoken>
     #    - idToken.type <Configured valid_idtoken_type>
-    #    - eventType Updated
+    #    - eventType Updated: Started, the first event of the transaction (see the docstring)
     # 4. The CSMS responds with a TransactionEventResponse
     transaction_id = cp.session.start_transaction()
     response = await cp.call(call.TransactionEvent(
-        event_type='Updated',
+        event_type='Started',
         timestamp=utc_now_iso(),
         trigger_reason='Authorized',
         seq_no=cp.next_seq_no(),

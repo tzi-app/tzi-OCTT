@@ -216,8 +216,9 @@ All are defaults in `pytest.ini`; an environment variable of the same name overr
 
 ### I, J: tariff, cost and meter values
 
-- **TC_I_01 step 3** has eventType Updated for the first event of the transaction, and no Started event: implemented
-  as printed, as 2.0.1.
+- **TC_I_01 step 3** has eventType Updated for the first event of the transaction, and no Started event: sent with
+  eventType Started, as the 2.0.1 test does, since the first TransactionEvent of a transaction SHALL contain Started
+  (TransactionEventRequest eventType, E01.FR.03).
 - **Block I prerequisites name "TariffCtrlr"**: the component is `TariffCostCtrlr`. TC_I_105 lists
   ConditionsSupported = true although its name says false: the mock reports true and answers ConditionNotSupported.
 - **TC_I_122**: `costDetails.totalCost.total` and `totalUsage` are mandatory in the schema but absent from the text:
