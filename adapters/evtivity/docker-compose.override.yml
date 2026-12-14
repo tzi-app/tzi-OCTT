@@ -1,0 +1,35 @@
+# EVtivity CSMS set up for the tzi-OCTT tests. stack.sh merges this file over the docker-compose.yml of an
+# evtivity-csms checkout; it sets TZI_OCTT_ADAPTER_DIR and prepares .runtime/ first.
+services:
+  ocpp:
+    environment:
+      # Security profiles 2 and 3 (port 8443) with the certificates of tzi-OCTT (certs/): the EC server certificate,
+      # and the CA of the stations' client certificates. EVtivity serves both profiles on the one port and asks for a
+      # client certificate only from stations with profile 3.
+      OCPP_TLS_CERT: /tzi-octt/certs/server-chain.pem
+      OCPP_TLS_KEY: /tzi-octt/certs/server.key
+      OCPP_TLS_CA: /tzi-octt/certs/ca.pem
+    volumes:
+      - ${TZI_OCTT_ADAPTER_DIR}/.runtime/certs:/tzi-octt/certs:ro
+    extra_hosts:
+      # The tests' mock services on this machine. Docker Desktop resolves this name itself; plain Linux needs the
+      # mapping.
+      - 'host.docker.internal:host-gateway'
+
+  # The tests' mock services (the OCSP responders) listen on this machine's localhost, ports 19080 - 19082, and the
+  # tests and the certificates name them by localhost. In the ocpp container, localhost is the container itself. This
+  # container shares the network of the ocpp container and passes those ports on to this machine.
+  test-system-ports:
+    image: alpine/socat:1.8.1.1
+    pull_policy: missing
+    network_mode: 'service:ocpp'
+    depends_on:
+      - ocpp
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        for port in 19080 19081 19082; do
+          socat TCP4-LISTEN:$$port,bind=127.0.0.1,fork,reuseaddr TCP:host.docker.internal:$$port &
+        done
+        wait
+    restart: unless-stopped

@@ -1,0 +1,2 @@
+# What stack.sh makes on this machine: the compose secrets, and the certificates it copies from certs/
+.runtime/
