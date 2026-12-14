@@ -34,6 +34,13 @@ BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 # the chain that the V2G certificates of the CSMS are signed by. By default the Test System's own (contract_pki.py).
 V2G_ROOT_CERT = os.environ['CONFIGURED_V2G_ROOT_CERT']
 V2G_SUB_CA_CERTS = [path for path in os.environ['CONFIGURED_V2G_SUB_CA_CERTS'].split(',') if path]
+# The configured V2G certificate chain of ISO 15118-20 (TC_A_112), for a CSMS that signs V2G20Certificates with a
+# chain of their own (CONFIGURED_V2G20_ROOT_CERT, CONFIGURED_V2G20_SUB_CA_CERTS); without a root, the chain above.
+if os.environ.get('CONFIGURED_V2G20_ROOT_CERT'):
+    V2G20_ROOT_CERT = os.environ['CONFIGURED_V2G20_ROOT_CERT']
+    V2G20_SUB_CA_CERTS = [path for path in os.environ.get('CONFIGURED_V2G20_SUB_CA_CERTS', '').split(',') if path]
+else:
+    V2G20_ROOT_CERT, V2G20_SUB_CA_CERTS = V2G_ROOT_CERT, V2G_SUB_CA_CERTS
 
 ACCEPTABLE_TLS_VERSIONS = {'TLSv1.2', 'TLSv1.3'}
 
@@ -112,14 +119,24 @@ def client_certificate_files(certificate_chain, private_key):
         os.unlink(key_path)
 
 
-def station_csr(common_name):
+def station_csr(common_name, certificate_type=None):
     """A CSR as the station generates it: for a new key pair, based on the configured Country,
-    Organization and OrganizationalUnit. Returns (csr in PEM, private key)."""
+    Organization and OrganizationalUnit. Returns (csr in PEM, private key).
+
+    For a V2G20Certificate, a certificate of ISO 15118-20, the key pair is on the curve secp521r1 and the
+    CSR is signed with SHA-512, as ISO 15118-20 has it (and tzi-OCTT's other ISO 15118-20 certificates:
+    certs/v2g_root_ca_20.pem, the oem_*_20 chain). The other types get a key on secp256r1."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    iso15118_20 = certificate_type == 'V2G20Certificate'
     return generate_csr(
         common_name,
         country=os.environ['CONFIGURED_CSR_COUNTRY'],
         organization=os.environ['CONFIGURED_CSR_ORGANIZATION'],
         organizational_unit=os.environ['CONFIGURED_CSR_ORGANIZATIONAL_UNIT'],
+        curve=ec.SECP521R1() if iso15118_20 else None,
+        hash_algorithm=hashes.SHA512() if iso15118_20 else None,
     )
 
 

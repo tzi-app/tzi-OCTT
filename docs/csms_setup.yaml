@@ -288,6 +288,14 @@ iso15118:
       station leads to this chain (in 2.0.1 TC_A_13, the combined certificate). For a CSMS whose V2G certificates
       another PKI signs, set the root to that PKI's root, and the sub-CAs to those that the CSMS does not send in the
       chain (comma separated; empty when it sends them all).
+  v2g20_certificate_chain:
+    root: ''
+    sub_cas: []
+    settings: {root: CONFIGURED_V2G20_ROOT_CERT, sub_cas: CONFIGURED_V2G20_SUB_CA_CERTS}
+    notes: >-
+      TC_A_112 (2.1): the V2G certificate of ISO 15118-20 (V2G20Certificate) that the CSMS has signed for the station
+      leads to this chain. For a CSMS that signs those certificates with a chain of their own, as with
+      v2g_certificate_chain. Empty: v2g_certificate_chain.
   mock_services:
     notes: >-
       The tests start these on the localhost of the machine they run on, over plain HTTP. The CSMS has to reach them

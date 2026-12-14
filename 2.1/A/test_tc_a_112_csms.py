@@ -65,6 +65,13 @@ Tool validations
 
 Post scenario validations:
     N/a
+
+Remarks
+The CSR of step 3 is for a key pair on the curve secp521r1 and signed with SHA-512, which the test case does not
+say: a V2G20Certificate is a certificate of ISO 15118-20, whose certificates use that curve (as tzi-OCTT's other
+ISO 15118-20 certificates do, certs/v2g_root_ca_20.pem and the oem_*_20 chain). The configured V2G certificate chain
+of step 5 is the one of ISO 15118-20 (CONFIGURED_V2G20_ROOT_CERT, CONFIGURED_V2G20_SUB_CA_CERTS), for a CSMS that signs
+those certificates with a chain of their own; else the configured V2G certificate chain of TC_A_12.
 """
 
 import asyncio
@@ -76,8 +83,8 @@ from ocpp.v21 import call
 
 from charge_point import TziChargePoint21
 from security import (
-    V2G_ROOT_CERT,
-    V2G_SUB_CA_CERTS,
+    V2G20_ROOT_CERT,
+    V2G20_SUB_CA_CERTS,
     connect_with_profile,
     report_certificate_properties,
     station_csr,
@@ -112,7 +119,7 @@ async def test_tc_a_112():
         #    - certificateType V2G20Certificate
         #    - requestId <Generated requestId>
         # 4. The CSMS responds with a SignCertificateResponse
-        csr, private_key = station_csr(cp_id)
+        csr, private_key = station_csr(cp_id, 'V2G20Certificate')
         request_id = random.randint(1, 2 ** 31 - 1)
         sign_response = await cp.call(call.SignCertificate(
             csr=csr,
@@ -137,8 +144,8 @@ async def test_tc_a_112():
         # certificateChain: the certificate generated from the received CSR from step 3 and
         # signed by the V2G Root or SubCA certificate from the configured V2G certificate chain
         certificates = validate_signed_certificate(
-            certificate_signed.certificate_chain, private_key, V2G_ROOT_CERT,
-            sub_ca_certificate_paths=V2G_SUB_CA_CERTS)
+            certificate_signed.certificate_chain, private_key, V2G20_ROOT_CERT,
+            sub_ca_certificate_paths=V2G20_SUB_CA_CERTS)
 
         # The key length and the X.509 PEM format are validated as well, but they do NOT
         # fail the test case.

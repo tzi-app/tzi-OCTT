@@ -205,10 +205,12 @@ def validate_cert_x509_pem(der_cert):
     return pem_str
 
 
-def generate_csr(common_name, country=None, organization=None, organizational_unit=None):
+def generate_csr(common_name, country=None, organization=None, organizational_unit=None, curve=None,
+                 hash_algorithm=None):
     """Generate a CSR and private key for certificate signing tests.
     The subject is the common name, with the country, organization and organizational unit
-    that are given.
+    that are given. The key pair is on the elliptic curve `curve` (default secp256r1), and the CSR is signed with
+    `hash_algorithm` (default SHA-256).
     Returns (csr_pem_str, private_key).
     """
     from cryptography.hazmat.primitives.asymmetric import ec
@@ -225,10 +227,10 @@ def generate_csr(common_name, country=None, organization=None, organizational_un
         subject.append(x509.NameAttribute(NameOID.ORGANIZATIONAL_UNIT_NAME, organizational_unit))
     subject.append(x509.NameAttribute(NameOID.COMMON_NAME, common_name))
 
-    private_key = ec.generate_private_key(ec.SECP256R1())
+    private_key = ec.generate_private_key(curve or ec.SECP256R1())
     csr = x509.CertificateSigningRequestBuilder().subject_name(
         x509.Name(subject)
-    ).sign(private_key, hashes.SHA256())
+    ).sign(private_key, hash_algorithm or hashes.SHA256())
     csr_pem = csr.public_bytes(serialization.Encoding.PEM).decode()
     return csr_pem, private_key
 

@@ -248,6 +248,9 @@ v2g_root_ca.pem  ->  contract_sub_ca.pem  ->  contract_leaf.pem  (CN = NLTZIC000
    If your CSMS has its V2G certificates signed by another PKI, set `CONFIGURED_V2G_ROOT_CERT` to that PKI's root
    certificate, and `CONFIGURED_V2G_SUB_CA_CERTS` to its sub-CA certificates that your CSMS does not send in the
    chain (comma separated; empty when it sends them all).
+   TC_A_112 (2.1) asks for a V2G certificate of ISO 15118-20 (V2G20Certificate). If your CSMS signs those with a
+   chain of their own, set `CONFIGURED_V2G20_ROOT_CERT` and `CONFIGURED_V2G20_SUB_CA_CERTS` to it in the same way;
+   without them, TC_A_112 checks the chain above.
 
 **Check:**
 
@@ -565,3 +568,4 @@ requests.
 | `TLS_CLIENT_CERT`, `TLS_CLIENT_KEY` | `certs/client.pem`, `certs/client.key` | A, 1.6 (security profile 3) |
 | `TLS_INVALID_CLIENT_CERT`, `TLS_INVALID_CLIENT_KEY` | `certs/invalid_client.pem`, `certs/invalid_client.key` | A (TC_A_08) |
 | `CONFIGURED_V2G_ROOT_CERT`, `CONFIGURED_V2G_SUB_CA_CERTS` | `certs/v2g_root_ca.pem`, `certs/contract_sub_ca.pem` | TC_A_12, TC_A_13; 2.1 TC_A_12, TC_A_112: the chain that your CSMS's V2G certificates are signed by (step 6) |
+| `CONFIGURED_V2G20_ROOT_CERT`, `CONFIGURED_V2G20_SUB_CA_CERTS` | empty | 2.1 TC_A_112: the chain that your CSMS's V2G certificates of ISO 15118-20 are signed by, when it is not the one above (step 6) |
