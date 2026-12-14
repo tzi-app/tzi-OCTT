@@ -73,6 +73,11 @@ Tool validations
 Post scenario validations:
     N/a
 
+Remarks
+The Test System's GetLogResponse names its log file (filename), and it uploads the file as a Charging Station
+does by POST: with a Content-Type and a Content-Disposition with that filename (N01.FR.19), to the location with
+the filename appended when it ends with "/" (N01.FR.21). The test case does not say.
+
 Errata (OCPP 2.1 Edition 2 errata 2026-09)
     6.3.17. Page 1304-1306 - (2026-02) - TC_N_102_CSMS/TC_N_103_CSMS - added without userinfo
         The first attempt needs to be without to check it is not accepted.
@@ -94,7 +99,7 @@ import os
 import pytest
 
 from charge_point import TziChargePoint21
-from diagnostics import upload_log, validate_upload_location
+from diagnostics import LOG_FILENAME, upload_log, validate_upload_location
 from reusable_states.booted import booted
 from trigger import get_log
 from utils import get_basic_auth_headers
@@ -119,7 +124,7 @@ async def test_tc_n_102(connection):
     # 1. CSMS sends a GetLogRequest
     # 2. Test System responds with a GetLogResponse with
     #    - status Accepted
-    cp.set_response('GetLog', status='Accepted')
+    cp.set_response('GetLog', status='Accepted', filename=LOG_FILENAME)
     request = await cp.wait_for_request(
         'GetLog', manual_action=get_log(BASIC_AUTH_CP, 'DiagnosticsLog', scheme='http'))
     assert request.log_type == 'DiagnosticsLog', \
