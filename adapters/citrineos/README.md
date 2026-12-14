@@ -133,7 +133,10 @@ operator REST API can do the same. So `bridge.py` serves the trigger API and has
   Profiles 2 and 3 use 8443 and 8444, with the EC server certificate from `certs/`. The cipher suite tests also need
   an RSA certificate (A00.FR.318: "The CSMS will have to provide 2 different certificates"). CitrineOS takes one
   certificate per port, so 8445 (profile 2) and 8446 (profile 3) serve the RSA one. `CSMS_ADDRESS_SP2_RSA` and
-  `CSMS_ADDRESS_SP3_RSA` point the TLS_RSA handshakes there.
+  `CSMS_ADDRESS_SP3_RSA` point the TLS_RSA handshakes there. The listeners are in `websocket-servers.json`, which is
+  CitrineOS's `apps/ocpp-server/src/assets/websocket-servers.json` (citrineos-core v2.1.0,
+  [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)), changed for the tests: without its
+  unauthenticated server, with tzi-OCTT's certificates, and with the two ports for the RSA certificate.
 - **A port forwarder for the tests' mock services.** The tests run their OCSP responder and CPS proxy on this
   machine's `localhost` (ports 19080 - 19082). Inside CitrineOS's container, `localhost` is the container itself.
   `test-system-ports`, a small socat container on CitrineOS's network, forwards those ports to this machine. It

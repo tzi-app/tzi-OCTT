@@ -115,9 +115,11 @@ The whitepaper's A01.FR.03 applies once the station has answered Accepted: "The 
 the authorization key change was successful, and no longer accept the credentials previously used by the Charge
 Point." CitrineOS keeps accepting the old password and refuses the new one.
 
-The test reconnects with the right password. The whitepaper gives the header as `Basic <Base64
-encoded(<ChargePointId>:<AuthorizationKey>)>`, with the AuthorizationKey a string of up to 40 hexadecimal digits
-(A00.FR.205). That string is the password the test sends.
+The test reconnects with the new password: the one that the AuthorizationKey represents, the bytes of its
+hexadecimal digits, as the test case's validation describes the value ("the hex encoded representation of the basic
+authentication password the Charge Point needs to use when connecting"; the whitepaper stores the password in the
+AuthorizationKey, "Hexadecimal represented", A00.FR.205). In the runs above the test still sent the hex string
+itself. CitrineOS refuses either: it keeps the old password.
 
 ## 5. Security profile upgrade: no downgrade check for 1.6
 
