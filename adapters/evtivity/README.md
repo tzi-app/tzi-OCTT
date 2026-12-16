@@ -101,8 +101,9 @@ operator REST API can do the same. So `bridge.py` serves the trigger API and has
 - It acts only as an operator would: every OCPP message the station gets comes from EVtivity. If EVtivity cannot do
   a trigger, the bridge answers 501 with the reason; if EVtivity refuses it, the bridge passes its error status and
   answer on. Either way, the test fails at once.
-- `provision.py` loads the test data through EVtivity's REST API: stations, passwords, client certificates, a driver
-  with the ID tokens, Plug and Charge, and a few settings. It also resets what tests change.
+- `provision.py` loads the test data of [docs/csms_setup.yaml](../../docs/csms_setup.yaml), which every CSMS under
+  test gets, through EVtivity's REST API: stations, passwords, client certificates, a driver with the ID tokens, the
+  tariff, Plug and Charge, and a few settings. It also resets what tests change.
 - `stack.sh` runs EVtivity's own Docker Compose file, with `docker-compose.override.yml` for tzi-OCTT's certificates
   and a port forwarder. `evtivity.env` holds the test settings for EVtivity.
 
@@ -160,6 +161,10 @@ stack does: stop one stack before starting the other.
 - **A test driver for the ID tokens.** EVtivity stops a session that no driver, guest or roaming partner pays for
   ("Anonymous session ... stopping"). The test tokens are the test driver's cards. EVtivity has no token groups, so
   `GROUP001` and `MASTERPASS01` are plain tokens.
+- **The tariff as a pricing group.** EVtivity prices a session with the pricing group of the driver, the fleet, the
+  station, the site or its default one, in that order. `provision.py` makes a pricing group with the tariff of
+  [docs/csms_setup.yaml](../../docs/csms_setup.yaml) as its only tariff, a price per kWh, assigns it to the stations
+  that the file gives the tariff, and sets EVtivity's company currency to the tariff's currency.
 - **Plug and Charge with EVtivity's own contract service.** `provision.py` turns Plug and Charge on with EVtivity's
   local contract CA (`pnc.provider` `local`), installs the tests' V2G root and OEM roots (and the OEM sub-CA, which an
   ISO 15118-2 request does not carry), and gives the test driver a contract for the PCID of the tests' EV

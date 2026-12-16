@@ -13,7 +13,10 @@ Run it once EVtivity is up, and again before every test run: it creates what is 
 - no open sessions on the test stations: a run that was stopped halfway leaves them (EVtivity ends them as an
   operator does for an offline station)
 - the ID tokens with their statuses, and the prepaid cards, all of a test driver (EVtivity stops a session that no
-  driver, guest or roaming partner pays for: "Anonymous session ... stopping")
+  driver, guest or roaming partner pays for: "Anonymous session ... stopping"). EVtivity has no token groups, so the
+  group tokens are plain tokens here, and the tokens carry no group
+- the energy-based tariff (block I): a pricing group of EVtivity with that one tariff, assigned to the stations that
+  docs/csms_setup.yaml gives it, and the tariff's currency as EVtivity's company currency
 - Plug and Charge (ISO 15118, CSMS_SETUP.md step 6): EVtivity is the contract certificate provisioning service
   itself, with a contract CA of its own (pnc.provider local, M01, M02). It trusts the tests' V2G root for contract
   certificates (TC_C_52) and their OEM roots for the EVs' provisioning certificates, with the OEM sub-CA, which an
@@ -27,8 +30,9 @@ Run it once EVtivity is up, and again before every test run: it creates what is 
   Pending, and no messages of EVtivity's own on the stations' displays (stationMessage.enabled), which the tests
   would get unasked. EVtivity's OCPP server reads settings again after a minute, so after a change this waits one.
 
-Settings come from pytest.ini and the environment, as for the tests. Run it with the virtual environment of
-tzi-OCTT: .venv/bin/python adapters/evtivity/provision.py
+The stations, ID tokens and tariff come from docs/csms_setup.yaml, which every CSMS under test is provisioned from,
+with the settings of pytest.ini and the environment applied, as for the tests (csms_setup.py). Run it with the virtual
+environment of tzi-OCTT: .venv/bin/python adapters/evtivity/provision.py
 """
 
 import argparse
@@ -45,12 +49,9 @@ from cryptography import x509
 
 from evtivity_api import DEFAULT_EMAIL, DEFAULT_PASSWORD, REPO_ROOT, Evtivity, EvtivityError, test_settings
 
-# (setting with the station ID, OCPP version, security profile)
-STATIONS = [
-    ('CP201_SP1', '2.0.1', 1), ('CP201_SP2', '2.0.1', 2), ('CP201_SP3', '2.0.1', 3),
-    ('CP16_SP1', '1.6', 1), ('CP16_SP2', '1.6', 2), ('CP16_SP3', '1.6', 3),
-    ('CP21_SP1', '2.1', 1), ('CP21_SP2', '2.1', 2), ('CP21_SP3', '2.1', 3),
-]
+sys.path.insert(0, str(REPO_ROOT))
+from csms_setup import setup_data  # noqa: E402  (the repository root: docs/csms_setup.yaml with the settings applied)
+
 PROTOCOLS = {'1.6': 'ocpp1.6', '2.0.1': 'ocpp2.0.1', '2.1': 'ocpp2.1'}
 
 # The BootNotificationRequest of a station that connects while provisioning: the model and vendor of the tests'
@@ -60,25 +61,6 @@ BOOT = {
     '2.0.1': {'reason': 'PowerUp', 'chargingStation': {'model': 'CP Model 1.0', 'vendorName': 'tzi.app'}},
     '2.1': {'reason': 'PowerUp', 'chargingStation': {'model': 'CP Model 1.0', 'vendorName': 'tzi.app'}},
 }
-
-# (setting with the idToken, setting with its type or a type, status). EVtivity answers Blocked for an inactive
-# token, Expired for one past its expiresAt, NoCredit for a prepaid one without credit, and Invalid for one it does
-# not know. It has no token groups: GROUP001 and MASTERPASS01 are plain tokens here.
-TOKENS = [
-    ('VALID_ID_TOKEN', 'VALID_ID_TOKEN_TYPE', 'Accepted'),
-    ('VALID_ID_TOKEN_2', 'VALID_ID_TOKEN_TYPE_2', 'Accepted'),
-    ('VALID_IDTOKEN_IDTOKEN', 'VALID_IDTOKEN_TYPE', 'Accepted'),
-    ('BLOCKED_ID_TOKEN', 'BLOCKED_ID_TOKEN_TYPE', 'Blocked'),
-    ('EXPIRED_ID_TOKEN', 'EXPIRED_ID_TOKEN_TYPE', 'Expired'),
-    ('MASTERPASS_ID_TOKEN', 'MASTERPASS_ID_TOKEN_TYPE', 'Accepted'),
-    ('GROUP_ID', 'Central', 'Accepted'),
-    (None, 'Central', 'Accepted', 'MASTERPASS01'),
-    ('EMAID_ID_TOKEN', 'EMAID_ID_TOKEN_TYPE', 'Accepted'),
-    ('PREPAID_ID_TOKEN', 'PREPAID_ID_TOKEN_TYPE', 'Prepaid'),
-    ('PREPAID_NO_CREDIT_ID_TOKEN', 'PREPAID_NO_CREDIT_ID_TOKEN_TYPE', 'NoCredit'),
-]
-# Unknown to the CSMS, so that it answers Invalid.
-UNKNOWN_TOKENS = ['INVALID_ID_TOKEN']
 
 # The driver whose cards the test tokens are.
 DRIVER = {'firstName': 'tzi-OCTT', 'lastName': 'Test Driver', 'email': 'tzi-octt@evtivity.local'}
@@ -106,8 +88,10 @@ V2G_ROOT_FILES = {2: 'adapters/evtivity/.runtime/evtivity_v2g_root.pem',
 # The CN of the tests' OEM provisioning certificates (certs/oem_provisioning.pem, oem_provisioning_20.pem)
 PCID = 'TZIOCTTPCID000001'
 
-# The credit of the prepaid card, in cents of EVtivity's currency (C17.FR.03: transactionLimit.maxCost).
-PREPAID_CREDIT_CENTS = 10000
+# The pricing group that holds the tariff of docs/csms_setup.yaml (block I), and the name of that tariff
+TARIFF_GROUP = 'tzi-OCTT tariff'
+TARIFF_NAME = 'tzi-OCTT energy'
+
 EXPIRED_AT = '2020-01-01T00:00:00.000Z'
 
 
@@ -118,29 +102,37 @@ def main():
     parser.add_argument('--password', default=DEFAULT_PASSWORD, help='its password')
     args = parser.parse_args()
     api = Evtivity(args.evtivity, args.email, args.password)
+    settings = test_settings()
     try:
-        Provisioner(api, test_settings()).run()
+        Provisioner(api, settings, setup_data(settings)).run()
     except EvtivityError as error:
         sys.exit(f'provision.py: {error}')
 
 
 class Provisioner:
-    def __init__(self, api, settings):
+    def __init__(self, api, settings, data):
         self.api = api
         self.settings = settings
+        self.data = data
+        if len(data['tariffs']) != 1:
+            raise EvtivityError(f'docs/csms_setup.yaml has {len(data["tariffs"])} tariffs; provision.py loads one')
+        self.tariff_data = data['tariffs'][0]
 
     def run(self):
         changed = self.evtivity_settings()
-        for setting, version, profile in STATIONS:
-            self.station(self.settings[setting], version, profile)
+        for station in self.data['stations']:
+            self.station(station['id'], station['ocpp'], station['security_profile'])
+        self.tariff()
         driver_id = self.driver()
         changed = self.plug_and_charge(driver_id) or changed
-        for entry in TOKENS:
-            setting, type_setting, status = entry[:3]
-            id_token = entry[3] if setting is None else self.settings[setting]
-            self.token(id_token, self.settings.get(type_setting, type_setting), status, driver_id)
-        for setting in UNKNOWN_TOKENS:
-            self.remove_token(self.settings[setting])
+        for token in self.data['id_tokens']:
+            if token['status'] == 'Invalid':
+                # Unknown to EVtivity, so that it answers Invalid
+                self.remove_token(token['id_token'])
+                continue
+            credit = token['prepaid_credit']
+            self.token(token['id_token'], token['type'], token['status'],
+                       None if credit is None else round(credit['amount'] * 100), driver_id)
         if changed:
             print(f'Waiting {SETTINGS_CACHE_SECONDS} s for EVtivity\'s OCPP server to read the changed settings')
             time.sleep(SETTINGS_CACHE_SECONDS)
@@ -149,7 +141,8 @@ class Provisioner:
     def evtivity_settings(self):
         current = self.api.checked('GET', '/settings')
         changed = False
-        for key, value in SETTINGS.items():
+        # The prices of the tariff and the credit of the prepaid cards are in the tariff's currency
+        for key, value in dict(SETTINGS, **{'company.currency': self.tariff_data['currency']}).items():
             if current.get(key) != value:
                 self.api.checked('PUT', f'/settings/{key}', {'value': value})
                 print(f'setting {key}: {current.get(key)!r} -> {value!r}')
@@ -193,6 +186,41 @@ class Provisioner:
             self.api.checked('POST', f'/drivers/{driver_id}/pnc-contracts', {'pcid': PCID})
             print(f'Plug and Charge: contract for PCID {PCID}')
         return changed
+
+    def tariff(self):
+        """The tariff of docs/csms_setup.yaml: the default tariff of a pricing group of its own, with a price per kWh
+        and no other price, assigned to the stations that the file gives it. EVtivity takes a station's pricing
+        group before its default one; the test driver has none of its own (TC_I_109 gives it one for the time of
+        the test)."""
+        groups = [group for group in self.api.checked('GET', '/pricing-groups', query={'limit': 100})
+                  .get('data', []) if group.get('name') == TARIFF_GROUP]
+        if groups:
+            group_id = groups[0]['id']
+        else:
+            group = self.api.checked('POST', '/pricing-groups', {
+                'name': TARIFF_GROUP, 'description': 'The tariff of the tzi-OCTT tests (docs/csms_setup.yaml)'})
+            group_id = group.get('data', group)['id']
+            print(f'pricing group {TARIFF_GROUP}: created')
+        prices = {'pricePerKwh': str(self.tariff_data['price_per_kwh']), 'pricePerMinute': None,
+                  'pricePerSession': None, 'idleFeePricePerMinute': None, 'reservationFeePerMinute': None,
+                  'taxRate': None, 'restrictions': None}
+        answer = self.api.checked('GET', f'/pricing-groups/{group_id}/tariffs')
+        rows = answer.get('data', []) if isinstance(answer, dict) else answer
+        if rows:
+            tariff = next((row for row in rows if row.get('isDefault')), rows[0])
+            self.api.checked('PATCH', f'/pricing-groups/{group_id}/tariffs/{tariff["id"]}',
+                             dict(prices, name=TARIFF_NAME, isActive=True, isDefault=True))
+            for row in rows:
+                if row is not tariff:
+                    self.api.checked('DELETE', f'/pricing-groups/{group_id}/tariffs/{row["id"]}')
+        else:
+            self.api.checked('POST', f'/pricing-groups/{group_id}/tariffs', {
+                'name': TARIFF_NAME, 'pricePerKwh': prices['pricePerKwh'], 'isDefault': True})
+        for station_id in self.tariff_data['stations']:
+            self.api.checked('POST', f'/stations/{self.api.station_db_id(station_id)}/pricing-groups',
+                             {'pricingGroupId': group_id})
+        print(f'tariff {prices["pricePerKwh"]} {self.tariff_data["currency"]} per kWh: '
+              f'{", ".join(self.tariff_data["stations"])}')
 
     def driver(self):
         answer = self.api.checked('GET', '/drivers', query={'search': DRIVER['email'], 'limit': 100})
@@ -313,8 +341,11 @@ class Provisioner:
         answer = self.api.checked('GET', '/tokens', query={'search': id_token, 'limit': 100})
         return [row for row in answer.get('data', []) if row.get('idToken') == id_token]
 
-    def token(self, id_token, token_type, status, driver_id):
-        """Creates or updates the driver's token, so that EVtivity answers it with this status."""
+    def token(self, id_token, token_type, status, prepaid_cents, driver_id):
+        """Creates or updates the driver's token, so that EVtivity answers it with this status: Blocked for an
+        inactive token, Expired for one past its expiresAt, and for a prepaid card (prepaid_cents not None, its
+        credit in cents of the company currency) NoCredit when it has none (C17.FR.02), or else a transaction limit
+        of its credit (C17.FR.03)."""
         rows = [row for row in self.tokens_named(id_token) if row.get('tokenType') == token_type]
         if not rows:
             self.api.checked('POST', '/tokens', {'idToken': id_token, 'tokenType': token_type, 'driverId': driver_id})
@@ -323,10 +354,9 @@ class Provisioner:
         row = rows[0]
         body = {'isActive': status != 'Blocked', 'expiresAt': EXPIRED_AT if status == 'Expired' else None,
                 'driverId': driver_id}
-        balance = {'Prepaid': PREPAID_CREDIT_CENTS, 'NoCredit': 0}.get(status)
-        if row.get('prepaidBalanceCents') != balance:
+        if row.get('prepaidBalanceCents') != prepaid_cents:
             # EVtivity changes a balance only from the one the operator saw.
-            body['prepaidBalanceCents'] = balance
+            body['prepaidBalanceCents'] = prepaid_cents
             body['expectedPrepaidBalanceCents'] = row.get('prepaidBalanceCents')
         self.api.checked('PATCH', f'/tokens/{row["id"]}', body)
 
