@@ -6,3 +6,4 @@ pyhumps~=3.8.0
 jsonschema~=4.23.0
 pytest-env
 cryptography>=45.0.1  # mock_ocsp_responder.py uses OCSPResponseBuilder.add_response_by_hash
+pyyaml~=6.0  # csms_setup.py reads docs/csms_setup.yaml
