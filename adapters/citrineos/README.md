@@ -83,9 +83,10 @@ operator REST API can do the same. So `bridge.py` serves the trigger API and has
 - It acts only as an operator would: every OCPP message the station gets comes from CitrineOS. If CitrineOS cannot do
   a trigger, the bridge answers 501 with the reason; if CitrineOS refuses it, 502 with its answer. Either way, the
   test fails at once.
-- `provision.py` loads the test data through CitrineOS's REST API and Hasura (GraphQL over its database): stations,
-  passwords, serial numbers, ID tokens, a tariff, and the device model variables that CitrineOS would otherwise learn
-  only from station reports. It also resets what tests change.
+- `provision.py` loads the test data of [docs/csms_setup.yaml](../../docs/csms_setup.yaml), which every CSMS under
+  test gets, through CitrineOS's REST API and Hasura (GraphQL over its database): stations, passwords, serial
+  numbers, ID tokens with their groups, the tariff, and the device model variables that CitrineOS would otherwise
+  learn only from station reports. It also resets what tests change.
 - `stack.sh` runs CitrineOS in Docker with tzi-OCTT's certificates (`docker-compose.override.yml`,
   `websocket-servers.json`). `citrineos.env` holds the test settings for CitrineOS.
 

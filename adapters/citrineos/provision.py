@@ -9,8 +9,8 @@ rest (CSMS_SETUP.md, steps 3-5 and 10; part 3 of 2.1/OPEN_QUESTIONS.md):
 - the serial number of the security profile 3 stations: CitrineOS requires the CN of their client
   certificate (TLS_CLIENT_CERT) to equal it, or else the station ID
 - no boot configuration (the next boot is Accepted) and no NetworkConfigurationPriority, which tests change
-- the ID tokens with their statuses and group, and the prepaid cards
-- an energy-based tariff on the test connectors (block I)
+- the ID tokens with their statuses and groups, and the prepaid cards
+- the energy-based tariff, on the connectors of the stations that docs/csms_setup.yaml gives it (block I)
 - the QR code payment settings of the OCPP 2.1 stations (TC_C_131 - TC_C_133): CitrineOS reads the shared
   secret, ValidityTime and Length of the one-time passwords from the station's WebPaymentsCtrlr
 - the device model variables that CitrineOS acts on but knows only from a station's reports, which the tests'
@@ -18,8 +18,9 @@ rest (CSMS_SETUP.md, steps 3-5 and 10; part 3 of 2.1/OPEN_QUESTIONS.md):
   (CONFIGURED_CSR_ORGANIZATION), and PaymentCtrlr.ReceiptByCSMS and TariffCostCtrlr.Enabled[Tariff] of the OCPP
   2.1 stations
 
-Settings come from pytest.ini and the environment, as for the tests. Run it with the virtual environment of
-tzi-OCTT: .venv/bin/python adapters/citrineos/provision.py
+The stations, ID tokens and tariff come from docs/csms_setup.yaml, which every CSMS under test is provisioned from,
+with the settings of pytest.ini and the environment applied, as for the tests (csms_setup.py). Run it with the virtual
+environment of tzi-OCTT: .venv/bin/python adapters/citrineos/provision.py
 """
 
 import argparse
@@ -33,14 +34,9 @@ from cryptography.x509.oid import NameOID
 
 from citrineos_api import REPO_ROOT, CitrineError, CitrineOS, Hasura, now_iso, test_settings
 
-# (setting with the station ID, security profile)
-STATIONS = [
-    ('CP201_SP1', 1), ('CP201_SP2', 2), ('CP201_SP3', 3),
-    ('CP16_SP1', 1), ('CP16_SP2', 2), ('CP16_SP3', 3),
-    ('CP21_SP1', 1), ('CP21_SP2', 2), ('CP21_SP3', 3),
-]
-OCPP21_STATIONS = ('CP21_SP1', 'CP21_SP2', 'CP21_SP3')
-OCPP2_STATIONS = ('CP201_SP1', 'CP201_SP2', 'CP201_SP3') + OCPP21_STATIONS
+sys.path.insert(0, str(REPO_ROOT))
+from csms_setup import setup_data  # noqa: E402  (the repository root: docs/csms_setup.yaml with the settings applied)
+
 LOCATION_NAME = 'tzi-OCTT test site'
 TARIFF_ID = 'TZI-OCTT-ENERGY'
 PASSWORD_PATTERN = re.compile(r'[a-zA-Z0-9*\-_=:+|@.]{16,40}')
@@ -67,17 +63,21 @@ def main():
                  f'BASIC_AUTH_CP_PASSWORD to such a password, here and for the tests.')
 
     provisioner = Provisioner(CitrineOS(args.citrineos, args.tenant_id),
-                              Hasura(args.hasura, args.hasura_admin_secret), settings)
+                              Hasura(args.hasura, args.hasura_admin_secret), settings, setup_data(settings))
     provisioner.wait_until_up(args.wait)
     provisioner.run()
 
 
 class Provisioner:
-    def __init__(self, citrine, hasura, settings):
+    def __init__(self, citrine, hasura, settings, data):
         self.citrine = citrine
         self.hasura = hasura
         self.settings = settings
+        self.data = data
         self.tenant_id = citrine.tenant_id
+        if len(data['tariffs']) != 1:
+            sys.exit(f'docs/csms_setup.yaml has {len(data["tariffs"])} tariffs; provision.py loads one')
+        self.tariff_data = data['tariffs'][0]
 
     def wait_until_up(self, seconds):
         deadline = time.monotonic() + seconds
@@ -94,25 +94,27 @@ class Provisioner:
     def run(self):
         location_id = self.location()
         tariff_id = self.tariff()
+        tariff_stations = self.tariff_data['stations']
         serial_number = client_certificate_cn(REPO_ROOT / self.settings['TLS_CLIENT_CERT'])
-        for setting, security_profile in STATIONS:
-            station = self.settings[setting]
+        for entry in self.data['stations']:
+            station, security_profile, ocpp = entry['id'], entry['security_profile'], entry['ocpp']
             # The client certificate's CN, which CitrineOS accepts only as the station's serial number or ID: for
             # the security profile 3 stations, and for the profile 2 stations that tests upgrade to profile 3 with
             # the same certificate (TC_A_19, 1.6 TC_083).
             station_id = self.station(station, location_id, serial_number if security_profile >= 2 else None)
-            self.connector(station_id, tariff_id)
+            self.connector(station_id, tariff_id if station in tariff_stations else None)
             ended = self.reset_station(station, station_id, security_profile)
-            if setting in OCPP2_STATIONS:
-                self.device_model(station, ocpp21=setting in OCPP21_STATIONS)
-            if setting in OCPP21_STATIONS:
+            if ocpp in ('2.0.1', '2.1'):
+                self.device_model(station, ocpp21=ocpp == '2.1')
+            if ocpp == '2.1':
                 self.web_payments(station)
             print(f'station {station:<12} security profile {security_profile}'
                   + (f', serial number {serial_number}' if security_profile >= 2 else '')
                   + (f'; ended {ended} transaction{"s" if ended != 1 else ""} that earlier runs left active' if ended else ''))
         for token in self.tokens():
             print(f'token   {token}')
-        print(f'tariff  {TARIFF_ID} on the connectors; Basic Auth password set')
+        print(f'tariff  {TARIFF_ID}, {self.tariff_data["price_per_kwh"]} {self.tariff_data["currency"]} per kWh, on the '
+              f'connectors of {", ".join(tariff_stations)}; Basic Auth password set')
 
     # Location, stations, EVSEs, connectors
 
@@ -224,27 +226,23 @@ class Provisioner:
     # ID tokens and tariff
 
     def tokens(self):
-        s = self.settings
-        group = s['GROUP_ID']
+        """The ID tokens of docs/csms_setup.yaml. The group tokens come first, since a token refers to the
+        Authorization of its group. A prepaid card is Accepted with its credit as prepaid balance: CitrineOS answers
+        NoCredit itself for a card without credit (C17.FR.02)."""
+        tokens = self.data['id_tokens']
+        groups = {token['group'] for token in tokens if token['group']}
         specs = [
             # idToken, type, status, group, prepaid balance
-            (group, 'Central', 'Accepted', None, None),
-            (s['VALID_ID_TOKEN'], s['VALID_ID_TOKEN_TYPE'], 'Accepted', group, None),
-            (s['VALID_IDTOKEN_IDTOKEN'], s['VALID_IDTOKEN_TYPE'], 'Accepted', group, None),
-            (s['VALID_ID_TOKEN_2'], s['VALID_ID_TOKEN_TYPE_2'], 'Accepted', group, None),
-            (s['MASTERPASS_ID_TOKEN'], s['MASTERPASS_ID_TOKEN_TYPE'], 'Accepted', s['MASTERPASS_GROUP_ID'], None),
-            (s['INVALID_ID_TOKEN'], s['INVALID_ID_TOKEN_TYPE'], 'Invalid', None, None),
-            (s['BLOCKED_ID_TOKEN'], s['BLOCKED_ID_TOKEN_TYPE'], 'Blocked', None, None),
-            (s['EXPIRED_ID_TOKEN'], s['EXPIRED_ID_TOKEN_TYPE'], 'Expired', None, None),
-            (s['EMAID_ID_TOKEN'], s['EMAID_ID_TOKEN_TYPE'], 'Accepted', None, None),
-            (s['PREPAID_ID_TOKEN'], s['PREPAID_ID_TOKEN_TYPE'], 'Accepted', None, 100),
-            (s['PREPAID_NO_CREDIT_ID_TOKEN'], s['PREPAID_NO_CREDIT_ID_TOKEN_TYPE'], 'Accepted', None, 0),
+            (token['id_token'], token['type'],
+             'Accepted' if token['prepaid_credit'] is not None else token['status'], token['group'],
+             None if token['prepaid_credit'] is None else token['prepaid_credit']['amount'])
+            for token in sorted(tokens, key=lambda token: token['id_token'] not in groups)
         ]
         ids = {}
         done = []
         for id_token, token_type, token_status, group_token, balance in specs:
             values = {'idTokenType': token_type, 'status': token_status,
-                      'groupAuthorizationId': ids.get(group_token), 'tariffId': None,
+                      'groupAuthorizationId': ids[group_token] if group_token else None, 'tariffId': None,
                       'isPrepaid': balance is not None, 'prepaidBalance': balance}
             # CitrineOS refuses an OCPP 1.6 idTag that more than one Authorization has: one row per value.
             rows = self._select('Authorizations', {'idToken': {'_eq': id_token}})
@@ -262,7 +260,8 @@ class Provisioner:
 
     def tariff(self):
         rows = self._select('Tariffs', {'tariffId': {'_eq': TARIFF_ID}})
-        tariff = {'currency': 'EUR', 'pricePerKwh': 0.25, 'tariffId': TARIFF_ID}
+        tariff = {'currency': self.tariff_data['currency'], 'pricePerKwh': self.tariff_data['price_per_kwh'],
+                  'tariffId': TARIFF_ID}
         if rows:
             tariff['id'] = rows[0]['id']
         status, body = self.citrine.call('PUT', '/commands/tariff', {'tenantId': self.tenant_id}, tariff)

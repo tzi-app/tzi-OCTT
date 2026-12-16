@@ -20,6 +20,11 @@ Someone wants their CSMS to pass the tests, or to know where it fails.
   variable of the same name overrides it.
 - **Use a CSMS that is meant for testing.** The tests change its data: station passwords and security profiles, ID
   tokens, transactions.
+- **Give every CSMS the same test data.** Provision the stations, ID tokens, groups and tariff of
+  `docs/csms_setup.yaml`, through `csms_setup.py`, which applies the settings, as the provisioners under `adapters/`
+  do. Do not keep a list of your own, and do not change the data for one CSMS: results are comparable only with
+  the same data. What differs per CSMS is only its addresses, its PKI (the V2G roots) and values that an external
+  service of the CSMS checks, such as a VAT number.
 - **Run pytest from the repository root**, since the certificate paths in `pytest.ini` are relative to it.
 - **Run one pytest session at a time.** Every session uses the same station IDs, and the CSMS keeps state per station.
 - **Run each suite in its own session.** `1.6`, `2.0.1` and `2.1` have modules with the same names.
