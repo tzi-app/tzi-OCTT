@@ -22,11 +22,15 @@ Usage: python adapters/evtivity/bridge.py [--port 5201] [--evtivity http://local
 import argparse
 import json
 import logging
+import sys
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from evtivity_api import DEFAULT_EMAIL, DEFAULT_PASSWORD, Evtivity, EvtivityError, test_settings
+from evtivity_api import DEFAULT_EMAIL, DEFAULT_PASSWORD, REPO_ROOT, Evtivity, EvtivityError, test_settings
+
+sys.path.insert(0, str(REPO_ROOT))
+from csms_setup import setup_data  # noqa: E402  (the repository root: docs/csms_setup.yaml with the settings applied)
 
 log = logging.getLogger('bridge')
 
@@ -72,6 +76,9 @@ class Bridge:
     def __init__(self, api, settings):
         self.api = api
         self.settings = settings
+        # The master pass group of docs/csms_setup.yaml. EVtivity has no token groups, so it does not answer it for
+        # the master pass idToken (TC_C_47 - TC_C_49).
+        self.master_pass_group = setup_data(settings)['master_pass_group']
 
     def handle(self, path, body):
         """Performs the trigger of this path and returns the JSON body of the answer."""
@@ -144,7 +151,7 @@ class Bridge:
         if control == 'set-master-pass-group-id':
             return self.command(version, station_id, 'SetVariables', {'setVariableData': [{
                 'component': {'name': 'AuthCtrlr'}, 'variable': {'name': 'MasterPassGroupId'},
-                'attributeValue': self.settings['MASTERPASS_GROUP_ID']}]})
+                'attributeValue': self.master_pass_group}]})
         raise TriggerError(404, f'No trigger {control}')
 
     def command(self, version, station_id, action, payload):

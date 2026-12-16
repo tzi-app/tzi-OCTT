@@ -55,8 +55,7 @@ Add these as in [step 4 of CSMS_SETUP.md](../../CSMS_SETUP.md#step-4--add-the-id
 - **Master pass.** The master pass group is your CSMS's choice, and only the master pass is in it: idTokens of the
   master pass group may not start a transaction (C16.FR.03), and the two valid idTokens start the transactions of
   TC_C_47, TC_C_48 and TC_C_49. Since errata 2026-09 these tests have your CSMS set its group on the station
-  (`set-master-pass-group-id`), and then check that your CSMS answers that group for the master pass. They do not read
-  `MASTERPASS_GROUP_ID`, which is for the OCPP 2.1 tests.
+  (`set-master-pass-group-id`), and then check that your CSMS answers that group for the master pass.
 - **Without an AuthorizeRequest.** In TC_C_08 and TC_C_20 the idToken comes from the station's Authorization Cache, and
   in TC_C_40 the idTokens come from its Local Authorization List: the station sends them in a TransactionEventRequest
   only, and your CSMS checks them there (C12.FR.03). No test of the block has your CSMS send a local list.

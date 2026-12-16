@@ -90,7 +90,9 @@ a group do not share a group identifier, and no idToken belongs to a master pass
 In 2.1, TC_C_48 stops one step earlier: its station authorizes the valid idToken while that idToken has a
 transaction of its own on EVSE 1, and EVtivity answered ConcurrentTx. EVtivity allows one session at a time per card
 unless an operator allows more; OCPP allows that answer (`ConcurrentTx`: "The IdToken is already involved in another
-transaction and multiple transactions are not allowed").
+transaction and multiple transactions are not allowed"). Since 2026-12-16, after this run, the 2.1 TC_C_48 authorizes
+the master pass idToken instead, as the 2.0.1 test does (part 4 of
+[2.1/OPEN_QUESTIONS.md](../../2.1/OPEN_QUESTIONS.md)), so it depends on the master pass group as TC_C_47 and TC_C_49 do.
 
 ## 15. HTTP 400 for a subprotocol it does not support
 

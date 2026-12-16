@@ -139,7 +139,7 @@ The CSMS must recognize these tokens:
 | `AABBCC02` | `INVALID_ID_TOKEN` | Invalid |
 | `100000C06` | `BLOCKED_ID_TOKEN` | Blocked |
 | `100000C07` | `EXPIRED_ID_TOKEN` | Expired |
-| `MASTERC47` | `MASTERPASS_ID_TOKEN` | Accepted (group=GROUP001) |
+| `MASTERC47` | `MASTERPASS_ID_TOKEN` | Accepted (group=MASTERPASS01, the master pass) |
 
 ## Environment Variables
 
