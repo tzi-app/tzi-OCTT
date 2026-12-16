@@ -93,6 +93,8 @@ from utils import get_basic_auth_headers
 BASIC_AUTH_CP = os.environ['CP21_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 CONFIGURED_CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
+# The valid idTokens start the transactions of the reusable state, so they are not in the master
+# pass group: idTokens of that group SHALL NOT be allowed to start a transaction (C16.FR.03).
 VALID_ID_TOKEN = {'id_token': os.environ['VALID_ID_TOKEN'], 'type': os.environ['VALID_ID_TOKEN_TYPE']}
 VALID_ID_TOKEN_2 = {'id_token': os.environ['VALID_ID_TOKEN_2'], 'type': os.environ['VALID_ID_TOKEN_TYPE_2']}
 # Memory State: An idToken with the MasterPass as GroupId is configured
@@ -129,9 +131,11 @@ async def test_tc_c_48(connection):
     #    - idToken.idToken <Configured valid_idtoken_idtoken>
     #    - idToken.type <Configured valid_idtoken_type>
     # 2. The CSMS responds with an AuthorizeResponse
-    #    The test case has the masterPassGroupId as the groupIdToken of this idToken: the
-    #    valid idToken is configured with the MasterPass as its GroupId.
-    response = await cp.call(call.Authorize(id_token=VALID_ID_TOKEN))
+    #    Following the specification, with the master pass idToken: the validation wants the
+    #    masterPassGroupId as its groupIdToken, which the valid idToken cannot have, since it
+    #    started a transaction (C16.FR.03). In C16 the user presents their own Master Pass IdToken,
+    #    whose AuthorizeResponse carries the MasterPassGroupId. The 2.0.1 test does the same.
+    response = await cp.call(call.Authorize(id_token=MASTERPASS_ID_TOKEN))
     validate_id_token_info('AuthorizeResponse', response.id_token_info,
                            status='Accepted', group_id=master_pass_group_id)
 

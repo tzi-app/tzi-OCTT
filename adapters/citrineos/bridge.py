@@ -23,13 +23,17 @@ import json
 import logging
 import os
 import re
+import sys
 import threading
 import time
 import urllib.parse
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from citrineos_api import CitrineError, CitrineOS, Hasura, now_iso, test_settings
+from citrineos_api import REPO_ROOT, CitrineError, CitrineOS, Hasura, now_iso, test_settings
+
+sys.path.insert(0, str(REPO_ROOT))
+from csms_setup import setup_data  # noqa: E402  (the repository root: docs/csms_setup.yaml with the settings applied)
 
 log = logging.getLogger('bridge')
 
@@ -110,6 +114,8 @@ class Bridge:
         self.callback_base = callback_base.rstrip('/')
         self.answer_timeout = answer_timeout
         self.settings = settings
+        # The group of the master pass idToken, as provision.py stores it
+        self.master_pass_group = setup_data(settings)['master_pass_group']
         self.waiters = Waiters()
         self._routes = None
         self._routes_loaded = 0.0
@@ -152,7 +158,7 @@ class Bridge:
             return self.set_pending_boot(station, body)
         if endpoint == 'delete-certificate' and version == '2.0.1':
             return self.delete_certificate(version, station, body)
-        if endpoint == 'set-master-pass-group-id' and version == '2.0.1':
+        if endpoint == 'set-master-pass-group-id':
             return self.set_master_pass_group_id(version, station)
         if endpoint in UNSUPPORTED:
             return 501, {'error': UNSUPPORTED[endpoint]}
@@ -263,13 +269,13 @@ class Bridge:
         return self.send_message(version, station, 'DeleteCertificate', {'certificateHashData': hash_data})
 
     def set_master_pass_group_id(self, version, station):
-        """C16 (TC_C_47 - TC_C_49, errata 2026-09, 6.3.1): CitrineOS sets its master pass group on the station, a
-        SetVariablesRequest for AuthCtrlr.MasterPassGroupId. The group is that of the master pass idToken in
-        CitrineOS, MASTERPASS_GROUP_ID, as provision.py stores it."""
+        """C16 (TC_C_47 - TC_C_49 of 2.0.1 and 2.1, errata 2026-09, 6.3.1): CitrineOS sets its master pass group on
+        the station, a SetVariablesRequest for AuthCtrlr.MasterPassGroupId. The group is that of the master pass
+        idToken in docs/csms_setup.yaml, as provision.py stores it in CitrineOS."""
         return self.send_message(version, station, 'SetVariables', {'setVariableData': [{
             'component': {'name': 'AuthCtrlr'},
             'variable': {'name': 'MasterPassGroupId'},
-            'attributeValue': self.settings['MASTERPASS_GROUP_ID'],
+            'attributeValue': self.master_pass_group,
         }]})
 
     def set_basic_auth_password(self, body):

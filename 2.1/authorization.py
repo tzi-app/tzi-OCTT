@@ -1,10 +1,9 @@
 """Helpers for the authorization checks in the OCPP 2.1 tests."""
 
-import os
 from datetime import datetime, timezone
 
+import trigger
 from device_model import find_variable
-from trigger import set_variables
 
 # How far a "current date/time" of the CSMS may be from the clock of the Test System, in seconds
 CURRENT_TIME_TOLERANCE = 60
@@ -21,7 +20,9 @@ async def set_master_pass_group_id(cp):
     errata 2026-09 (6.3.1). The Test System no longer has a configured masterPassGroupId: the
     CSMS provides it.
 
-    Manual action: trigger CSMS to set the masterPassGroupId
+    Manual action: trigger CSMS to set the masterPassGroupId (the trigger API's
+    set-master-pass-group-id: the CSMS sets its own master pass group, the group of its master
+    pass idToken, as in OCPP 2.0.1)
     1. The CSMS sends a SetVariablesRequest with
        - variable.name = "MasterPassGroupId"
        - component.name = "AuthCtrlr"
@@ -32,12 +33,7 @@ async def set_master_pass_group_id(cp):
     """
     cp.set_variable_status = 'Accepted'
     request = await cp.wait_for_request(
-        'SetVariables',
-        manual_action=set_variables(cp.id, [{
-            'component': {'name': 'AuthCtrlr'},
-            'variable': {'name': 'MasterPassGroupId'},
-            'attributeValue': os.environ['MASTERPASS_GROUP_ID'],
-        }]))
+        'SetVariables', manual_action=trigger.set_master_pass_group_id(cp.id))
     set_variable = find_variable(request.set_variable_data, 'AuthCtrlr', 'MasterPassGroupId')
     assert set_variable is not None, \
         f"Expected AuthCtrlr.MasterPassGroupId in setVariableData, got: {request.set_variable_data}"

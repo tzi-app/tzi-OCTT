@@ -78,7 +78,8 @@ The conventions are those of 2.0.1 (`CSMS_SETUP.md`, step 7): a `POST` with a JS
 | `trigger-message` | TriggerMessageRequest payload | Sends TriggerMessage | F |
 | `update-basic-auth-password` | none | Generates a new Basic Auth password and sets it on the station (A01) | A_09, A_10 |
 | `get-variables` | `{"getVariableData": [...]}` | Sends GetVariablesRequest(s), split by ItemsPerMessageGetVariables | B_06, B_07, B_08, N |
-| `set-variables` | `{"setVariableData": [...]}` | Sends SetVariablesRequest(s), split by ItemsPerMessageSetVariables | B_09, B_10, C_47, C_48, C_49, K_109, Q_124 |
+| `set-variables` | `{"setVariableData": [...]}` | Sends SetVariablesRequest(s), split by ItemsPerMessageSetVariables | B_09, B_10, K_109, Q_124 |
+| `set-master-pass-group-id` | none | Sets the CSMS's master pass group on the station: a SetVariablesRequest for `AuthCtrlr.MasterPassGroupId` with the group of its master pass idToken (errata 6.3.1: the CSMS provides the MasterPassGroupId) | C_47, C_48, C_49 |
 | `set-pending-boot` | `{"pending": true}` or `false` | Answers the station's BootNotifications, from the next one on, Pending or Accepted, until it is called again. No OCPP message | B_02, B_30, B_31 |
 | `set-security-profile` | `{"security_profile": n}` | Records that the station now uses that profile. No OCPP message | A_19 |
 | `clear-variable-monitoring` | `{"id": [...]}` | Sends ClearVariableMonitoringRequest(s), split by ItemsPerMessageClearVariableMonitoring (N06.FR.04) | N_18 |
@@ -175,8 +176,14 @@ All are defaults in `pytest.ini`; an environment variable of the same name overr
 - **TC_C_131-133**: the tests put `1` in the URL as `{version}`, as the text says. The device model lists the
   TOTPVersion value as `v1`.
 - **TC_C_118**: a receipt URL that is "valid and accessible" must answer an HTTP GET with a 2xx status.
-- **TC_C_48, TC_C_49**: the answer for the *valid* idToken has `groupIdToken` = the master pass group, so both are
-  `GROUP001` in `pytest.ini`.
+- **TC_C_47-49**: the CSMS sets its own master pass group on the station (`set-master-pass-group-id`, errata
+  6.3.1), and the tests take the masterPassGroupId from its SetVariablesRequest, as the 2.0.1 tests do.
+- **TC_C_48, TC_C_49**: following the specification, the master pass idToken where the text has the valid idToken:
+  in the AuthorizeRequest of TC_C_48 and in the TransactionEventRequests of TC_C_49, as the 2.0.1 tests do. The
+  text wants the masterPassGroupId as the `groupIdToken` of the valid idToken, but the valid idTokens start the
+  transactions of the reusable state, which idTokens of the master pass group SHALL NOT do (C16.FR.03). In TC_C_49
+  the station stops the transactions as in E07, with the idToken that stopped them (C16.FR.02, E07.FR.02): the
+  master pass.
 - **TC_D_02**: one Manual Action in the text, two trigger calls in the test: `call/GetLocalListVersion`, then
   `call/SendLocalList` with versionNumber `LOCAL_LIST_VERSION + 1`. So the test chooses the higher version, not the
   CSMS.

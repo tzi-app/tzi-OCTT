@@ -41,9 +41,12 @@
     },
     "MASTERC47": {
       "status": "Accepted",
-      "group": "GROUP001"
+      "group": "MASTERPASS01"
     },
     "GROUP001": {
+      "status": "Accepted"
+    },
+    "MASTERPASS01": {
       "status": "Accepted"
     },
     "NLTZIC00000001": {
@@ -59,6 +62,7 @@
     }
   },
   "GROUP_ID_TOKEN_TYPE": "Central",
+  "MASTERPASS_GROUP_ID": "MASTERPASS01",
   "VALID_VAT_NUMBERS": [
     "NL123456789B01"
   ],

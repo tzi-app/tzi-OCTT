@@ -434,6 +434,22 @@ paths:
         default:
           $ref: '#/components/responses/Failed'
 
+  /api/octt/2.1/{stationId}/set-master-pass-group-id:
+    post:
+      tags: [OCPP 2.1 (experimental)]
+      operationId: setMasterPassGroupId21
+      summary: Set the CSMS's master pass group on the station
+      description: As in OCPP 2.0.1. Used by TC_C_47, TC_C_48 and TC_C_49.
+      parameters:
+        - $ref: '#/components/parameters/StationId'
+      requestBody:
+        $ref: '#/components/requestBodies/Empty'
+      responses:
+        '200':
+          $ref: '#/components/responses/Done'
+        default:
+          $ref: '#/components/responses/Failed'
+
   /api/octt/2.1/{stationId}/clear-variable-monitoring:
     post:
       tags: [OCPP 2.1 (experimental)]

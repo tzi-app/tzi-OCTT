@@ -95,6 +95,8 @@ from utils import get_basic_auth_headers
 BASIC_AUTH_CP = os.environ['CP21_SP1']
 BASIC_AUTH_CP_PASSWORD = os.environ['BASIC_AUTH_CP_PASSWORD']
 CONFIGURED_CONNECTOR_ID = int(os.environ['CONFIGURED_CONNECTOR_ID'])
+# The valid idTokens start the transactions of the reusable state, so they are not in the master
+# pass group: idTokens of that group SHALL NOT be allowed to start a transaction (C16.FR.03).
 VALID_ID_TOKEN = {'id_token': os.environ['VALID_ID_TOKEN'], 'type': os.environ['VALID_ID_TOKEN_TYPE']}
 VALID_ID_TOKEN_2 = {'id_token': os.environ['VALID_ID_TOKEN_2'], 'type': os.environ['VALID_ID_TOKEN_TYPE_2']}
 # Memory State: An idToken with the MasterPass as GroupId is configured
@@ -141,8 +143,11 @@ async def test_tc_c_49(connection):
     #    - eventType Ended
     #    for both EVSE
     # 4. The CSMS responds with a TransactionEventResponse for both EVSE
-    #    The test case has the masterPassGroupId as the groupIdToken of this idToken: the
-    #    valid idToken is configured with the MasterPass as its GroupId.
+    #    Following the specification, with the master pass idToken: without a UI the station
+    #    stops the transactions as described in use case E07 (C16.FR.02), with the idToken used
+    #    to stop the authorization (E07.FR.02), the master pass. The validation wants the
+    #    masterPassGroupId as its groupIdToken, which the valid idTokens cannot have, since they
+    #    started the transactions (C16.FR.03). The 2.0.1 test does the same.
     for session in sessions:
         response = await cp.call(call.TransactionEvent(
             event_type='Ended',
@@ -153,7 +158,7 @@ async def test_tc_c_49(connection):
                 'transaction_id': session.transaction_id,
                 'stopped_reason': 'MasterPass',
             },
-            id_token=VALID_ID_TOKEN,
+            id_token=MASTERPASS_ID_TOKEN,
         ))
         validate_id_token_info('TransactionEventResponse', response.id_token_info,
                                status='Accepted', group_id=master_pass_group_id)

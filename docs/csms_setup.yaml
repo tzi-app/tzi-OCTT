@@ -229,10 +229,10 @@ id_tokens:
       group: MASTERPASS01
       master_pass: true
       notes: >-
-        In a group of its own, the CSMS's master pass group (its name is the CSMS's choice): the tokens that start
-        transactions are not in it (C16.FR.03). The 2.0.1 tests have the CSMS set that group on the station as
-        AuthCtrlr.MasterPassGroupId (trigger API, set-master-pass-group-id). The 2.1 tests ask the CSMS to set
-        MASTERPASS_GROUP_ID (default GROUP001) instead, through set-variables.
+        In a group of its own, the CSMS's master pass group: the tokens that start transactions are not in it
+        (C16.FR.03). TC_C_47 – TC_C_49 (2.0.1 and 2.1) have the CSMS set that group on the station as
+        AuthCtrlr.MasterPassGroupId (trigger API, set-master-pass-group-id), and take its name from the
+        SetVariablesRequest, so the name is the CSMS's choice. This file gives MASTERPASS01.
       settings: {id_token: MASTERPASS_ID_TOKEN, type: MASTERPASS_ID_TOKEN_TYPE}
       used_by: C
     - id_token: GROUP001
@@ -244,7 +244,9 @@ id_tokens:
     - id_token: MASTERPASS01
       type: Central
       status: Accepted
-      notes: The group token of the master pass, MASTERC47.
+      notes: >-
+        The group token of the master pass, MASTERC47: the master pass group, which set-master-pass-group-id sets on
+        the station.
       used_by: C (TC_C_47 – TC_C_49)
     - id_token: NLTZIC00000001
       type: eMAID

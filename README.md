@@ -192,7 +192,7 @@ answers with HTTP 200 and a JSON body.
 | `/api/octt/set-basic-auth-password` | `{"station_id": "...", "password": "..."}` | Stores a new Basic Auth password for the station |
 | `/api/octt/create-token` | `{"token_id": "...", "status": "..."}` | Creates or updates an ID token with that status (Blocked or Expired) |
 | `/api/octt/2.1/{stationId}/call/{Action}` (experimental) | The OCPP 2.1 request payload | Sends that CALL to the station, e.g. `call/SetDefaultTariff` |
-| `/api/octt/2.1/…` (experimental) | Depends on the endpoint | Control endpoints of the OCPP 2.1 tests: those of 2.0.1 except `delete-certificate` and `set-master-pass-group-id`, and eight new ones |
+| `/api/octt/2.1/…` (experimental) | Depends on the endpoint | Control endpoints of the OCPP 2.1 tests: those of 2.0.1 except `delete-certificate`, and eight new ones |
 
 Step 7 of the setup guide has [the full contract](CSMS_SETUP.md#step-7--implement-the-trigger-api): every
 action, and the body and behavior of each control endpoint. tzi-csms, for example, provides the API when it is built

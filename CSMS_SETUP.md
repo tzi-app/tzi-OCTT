@@ -153,10 +153,11 @@ They print `10 passed`, then `6 passed`. TC_A_04 and TC_A_06 run once for securi
 
 - **ISO14443 tokens are card UIDs**: 4 or 7 bytes in hexadecimal, so 8 or 14 characters (Part 2, IdTokenEnumType).
   If you use tokens of your own, keep to that.
-- **The master pass has a group of its own.** `MASTERPASS01` is an example: the master pass group is your CSMS's
-  choice. Only `MASTERC47` is in it, because the tokens of the master pass group may not start a transaction
-  (C16.FR.03). TC_C_47–49 have your CSMS set this group on the station as `AuthCtrlr.MasterPassGroupId`
-  (`set-master-pass-group-id`, step 7). They then check that your CSMS answers this group for `MASTERC47`.
+- **The master pass has a group of its own.** Only `MASTERC47` is in it, because the tokens of the master pass group
+  may not start a transaction (C16.FR.03). TC_C_47–49 have your CSMS set this group on the station as
+  `AuthCtrlr.MasterPassGroupId` (`set-master-pass-group-id`, step 7). They then check that your CSMS answers this
+  group for `MASTERC47`. They take the group's name from your CSMS's SetVariablesRequest, so it is your CSMS's
+  choice; `MASTERPASS01` is the one that [docs/csms_setup.yaml](docs/csms_setup.yaml) gives.
 - **The eMAID is an ISO 15118 eMAID** (Part 2, IdTokenEnumType): country code, provider ID, `C`, an 8-character
   instance and an optional check digit, so 14 or 15 characters. It is also the CN of the contract certificate: to use
   another one, regenerate the chain with `CONTRACT_EMAID=<eMAID> ./generate_contract_certs.sh`.
@@ -499,7 +500,6 @@ Defaults are from `pytest.ini`. Override any of them with an environment variabl
 | `EXPIRED_ID_TOKEN`, `EXPIRED_ID_TOKEN_TYPE` | `100000C07`, `Central` | C; 1.6 |
 | `GROUP_ID` | `GROUP001` | C, H |
 | `MASTERPASS_ID_TOKEN`, `MASTERPASS_ID_TOKEN_TYPE` | `MASTERC47`, `Central` | C: the master pass, in a group of its own at your CSMS (step 4) |
-| `MASTERPASS_GROUP_ID` | `GROUP001` | 2.1 C: the masterPassGroupId that the 2.1 tests ask your CSMS to set. The 2.0.1 tests do not read it: your CSMS sets its own (step 4) |
 | `EMAID_ID_TOKEN`, `EMAID_ID_TOKEN_TYPE` | `NLTZIC00000001`, `eMAID` | C |
 | `LOCAL_LIST_VERSION` | `1` | D |
 

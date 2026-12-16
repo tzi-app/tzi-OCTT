@@ -87,7 +87,8 @@ operator REST API can do the same. So `bridge.py` serves the trigger API and has
   - **A 1.6 ChangeConfiguration of `SecurityProfile`** goes through EVtivity's security profile upgrade, the only way
     EVtivity records a new profile. It sends the ChangeConfiguration and then a Hard reset itself (1.6 TC_083).
   - **`delete-certificate`** has EVtivity ask the station for its installed certificates of the type, and then delete
-    the one the station reports. **`set-master-pass-group-id`** has EVtivity set `MASTERPASS_GROUP_ID` on the station.
+    the one the station reports. **`set-master-pass-group-id`** has EVtivity set the master pass group of
+    [docs/csms_setup.yaml](../../docs/csms_setup.yaml), `MASTERPASS01`, on the station.
   - **`set-pending-boot`** approves the station (`pending: false`). EVtivity answers BootNotification Pending only for
     a station that waits for approval, and an operator cannot move an accepted station back to that, so
     `pending: true` is answered 501.

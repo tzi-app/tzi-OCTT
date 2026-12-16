@@ -143,11 +143,12 @@ operator REST API can do the same. So `bridge.py` serves the trigger API and has
   `test-system-ports`, a small socat container on CitrineOS's network, forwards those ports to this machine. It
   shares the network of the `citrine` container, and a restart of that container alone cuts it off: run
   `stack.sh up` after one, which restarts the forwarder too.
-- **One group for the master pass and the valid idTokens.** `provision.py` puts `MASTERC47` in
-  `MASTERPASS_GROUP_ID` (`GROUP001`), the group of the valid idTokens, and `set-master-pass-group-id` sets that
-  group. The setup guide gives the master pass a group of its own (C16.FR.03), but the 2.1 test cases TC_C_48 and
-  TC_C_49 expect the valid idToken in the master pass group ([2.1/OPEN_QUESTIONS.md](../../2.1/OPEN_QUESTIONS.md)),
-  and one CitrineOS serves both suites. No 2.0.1 test depends on the difference.
+- **The master pass in a group of its own.** `provision.py` puts `MASTERC47` alone in `MASTERPASS01`, as
+  [docs/csms_setup.yaml](../../docs/csms_setup.yaml) has it (C16.FR.03), and `set-master-pass-group-id` sets that
+  group on the station, in 2.0.1 and 2.1. Until 2026-12-16 the master pass was in `GROUP001`, the group of the valid
+  idTokens, because the 2.1 TC_C_48 and TC_C_49 then wanted the valid idToken in the master pass group; they now
+  follow the specification, as 2.0.1 does (part 4 of [2.1/OPEN_QUESTIONS.md](../../2.1/OPEN_QUESTIONS.md)). The
+  [result](#result) is of a run before that change.
 - **Hubject's V2G root.** CitrineOS gets its V2G certificates signed by Hubject's test PKI only. So `citrineos.env`
   sets the "configured V2G certificate chain" of TC_A_12 and TC_A_112 (`CONFIGURED_V2G_ROOT_CERT`) to Hubject's root,
   `certs/hubject_v2g_root_ca_qa_g1.pem`: C=DE, O=Hubject GmbH, DC=V2G, CN=V2G Root CA QA G1, valid until 2059, SHA-256

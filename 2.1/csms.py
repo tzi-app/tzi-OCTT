@@ -229,6 +229,9 @@ STATIONS = {
 # idToken is an identifierString, which is case-insensitive.
 ID_TOKENS = {token.upper(): dict(info) for token, info in CONFIG['ID_TOKENS'].items()}
 GROUP_ID_TOKEN_TYPE = CONFIG['GROUP_ID_TOKEN_TYPE']
+# The master pass group: the group of the master pass idToken, and of no idToken that starts a
+# transaction (C16.FR.03). set-master-pass-group-id sets it on a station.
+MASTERPASS_GROUP_ID = CONFIG['MASTERPASS_GROUP_ID']
 
 
 VALID_VAT_NUMBERS = {number.upper() for number in CONFIG['VALID_VAT_NUMBERS']}
@@ -1418,6 +1421,17 @@ async def _trigger_set_variables(station_id, body):
                           session.station.limit('DeviceDataCtrlr', 'ItemsPerMessage', 'SetVariables'))
 
 
+async def _trigger_set_master_pass_group_id(station_id, body):
+    """set-master-pass-group-id: a SetVariablesRequest for AuthCtrlr.MasterPassGroupId with the
+    master pass group (TC_C_47 - TC_C_49; errata 2026-09, 6.3.1: the CSMS provides the
+    MasterPassGroupId)."""
+    return await _relay(_session(station_id), 'SetVariables', {'setVariableData': [{
+        'component': {'name': 'AuthCtrlr'},
+        'variable': {'name': 'MasterPassGroupId'},
+        'attributeValue': MASTERPASS_GROUP_ID,
+    }]})
+
+
 _NETWORK_CONFIGURATION_VARIABLES = (
     ('ocppCsmsUrl', 'OcppCsmsUrl'),
     ('ocppInterface', 'OcppInterface'),
@@ -1655,6 +1669,7 @@ _STATION_ENDPOINTS = {
     'set-pending-boot': _trigger_set_pending_boot,
     'get-variables': _trigger_get_variables,
     'set-variables': _trigger_set_variables,
+    'set-master-pass-group-id': _trigger_set_master_pass_group_id,
 }
 
 

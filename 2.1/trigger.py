@@ -94,6 +94,14 @@ async def set_variables(station_id, set_variable_data):
     return await trigger_v21(station_id, 'set-variables', {"setVariableData": set_variable_data})
 
 
+async def set_master_pass_group_id(station_id):
+    """Ask the CSMS to set its master pass group on the station, the Manual Action "trigger CSMS to set the
+    masterPassGroupId" of TC_C_47, TC_C_48 and TC_C_49 (errata 2026-09, 6.3.1: the CSMS provides the
+    MasterPassGroupId). The CSMS sends a SetVariablesRequest for AuthCtrlr.MasterPassGroupId with the group of
+    its master pass idToken, as in OCPP 2.0.1."""
+    return await trigger_v21(station_id, 'set-master-pass-group-id')
+
+
 async def set_network_configuration(station_id, configuration_slot, connection_data):
     """Ask the CSMS to set a network configuration through the device model (B09, "Setting
     network configuration via device model"): it sends SetVariablesRequest(s) for the variables
