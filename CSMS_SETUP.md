@@ -24,6 +24,8 @@ Each step ends with a check: a command, and what it prints when the step is done
 so if your CSMS is not at the default addresses, set them first (step 8).
 [docs/csms_setup.yaml](docs/csms_setup.yaml) has the requirements of these steps as data, and
 [docs/trigger_api.openapi.yaml](docs/trigger_api.openapi.yaml) the trigger API of step 7 as an OpenAPI document.
+A script that provisions your CSMS can take the stations, ID tokens and tariff from [csms_setup.py](csms_setup.py),
+which reads the YAML file with your settings applied: `python csms_setup.py json` prints them.
 
 ---
 
@@ -173,7 +175,9 @@ Action is `set-master-pass-group-id` (step 7).
 
 ## Step 5 — Configure a tariff (block I)
 
-Give `CP201_SP1` an energy-based tariff (a price per kWh), so that your CSMS can tell the cost of its transactions:
+Give `CP201_SP1` an energy-based tariff (a price per kWh), so that your CSMS can tell the cost of its transactions.
+[docs/csms_setup.yaml](docs/csms_setup.yaml) has €0.25 per kWh and nothing else; the tests check that your CSMS
+reports a cost, not the amount:
 
 - **TC_I_01:** after every periodic meter value, the CSMS reports the running cost, either as `totalCost` in the
   TransactionEventResponse or with a CostUpdatedRequest. The test's transaction carries no `Transaction.Begin` meter

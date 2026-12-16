@@ -51,6 +51,7 @@ Based on:
 ├── tzi_charge_point.py           # Mock charge point (2.0.1)
 ├── utils.py                      # Shared helpers (TLS, auth, ids, timestamps, schemas)
 ├── contract_pki.py               # ISO 15118 test certificate chain helpers
+├── csms_setup.py                 # docs/csms_setup.yaml with the settings applied, and its check
 ├── mock_ocsp_responder.py        # Mock OCSP responder (the Test System's OCSP service)
 ├── mock_cps_proxy.py             # Mock CPS proxy (TC_M_26, TC_M_28, TC_M_100)
 ├── generate_certs.sh             # Regenerates all test certificates
@@ -133,7 +134,9 @@ One of them, TC_Q_102, is skipped: the 2026-09 errata removed the test case.
 ## Testing your CSMS
 
 The [setup guide](CSMS_SETUP.md) walks through each step, with a check for each, and
-[docs/csms_setup.yaml](docs/csms_setup.yaml) has the same requirements as data. In short, your CSMS needs:
+[docs/csms_setup.yaml](docs/csms_setup.yaml) has the same requirements as data, which
+[csms_setup.py](csms_setup.py) reads with the settings applied, for a script that provisions your CSMS. In short,
+your CSMS needs:
 
 1. **TLS on its WebSocket endpoint.** Security profiles 2 and 3 connect over `wss://`, and by default profile 1 too,
    which can also have a `ws://` address of its own (`CSMS_ADDRESS_SP1`). The CSMS needs an EC and an RSA server

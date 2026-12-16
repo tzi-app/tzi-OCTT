@@ -6,6 +6,11 @@
 # environment variable of the same name overrides it, so provision the values that the tests will use. Settings that
 # only shape what the tests send, or how long they wait, are in pytest.ini alone.
 #
+# Provision every CSMS under test from this file, so that all of them are tested with the same stations, ID tokens,
+# groups and tariff. csms_setup.py, in the repository root, reads it with the settings applied: a provisioner in
+# Python imports it, and `python csms_setup.py json` prints the same data for others. `python csms_setup.py check`
+# checks this file against pytest.ini.
+#
 # OCPP 2.1 items are experimental, as the 2.1 suite is, and this file may not list all that the 2.1 tests need.
 
 addresses:
@@ -188,19 +193,19 @@ id_tokens:
       type: ISO14443
       status: Accepted
       group: GROUP001
-      settings: {id_token: VALID_ID_TOKEN, type: VALID_ID_TOKEN_TYPE}
+      settings: {id_token: VALID_ID_TOKEN, type: VALID_ID_TOKEN_TYPE, group: GROUP_ID}
       used_by: 2.0.1 B–L, N; 1.6; 2.1
     - id_token: 100000C01
       type: Central
       status: Accepted
       group: GROUP001
-      settings: {id_token: VALID_IDTOKEN_IDTOKEN, type: VALID_IDTOKEN_TYPE}
+      settings: {id_token: VALID_IDTOKEN_IDTOKEN, type: VALID_IDTOKEN_TYPE, group: GROUP_ID}
       used_by: 2.0.1 O
     - id_token: 100000C39B
       type: Central
       status: Accepted
       group: GROUP001
-      settings: {id_token: VALID_ID_TOKEN_2, type: VALID_ID_TOKEN_TYPE_2}
+      settings: {id_token: VALID_ID_TOKEN_2, type: VALID_ID_TOKEN_TYPE_2, group: GROUP_ID}
       used_by: C, D
     - id_token: AABBCC02
       type: ISO14443
@@ -250,13 +255,16 @@ id_tokens:
     - id_token: AABBCC03
       type: ISO14443
       status: Accepted
+      prepaid_credit: {amount: 100.00, currency: EUR}
       notes: >-
-        A prepaid card with credit. The AuthorizeResponse has transactionLimit.maxCost (C17.FR.03).
+        A prepaid card with credit. The AuthorizeResponse has transactionLimit.maxCost (C17.FR.03). The tests do not
+        check the amount.
       settings: {id_token: PREPAID_ID_TOKEN, type: PREPAID_ID_TOKEN_TYPE}
       used_by: 2.1 TC_C_103
     - id_token: AABBCC04
       type: ISO14443
       status: NoCredit
+      prepaid_credit: {amount: 0, currency: EUR}
       notes: A prepaid card without credit (C17.FR.02).
       settings: {id_token: PREPAID_NO_CREDIT_ID_TOKEN, type: PREPAID_NO_CREDIT_ID_TOKEN_TYPE}
       used_by: 2.1 TC_C_104
@@ -266,10 +274,13 @@ tariffs:
   list:
     - stations: [CP201_SP1, CP21_SP1]
       kind: energy
+      currency: EUR
+      price_per_kwh: 0.25
       notes: >-
-        A price per kWh. After every periodic meter value the CSMS reports the running cost, as totalCost in the
-        TransactionEventResponse or with a CostUpdatedRequest (TC_I_01). The final TransactionEventResponse has
-        totalCost (TC_I_02).
+        A price per kWh, and no other price: none per session, per minute or for idle time. After every periodic
+        meter value the CSMS reports the running cost, as totalCost in the TransactionEventResponse or with a
+        CostUpdatedRequest (TC_I_01). The final TransactionEventResponse has totalCost (TC_I_02). The tests do not
+        check the amounts.
 
 iso15118:
   step: 6

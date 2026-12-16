@@ -29,7 +29,7 @@ Someone wants their CSMS to pass the tests, or to know where it fails.
 | File | What it has |
 |---|---|
 | `CSMS_SETUP.md` | The setup in ten steps, each with a check. Start here |
-| `docs/csms_setup.yaml` | The same requirements as data: addresses, TLS, stations, ID tokens, tariffs, ISO 15118 trust |
+| `docs/csms_setup.yaml` | The same requirements as data: addresses, TLS, stations, ID tokens, tariffs, ISO 15118 trust. `csms_setup.py` reads it with the settings applied |
 | `docs/trigger_api.openapi.yaml` | The trigger API: the HTTP endpoints through which the tests make the CSMS send its own requests |
 | `DEBUGGING.md` | Reading the OCPP messages of a failing test |
 | `2.1/OPEN_QUESTIONS.md` | OCPP 2.1, which `CSMS_SETUP.md` does not cover yet: the choices the tests make, and the settings they added (part 3) |
@@ -68,6 +68,7 @@ a feature the CSMS lacks, a bug in it, or a test that you think is wrong.
 - **Keep the descriptions in step.** A trigger API change goes into `docs/trigger_api.openapi.yaml`, step 7 of
   `CSMS_SETUP.md` (part 2 of `2.1/OPEN_QUESTIONS.md` for 2.1), and the simulators. A new or changed setting goes into
   `pytest.ini`, the settings reference of `CSMS_SETUP.md`, and `docs/csms_setup.yaml` if the CSMS has to match it.
+  `python csms_setup.py check` finds where `docs/csms_setup.yaml` and `pytest.ini` disagree.
 - **Commit messages** name the test case or the area, then the change, then the OCPP requirement:
   `TC_A_19: boot with the serial number of the renewed certificate (B01.FR.11)`. No AI attribution lines in commits or
   pull requests.
